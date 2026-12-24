@@ -2,7 +2,7 @@
 /* Spieler, Steuerung, Kamera, Handwerk, Laden */
 
 const E = { t: {}, neu: {}, mx: 0, my: 0, links: false, linksNeu: false, rechts: false, rad: 0 };
-const OPT = Object.assign({ maus: 1, vol: 0.7, musik: true, schwer: 'normal', grafik: 'hoch', punkt: false, hilfe: true, seite: 'cowboy' }, matchMedia('(pointer: coarse)').matches ? { grafik: 'mittel' } : {}, JSON.parse(Ablage.getItem('rotfels_opt') || '{}'));
+const OPT = Object.assign({ maus: 1, vol: 0.7, musik: true, schwer: 'normal', grafik: 'hoch', punkt: false, hilfe: true, voll: true, seite: 'cowboy' }, matchMedia('(pointer: coarse)').matches ? { grafik: 'mittel' } : {}, JSON.parse(Ablage.getItem('rotfels_opt') || '{}'));
 
 const DING = {
   hase: ['Hasenfell', '🐇'], hirsch: ['Hirschleder', '🦌'], wolf: ['Kojotenpelz', '🐺'], fleisch: ['Fleisch', '🥩'], kraut: ['Heilkraut', '🌿'],

@@ -20,11 +20,18 @@ const TOUCH = {
     for (const n of ['touchstart', 'touchmove']) L.addEventListener(n, e => e.preventDefault(), { passive: false });
     addEventListener('touchstart', () => { if (!this.an) this.schalte(true); }, { passive: true, capture: true }); addEventListener('keydown', e => { if (this.an && /^Key[WASD]$/.test(e.code)) this.schalte(false); });
     const pause = () => { if (this.an && G.modus === 'spiel' && !TEST) MAIN.modus('pause'); }; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) pause(); }); matchMedia('(orientation: portrait)').addEventListener('change', e => { if (e.matches) pause(); });
-    this.schalte(this.an);
+    this.knopf(); this.schalte(this.an);
   },
   schalte(an) { this.an = an; document.body.classList.toggle('touch', an); $('zu').textContent = an ? 'Schließen' : 'Schließen (Tab)'; $('b-karteZu').textContent = an ? 'Schließen' : 'Schließen (M)'; $('l-maus').textContent = an ? 'Tempo beim Umsehen' : 'Mausempfindlichkeit'; this.los(); if (MAIN.r) MAIN.option(); },
   /* Vollbild im Querformat; was der Browser nicht kann, wird übergangen */
-  voll() { try { const d = document.documentElement, p = !document.fullscreenElement && d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : Promise.resolve(); p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* ohne Vollbild weiter */ } },
+  voll() { if (OPT.voll) this.rein(); try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* unwichtig */ } },
+  rein() { try { const d = document.documentElement, p = !document.fullscreenElement && d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : Promise.resolve(); p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (e) { /* ohne Vollbild weiter */ } },
+  /* Knopf im Menü und in der Pause; am Handy merkt sich das Spiel die Wahl */
+  knopf() {
+    const L = document.querySelectorAll('.b-voll'), geht = !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false, zeig = () => { for (const b of L) b.textContent = document.fullscreenElement ? 'Vollbild aus' : 'Vollbild'; };
+    for (const b of L) b.addEventListener('click', () => { if (!geht) return alsApp(b); const an = !document.fullscreenElement; OPT.voll = an; Ablage.setItem('rotfels_opt', JSON.stringify(OPT)); an ? this.rein() : document.exitFullscreen().catch(() => {}); });
+    const alsApp = b => { b.textContent = 'Teilen, dann „Zum Home-Bildschirm“'; setTimeout(zeig, 5000); }; document.addEventListener('fullscreenchange', zeig); zeig();
+  },
   los() { this.f.clear(); this.vor = this.seit = 0; this.lauf = this.feuer = false; if (this.k) { this.k.className = ''; this.k.style.cssText = ''; this.k.firstChild.style.transform = ''; } },
   taste(c) { E.neu[c] = true; },
   runter(e) {
