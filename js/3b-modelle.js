@@ -95,6 +95,7 @@ function zubehoer(pal, modell) {
 const HAND = [0, 1].map(i => { const s = i ? -1 : 1, f = V3(0.61 * s, -0.73, -0.32).normalize(), n = V3(-0.78 * s, -0.63, -0.05).normalize(); return { f, n, a: V3(-0.03 * s, 0.12, -0.99).normalize(), griff: f.clone().multiplyScalar(0.078).addScaledVector(n, 0.03) }; });
 const SEITE = ['R', 'L'];
 /* Hand relativ zur Waffe: Fingerrichtung und Handfläche */
+const spiegelQ = q => new THREE.Quaternion(q.x, -q.y, -q.z, q.w);
 const griffDreh = { pistole: paarDreh(HAND[0].f, HAND[0].n, V3(0.1, -0.12, -0.99), V3(-1, 0, -0.1)), lang: paarDreh(HAND[0].f, HAND[0].n, V3(0.12, -0.42, -0.9), V3(-1, 0, -0.13)), stuetz: paarDreh(HAND[1].f, HAND[1].n, V3(0.62, 0.25, -0.75), V3(0.35, 0.9, 0.1)), frei: paarDreh(HAND[1].f, HAND[1].n, V3(0.35, -0.1, -0.93), V3(0.9, -0.3, 0.3)) };
 /* Arm lösen: Schulter, Griffpunkt, Handdrehung -> Drehungen und Lagen für Oberarm, Unterarm, Hand */
 function armLoesen(H, i, griff, hq, pol) {
@@ -132,7 +133,8 @@ Mensch = class extends MenschAlt {
     else {
       this.rumpf.updateMatrix(); this.huefte.updateMatrix(); const G4 = _mh5.multiplyMatrices(this.huefte.matrix, this.rumpf.matrix), wq = QT(), pol = (x, y, z) => V3(x, y, z).applyQuaternion(rq); let R = false;
       if (W1) { W1.updateMatrix(); const T = _mh6.multiplyMatrices(G4, W1.matrix); wq.copy(rq).multiply(W1.quaternion); const lang = !!W1.griffL; armLoesen(H, 0, W1.griffR.clone().applyMatrix4(T), wq.clone().multiply(lang ? griffDreh.lang : griffDreh.pistole), pol(0.75, -1, 0.35)); this.G = V3().setFromMatrixPosition(T);
-        if ((s.lade || 0) > 0.1) { armLoesen(H, 1, V3(-0.03, 0.02, lang ? -0.1 + Math.sin(this.lz2 = (this.lz2 || 0) + dt * 12) * 0.05 : -0.05).applyMatrix4(T), wq.clone().multiply(griffDreh.frei), pol(-0.7, -1, 0.2)); R = true; }
+        const W2 = this.waffe2; if (W2 && !s.sitz) { W2.updateMatrix(); armLoesen(H, 1, V3(-W1.griffR.x, W1.griffR.y, W1.griffR.z).applyMatrix4(_mh6.multiplyMatrices(G4, W2.matrix)), rq.clone().multiply(W2.quaternion).multiply(griffDreh.pistoleL || (griffDreh.pistoleL = spiegelQ(griffDreh.pistole))), pol(-0.75, -1, 0.35)); R = true; }
+        else if ((s.lade || 0) > 0.1) { armLoesen(H, 1, V3(-0.03, 0.02, lang ? -0.1 + Math.sin(this.lz2 = (this.lz2 || 0) + dt * 12) * 0.05 : -0.05).applyMatrix4(T), wq.clone().multiply(griffDreh.frei), pol(-0.7, -1, 0.2)); R = true; }
         else if (lang) { armLoesen(H, 1, W1.griffL.clone().applyMatrix4(T), wq.clone().multiply(griffDreh.stuetz), pol(-0.55, -1, 0.2)); R = true; } }
       if (s.sitz) { const zg = V3(-0.05, 1.16, -0.36); if (!R) armLoesen(H, 1, zg, griffDreh.frei, V3(-0.8, -1, 0.4)); if (!W1) armLoesen(H, 0, V3(0.04, 1.2, -0.36), griffDreh.pistole, V3(0.8, -1, 0.4)); }
     }

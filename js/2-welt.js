@@ -29,7 +29,7 @@ function wegDist(x, z) {
 const M = {}; // Materialien
 const W = {
   H: new Float32Array((SEG + 1) ** 2), gras: new Float32Array((SEG + 1) ** 2),
-  grid: new Map(), stamp: 0, cover: [], feuer: [], truhen: [], laeden: [], rast: [], schilder: [], zeit: 9.5,
+  grid: new Map(), stamp: 0, cover: [], feuer: [], truhen: [], laeden: [], schmiede: [], rast: [], schilder: [], zeit: 9.5,
 
   hoehe(x, z) {
     const gx = clamp((x + HALF) / CELL, 0, SEG - 0.001), gz = clamp((z + HALF) / CELL, 0, SEG - 0.001);
@@ -476,11 +476,26 @@ function baueStadt() {
   /* Ortsschild */ for (const [x, r] of [[-68, -Math.PI / 2], [74, Math.PI / 2]]) { o.at(x, 9, r); for (const s of [-1.5, 1.5]) o.box('wood', 0.18, 3.2, 0.18, 0x7a5c40, s, 1.6, 0); o.schild('ROTFELS', 3.2, 0.9, 0, 2.6, 0.12); o.box('wood', 3.3, 1, 0.08, 0x3a2618, 0, 2.6, 0.04); }
   o.fertig();
 }
+/* Schutzwall: Stamm an Stamm, innen und außen mit Querbalken verbunden; an den Öffnungen ein Balkentor.
+   Jeder Stamm hat seine eigene Kollision in echter Dicke, damit Einschusslöcher auf dem Holz sitzen. */
+function palisade(o, R, r, tore) {
+  const n = Math.round((Math.PI * 2 * R) / 0.4), start = tore[0][0], ort = (a, q = R) => { const x = Math.cos(a) * q, z = Math.sin(a) * q; return { x, z, y: W.hoehe(o.o.x + x, o.o.z + z) - o.o.y }; };
+  const balken = (a, b, q, y, d, farbe) => { const p = ort(a, q), s = ort(b, q), l = Math.hypot(s.x - p.x, s.z - p.z); o.box('wood', l + 0.12, d, d * 0.8, farbe, (p.x + s.x) / 2, (p.y + s.y) / 2 + y, (p.z + s.z) / 2, { ry: Math.atan2(-(s.z - p.z), s.x - p.x), rz: Math.atan2(s.y - p.y, l) }); };
+  const pfahl = (a, q, h, d, farbe) => { const p = ort(a, q); o.geo('wood', new THREE.CylinderGeometry(d * 0.92, d, h + 0.3, 7, 1, true), farbe, p.x, p.y + h / 2 - 0.15, p.z, 0, r() * 6, 0); o.geo('wood', new THREE.ConeGeometry(d * 0.92, d * 2, 7, 1, true), 0xa88a64, p.x, p.y + h + d, p.z, 0, r() * 6, 0); return p; };
+  let zug = []; const feld = () => {
+    if (zug.length > 1) { const a = zug[0], b = zug[zug.length - 1]; for (const y of [0.75, 1.85]) balken(a, b, R - 0.27, y, 0.17, 0x8a6a48); balken(a, b, R + 0.27, 1.35, 0.17, 0x8a6a48); pfahl(a, R - 0.42, 2.05, 0.11, 0x6a4e36); }
+    zug = zug.length > 1 ? [zug[zug.length - 1]] : [];
+  };
+  for (let i = 0; i <= n; i++) {
+    const a = start + (i / n) * Math.PI * 2; if (tore.some(([m, b]) => Math.abs(wrapAngle(a - m)) < b)) { feld(); zug = []; continue; }
+    const h = 2.35 + r() * 0.45, p = pfahl(a, R, h, 0.21, pick([0x7d6248, 0x74583f, 0x866a4e])); W.cyl(o.o.x + p.x, o.o.z + p.z, 0.2, h); zug.push(a); if (zug.length > 5) feld();
+  }
+  for (const [m, b] of tore) { for (const s of [-1, 1]) { const p = pfahl(m + s * b, R, 4.5, 0.27, 0x6a4e36); W.cyl(o.o.x + p.x, o.o.z + p.z, 0.26, 4.5); } balken(m - b, m + b, R, 4.1, 0.3, 0x74583f); }
+}
 function baueLager(k, seed) {
   const L = ORTE[k], o = new Ort(L.x, L.z), r = seeded(seed), tor = Math.atan2(-L.z, -L.x); o.feuer(0, 0); L.spawn = [];
   const n = 5; for (let i = 0; i < n; i++) { const a = tor + 0.8 + (i / n) * 4.9, R = 11 + r() * 5; o.zelt(Math.cos(a) * R, Math.sin(a) * R, pick([0xc9b48e, 0xb8a27e, 0xa89878])); }
-  /* Palisade mit Öffnungen */
-  for (let i = 0; i < 76; i++) { const a = (i / 76) * Math.PI * 2, da = Math.abs(wrapAngle(a - tor)), db = Math.abs(wrapAngle(a - tor - 2.6)); if (da < 0.24 || db < 0.14) continue; const R = L.r * 0.8, x = Math.cos(a) * R, z = Math.sin(a) * R, h = 2.3 + r() * 0.6; o.geo('wood', new THREE.CylinderGeometry(0.17, 0.19, h, 7), 0x7d6248, x, h / 2, z, (r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08).geo('wood', new THREE.ConeGeometry(0.17, 0.4, 7), 0x9a7c58, x, h + 0.18, z); const p = o.welt(x, 0, z); W.cyl(p.x, p.z, 1.12, h, p.y); }
+  palisade(o, L.r * 0.8, r, [[tor, 0.24], [tor + 2.6, 0.14]]);
   for (let i = 0; i < 9; i++) { const a = r() * 6.28, R = 4.5 + r() * 15, x = Math.cos(a) * R, z = Math.sin(a) * R; r() < 0.5 ? o.kiste(x, z, 0.8 + r() * 0.35) : o.fass(x, z); }
   o.wagen(Math.cos(tor) * 15 + 3, Math.sin(tor) * 15 + 3);
   /* Wachturm */

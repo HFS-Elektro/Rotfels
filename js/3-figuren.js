@@ -44,11 +44,25 @@ function waffenModell(art) {
     _waffenCache[art] = { s: s.p.length ? s.geometry() : null, w: w.geometry(), h: h.p.length ? h.geometry() : null };
   }
   const c = _waffenCache[art], g = new THREE.Group(), m = (geo, mat) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; g.add(q); return q; };
-  if (c.s) m(c.s, M.stahl); m(c.w, M.schaft); if (art === 'bogen') return bogenTeile(g, m, c); if (c.h) { g.teil = m(c.h, M.stahl); if (art === 'revolver' || art === 'lightning') g.teil.position.set(0, 0.04, -0.045); }
-  if (art === 'sharps') { const z = new Batch(); z.add(new THREE.CylinderGeometry(0.0135, 0.0135, 0.42, 14), 0xa8803e, 0, 0.108, -0.15, Math.PI / 2); for (const k of [-0.32, 0.02]) z.add(new THREE.BoxGeometry(0.014, 0.035, 0.012), 0x2a2b30, 0, 0.088, k); g.rohr = m(z.geometry(), M.stahl); g.rohr.visible = false; }
+  if (c.s) g.mS = m(c.s, M.stahl); g.mW = m(c.w, M.schaft); if (art === 'bogen') return bogenTeile(g, m, c); if (c.h) { g.teil = m(c.h, M.stahl); if (art === 'revolver' || art === 'lightning') g.teil.position.set(0, 0.04, -0.045); }
+  if (art === 'sharps' || art === 'gewehr') { const z = new Batch(); z.add(new THREE.CylinderGeometry(0.0135, 0.0135, 0.42, 14), 0xa8803e, 0, 0.108, -0.15, Math.PI / 2); for (const k of [-0.32, 0.02]) z.add(new THREE.BoxGeometry(0.014, 0.035, 0.012), 0x2a2b30, 0, 0.088, k); g.rohr = m(z.geometry(), M.stahl); g.rohr.visible = false; }
   g.art = art; g.muendung = V3(0, 0.055, { revolver: -0.29, lightning: -0.225, gewehr: -0.76, flinte: -0.75, sharps: -0.96 }[art]);
   g.griffR = V3(0.005, -0.035, 0.04); g.griffL = art === 'revolver' || art === 'lightning' ? null : V3(-0.01, 0.005, art === 'sharps' ? -0.28 : -0.24);
   return g;
+}
+
+/* Farbe und sichtbare Umbauten; Visier und Korn behalten ihre Farbe, sonst sieht man beim Zielen nichts */
+const WFARBEN = { stahl: { silber: ['Silber', 0xc4c8ce], gold: ['Gold', 0xd8a23a], kupfer: ['Kupfer', 0xb8653a], blau: ['Gebläut', 0x2c3f63] }, schaft: { ebenholz: ['Ebenholz', 0x211915], elfenbein: ['Elfenbein', 0xe6dcc2], kirsche: ['Kirschholz', 0x7c2418], tuerkis: ['Türkis', 0x2c7f86] } };
+const _farbCache = {};
+function waffeZier(g, F = {}, U = {}, rohr = false) {
+  const c = _waffenCache[g.art]; for (const [n, geo, L] of [['mS', c.s, WFARBEN.stahl], ['mW', c.w, WFARBEN.schaft]]) {
+    if (!g[n]) continue; const f = L[F[n === 'mS' ? 'stahl' : 'schaft']]; if (!f) { g[n].geometry = geo; continue; } const id = g.art + n + f[0];
+    if (!_farbCache[id]) { const q = geo.clone(), a = q.attributes.color, neu = new THREE.Color(f[1]), fest = n === 'mS' ? [0x1f1d1c, 0xfff0c0, 0x0a0a0a].map(x => new THREE.Color(x)) : []; for (let i = 0; i < a.count; i++) if (!fest.some(x => Math.abs(x.r - a.getX(i)) + Math.abs(x.g - a.getY(i)) + Math.abs(x.b - a.getZ(i)) < 0.003)) a.setXYZ(i, neu.r, neu.g, neu.b); _farbCache[id] = q; } g[n].geometry = _farbCache[id];
+  }
+  if (g.rohr) g.rohr.visible = rohr; if (g.anbau) { g.remove(g.anbau); g.anbau.geometry.dispose(); g.anbau = null; }
+  const b = new Batch(), z = g.muendung.z, ring = (r, l, f, p) => b.add(new THREE.CylinderGeometry(r, r, l, 16), f, 0, g.art === 'revolver' || g.art === 'lightning' ? 0.05 : 0.057, p, Math.PI / 2);
+  if (U.daempfer) { ring(0.0195, 0.15, 0x24211f, z - 0.06); ring(0.0205, 0.012, 0xb98f4a, z + 0.01); } if (U.lauf) for (const k of [0.05, 0.066]) ring(g.art === 'sharps' ? 0.018 : 0.0135, 0.007, 0xd0a040, z + k);
+  if (b.p.length) { g.anbau = new THREE.Mesh(b.geometry(), M.stahl); g.anbau.frustumCulled = false; g.add(g.anbau); }
 }
 
 /* Sehne und Pfeil bewegen sich: zug 0 = entspannt, 1 = voll gespannt */
@@ -121,7 +135,9 @@ class Mensch {
     this.setWaffe(waffe);
   }
   setWaffe(art) { if (this.waffe) this.rumpf.remove(this.waffe); this.waffe = null; if (art) { this.waffe = waffenModell(art); this.rumpf.add(this.waffe); } }
-  mund() { return this.waffe ? this.waffe.localToWorld(this.waffe.muendung.clone()) : this.kopf.getWorldPosition(V3()); }
+  /* zweiter Revolver in der linken Hand (Akimbo), nur beim Spieler */
+  setZweite(art) { if ((this.waffe2 ? this.waffe2.art : null) === art) return; if (this.waffe2) this.rumpf.remove(this.waffe2); this.waffe2 = null; if (art) { this.waffe2 = waffenModell(art); this.rumpf.add(this.waffe2); } }
+  mund(links) { const w = links && this.waffe2; if (w) return w.localToWorld(w.muendung.clone()); return this.waffe ? this.waffe.localToWorld(this.waffe.muendung.clone()) : this.kopf.getWorldPosition(V3()); }
   kopfPos(out = V3()) { return this.kopf.localToWorld(out.set(0, 0.12, 0)); }
   /* s: vor, seit (m/s), duck, aim (0..1), pitch, sitz, drehung (Rumpf relativ), tot, lade */
   pose(dt, s) {
@@ -131,7 +147,7 @@ class Mensch {
       this.fall = Math.min(1, this.fall + dt * 1.9); const f = this.fall, e = f < 0.75 ? Math.pow(f / 0.75, 2) : 1 - Math.sin((f - 0.75) * 4 * Math.PI) * 0.04, k = this.tr || (this.tr = [rand(-0.5, 0.5), rand(0.2, 1), rand(0.2, 1), rand(-0.3, 1), rand(-0.3, 1), Math.random() < 0.5 ? 1 : -1]);
       this.leib.rotation.set(s.vorn ? -e * 1.5 : e * 1.5, 0, k[0] * e * 0.4); this.leib.position.y = e * 0.13; this.huefte.position.y = 0.93 - Math.sin(Math.min(1, f) * Math.PI) * 0.25;
       this.sk.forEach((l, i) => { l.rotation.x = lerp(l.rotation.x, k[1 + i] * 0.6, 0.1); l.rotation.z = lerp(l.rotation.z, (i ? -1 : 1) * 0.18, 0.1); this.wa[i].rotation.x = lerp(this.wa[i].rotation.x, -k[1 + i] * 0.9, 0.1); });
-      this.oa.forEach((a, i) => { a.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(k[3 + i] * 0.6, 0, (i ? -1 : 1) * (0.5 + k[1 + i]))), 0.12); this.ua[i].quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, 0, 0)), 0.1); }); this.rumpf.rotation.y *= 0.9; this.kopf.rotation.z = k[0] * e; if (this.waffe) this.waffe.visible = false; return;
+      this.oa.forEach((a, i) => { a.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(k[3 + i] * 0.6, 0, (i ? -1 : 1) * (0.5 + k[1 + i]))), 0.12); this.ua[i].quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, 0, 0)), 0.1); }); this.rumpf.rotation.y *= 0.9; this.kopf.rotation.z = k[0] * e; if (this.waffe) this.waffe.visible = false; if (this.waffe2) this.waffe2.visible = false; return;
     }
     const bob = Math.abs(Math.sin(this.ph)) * A * 0.07; this.huefte.position.y = 0.93 - D * 0.36 - A * 0.05 + bob; const lean = 0.03 + A * 0.13 + D * 0.32; this.rumpf.rotation.set(-lean, (s.drehung || 0) + Math.sin(this.ph) * A * 0.12 * (1 - this.aim), 0);
     if (s.sitz) { this.huefte.position.y = 0.93; this.sk.forEach((l, i) => { l.rotation.set(1.05, 0, (i ? -1 : 1) * 0.42); this.wa[i].rotation.x = -1.15; }); this.rumpf.rotation.x = -0.05 - (s.galopp || 0) * 0.3; }
@@ -143,6 +159,7 @@ class Mensch {
       const bg = w.spann; if (bg) w.spann(a, r < 0.1); const ruhe = bg ? [0.1, 0.1, -0.02, -0.3, 0.5] : lang ? [0.12, 0.13, -0.22, -0.55, 0.75] : [0.25, -0.13, -0.08, -1.25, 0], ziel = bg ? [0.0, 0.42 + Math.sin(p) * 0.2, -0.1, p, 0] : lang ? [0.1, 0.4 + Math.sin(p) * 0.2, -0.29, p, 0] : [0.09, 0.42 + Math.sin(p) * 0.42, -0.46 * Math.cos(p) - 0.03, p, 0];
       const q = ruhe.map((x, i) => lerp(x, ziel[i], a)); w.position.set(q[0], q[1] + Math.abs(sw) * 0.02 - r * 0.08, q[2] + kick * 0.09); w.rotation.set(q[3] + kick * 0.35 - r * (bg ? 0.1 : 0.5), q[4], bg ? lerp(-1.15, -0.3, a) : 0); w.updateMatrix(); w.visible = !s.ohneWaffe;
       if (!s.ohneWaffe) { armIK(this.oa[0], this.ua[0], this.oa[0].position, w.griffR.clone().applyMatrix4(w.matrix), V3(0.6, -1, 0.35)); if (lang) armIK(this.oa[1], this.ua[1], this.oa[1].position, r > 0.1 ? V3(0.02, 0.2, -0.24 + Math.sin(this.lz = (this.lz || 0) + dt * 14) * 0.05) : w.griffL.clone().applyMatrix4(w.matrix), V3(-0.5, -1, 0.2)); }
+      const w2 = this.waffe2; if (w2) { const k2 = (this.kick2 = damp(this.kick2 || 0, 0, 12, dt)); w2.visible = w.visible; w2.position.set(-q[0], q[1] + Math.abs(sw) * 0.02 - r * 0.08, q[2] + k2 * 0.09); w2.rotation.set(q[3] + k2 * 0.35 - r * 0.5, -q[4], 0); w2.updateMatrix(); }
     }
     const frei = i => { this.oa[i].rotation.set((i ? sw : -sw) * 0.85 + (s.sitz ? 0.6 : 0.05), 0, (i ? -1 : 1) * 0.12); this.ua[i].rotation.set(0.25 + A * 0.6 + (s.sitz ? 0.6 : 0), 0, 0); };
     if (!w || s.ohneWaffe) { frei(0); frei(1); } else if (!lang) { if (s.lade > 0.1) armIK(this.oa[1], this.ua[1], this.oa[1].position, w.position.clone().add(V3(-0.03, 0.02, -0.02)), V3(-0.6, -1, 0.2)); else frei(1); }
