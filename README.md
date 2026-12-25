@@ -1,6 +1,6 @@
 # Rotfels – Western-Shooter
 
-Ein Western-Shooter für den Browser: Ego- oder Schulterblick, Pferde, Jagd, Handwerk, zwei Geschichten (Cowboy und Indianer) mit 13 Missionen und ein Überlebensmodus. Ein Spieler gegen Computergegner.
+Ein Western-Shooter für den Browser: Ego- oder Schulterblick, Pferde, Jagd, Handwerk, zwei Geschichten (Cowboy und Indianer) mit 17 Missionen und ein Überlebensmodus. Ein Spieler gegen Computergegner.
 
 **Spielen:** `index.html` öffnen. Oder nur `Rotfels-Standalone.html` herunterladen und doppelklicken: Darin steckt das ganze Spiel in einer Datei, auch ohne Internet.
 

@@ -136,7 +136,9 @@ Mensch = class extends MenschAlt {
         const W2 = this.waffe2; if (W2 && !s.sitz) { W2.updateMatrix(); armLoesen(H, 1, V3(-W1.griffR.x, W1.griffR.y, W1.griffR.z).applyMatrix4(_mh6.multiplyMatrices(G4, W2.matrix)), rq.clone().multiply(W2.quaternion).multiply(griffDreh.pistoleL || (griffDreh.pistoleL = spiegelQ(griffDreh.pistole))), pol(-0.75, -1, 0.35)); R = true; }
         else if ((s.lade || 0) > 0.1) { armLoesen(H, 1, V3(-0.03, 0.02, lang ? -0.1 + Math.sin(this.lz2 = (this.lz2 || 0) + dt * 12) * 0.05 : -0.05).applyMatrix4(T), wq.clone().multiply(griffDreh.frei), pol(-0.7, -1, 0.2)); R = true; }
         else if (lang) { armLoesen(H, 1, W1.griffL.clone().applyMatrix4(T), wq.clone().multiply(griffDreh.stuetz), pol(-0.55, -1, 0.2)); R = true; } }
+      if (this.nass > 0.05) { const f = (1 - Math.cos((s.zug || 0) * Math.PI * 2)) / 2; for (const i of [0, 1]) { const x = i ? -1 : 1; armLoesen(H, i, V3(x * (0.12 + 0.42 * f), 1.92 - 0.55 * f, -0.12 - 0.1 * f), i ? griffDreh.frei : griffDreh.pistole, V3(x, -0.6, 0.5)); } }
       if (s.sitz) { const zg = V3(-0.05, 1.16, -0.36); if (!R) armLoesen(H, 1, zg, griffDreh.frei, V3(-0.8, -1, 0.4)); if (!W1) armLoesen(H, 0, V3(0.04, 1.2, -0.36), griffDreh.pistole, V3(0.8, -1, 0.4)); }
+      if (s.paddel !== undefined) BOOT.figur(H, this.leib, s.paddel, s.sitz);
     }
     H.schreib(); H.stufe(this.root);
   }
@@ -165,10 +167,10 @@ const _tierMat = {}, _tierBild = {};
 /* Fell entfärben (Grauschimmel, Kojote), solange nötig im Zeichenblatt umrechnen */
 function fellBild(modell, art) {
   const key = modell + art; if (_tierBild[key]) return _tierBild[key]; const t = (_tierBild[key] = new THREE.Texture()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  holBild(MODELLDATEN.m[modell].t.b, i => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = i.width; c.height = i.height; g.filter = art === 'grau' ? 'saturate(.12) brightness(1.12)' : 'saturate(.5) brightness(1.3) contrast(.72)'; g.drawImage(i, 0, 0); if (art === 'kojote') { g.filter = 'none'; g.globalAlpha = 0.4; g.fillStyle = '#94805f'; g.fillRect(0, 0, c.width, c.height); } t.image = c; t.needsUpdate = true; }); return t;
+  holBild(MODELLDATEN.m[modell].t.b, i => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = i.width; c.height = i.height; g.filter = art === 'grauwolf' ? 'saturate(.16) brightness(1.75) contrast(.62)' : art === 'grau' ? 'saturate(.12) brightness(1.12)' : 'saturate(.5) brightness(1.3) contrast(.72)'; g.drawImage(i, 0, 0); if (art === 'kojote') { g.filter = 'none'; g.globalAlpha = 0.4; g.fillStyle = '#94805f'; g.fillRect(0, 0, c.width, c.height); } if (art === 'grauwolf') { g.filter = 'none'; g.globalAlpha = 0.2; g.fillStyle = '#7d828a'; g.fillRect(0, 0, c.width, c.height); } t.image = c; t.needsUpdate = true; }); return t;
 }
 function tierMat(art, fi) {
-  const key = art + fi; if (_tierMat[key]) return _tierMat[key]; const T = TM[art], m = T.modell[fi], L = [new THREE.MeshStandardMaterial({ map: art === 'wolf' ? fellBild(m, 'kojote') : art === 'pferd' && fi === 3 ? fellBild(m, 'grau') : bild(m, 'b', true), bumpMap: bild(m, 'bn'), bumpScale: 1.2, color: T.ton[fi], roughness: 0.68 })];
+  const key = art + fi; if (_tierMat[key]) return _tierMat[key]; const T = TM[art], m = T.modell[fi], L = [new THREE.MeshStandardMaterial({ map: art === 'wolf' ? fellBild(m, 'kojote') : art === 'grauwolf' ? fellBild(m, 'grauwolf') : art === 'pferd' && fi === 3 ? fellBild(m, 'grau') : bild(m, 'b', true), bumpMap: bild(m, 'bn'), bumpScale: 1.2, color: T.ton[fi], roughness: 0.68 })];
   if (MODELLDATEN.m[m].t.o) L.push(new THREE.MeshStandardMaterial({ map: bild(m, 'o', true), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.6 })); return (_tierMat[key] = L);
 }
 let _packGeo, _geweihGeo;

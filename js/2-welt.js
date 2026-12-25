@@ -173,7 +173,7 @@ function baueGelaende(scene) {
     const w = wegDist(x, z); h = lerp(w.h + rough * 0.5, h, smooth(5, 24, w.d));
     for (const k in ORTE) { const o = ORTE[k]; h = lerp(o.h, h, smooth(o.r, o.r * 1.6 + 6, dist2d(x, z, o.x, o.z))); }
     h = lerp(-2.4, h, smooth(4, 25, Math.abs(z - flussZ(x))));
-    H0[iz * R + ix] = h; H[iz * R + ix] = GLEIS.form(x, z, h, rough);
+    H0[iz * R + ix] = h; H[iz * R + ix] = SEE.form(x, z, GLEIS.form(x, z, h, rough));
   }
   const g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, SEG, SEG); g.rotateX(-Math.PI / 2);
   const P = g.attributes.position, col = new Float32Array(P.count * 3), C = h => new THREE.Color(h);
@@ -181,7 +181,7 @@ function baueGelaende(scene) {
   g.computeVertexNormals();
   const sand = C(0xd2a877), gelb = C(0xb79c62), rot = C(0xb9683f), rot2 = C(0x8f4a30), hell = C(0xdcab7b), gruen = C(0x7d8347), staub = C(0xd9b88c), nass = C(0x6f5a41), c = C(0);
   for (let i = 0; i < P.count; i++) {
-    const x = P.getX(i), z = P.getZ(i), h = H[i], ny = g.attributes.normal.getY(i), n1 = fbm(x * 0.02, z * 0.02, 4, 71), w = wegDist(x, z), fd = Math.abs(z - flussZ(x));
+    const x = P.getX(i), z = P.getZ(i), h = H[i], ny = g.attributes.normal.getY(i), n1 = fbm(x * 0.02, z * 0.02, 4, 71), w = wegDist(x, z), fd = Math.min(Math.abs(z - flussZ(x)), Math.max(0, SEE.d(x, z) - 27), SEE.bach(x, z) + 4);
     c.copy(sand).lerp(gelb, smooth(0.42, 0.62, n1)).lerp(rot, smooth(0.5, 0.75, fbm(x * 0.013, z * 0.013, 3, 72)) * 0.6);
     c.lerp(gruen, (1 - smooth(14, 44, fd)) * 0.75);
     const fels = smooth(0.9, 0.74, ny), band = Math.sin(h * 1.15 + n1 * 5) * 0.5 + 0.5;
@@ -196,9 +196,12 @@ function baueGelaende(scene) {
   const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, P.getX(i) / 5, -P.getZ(i) / 5);
   const mat = new THREE.MeshStandardMaterial({ ...TEX.sand, vertexColors: true, roughness: 0.97, normalScale: new THREE.Vector2(1, 1) });
   mat.onBeforeCompile = s => {
-    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `
+    s.uniforms.uT = wind; s.vertexShader = 'varying float vH;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = position.y;');
+    s.fragmentShader = 'varying float vH; uniform float uT;\n' + s.fragmentShader.replace('#include <map_fragment>', `
       vec3 ta = texture2D(map, vMapUv).rgb, tb = texture2D(map, vMapUv*0.137+.3).rgb, tc = texture2D(map, vMapUv*0.021).rgb;
-      diffuseColor.rgb *= ta * (tb*1.5) * (0.45+tc*1.25) * 1.75;`);
+      diffuseColor.rgb *= ta * (tb*1.5) * (0.45+tc*1.25) * 1.75;
+      /* Lichtnetze auf dem Grund */
+      if (vH < -1.) { vec2 q = vMapUv*5.; float k = sin(q.x*1.3+uT*1.1+sin(q.y*.9+uT*.7)*1.6)+sin(q.y*1.5-uT*.9+sin(q.x*1.1-uT*.6)*1.6); k = pow(1.-abs(k)*.5, 6.); diffuseColor.rgb *= 1.+k*1.5*smoothstep(-1.,-2.2,vH)*smoothstep(-15.,-4.,vH); }`);
   };
   /* In Kacheln zerlegt: gezeichnet wird nur, was im Bild oder im Schattenbereich liegt */
   { const mesh = (W.boden3d = new THREE.Group()), I = g.index.array, F = new Map(), K = 110; scene.add(mesh);
@@ -312,7 +315,7 @@ function bauePflanzen(scene) {
     if (Math.hypot(x, z) > 385 || wegDist(x, z).d < 6 + pad) return false;
     for (const k in ORTE) { const o = ORTE[k]; if (dist2d(x, z, o.x, o.z) < o.r + 3 + pad) return false; } return true;
   };
-  const streu = (n, ok, fn) => { const L = [], neu = W.H; let g = 0; W.H = W.H0; while (L.length < n && g++ < n * 40) { const x = (r() - 0.5) * 780, z = (r() - 0.5) * 780; if (!frei(x, z)) continue; const y = W.hoehe(x, z), ny = W.normale(x, z).y; if (ok(x, y, z, ny)) L.push(fn(x, y, z)); } for (const p of L) p.y -= W.hoehe(p.x, p.z); W.H = neu; for (const p of L) p.y += W.hoehe(p.x, p.z); return L.filter(p => !GLEIS.nah(p.x, p.z, p.s * 1.3)); };
+  const streu = (n, ok, fn) => { const L = [], neu = W.H; let g = 0; W.H = W.H0; while (L.length < n && g++ < n * 40) { const x = (r() - 0.5) * 780, z = (r() - 0.5) * 780; if (!frei(x, z)) continue; const y = W.hoehe(x, z), ny = W.normale(x, z).y; if (ok(x, y, z, ny)) L.push(fn(x, y, z)); } for (const p of L) p.y -= W.hoehe(p.x, p.z); W.H = neu; for (const p of L) p.y += W.hoehe(p.x, p.z); return L.filter(p => !GLEIS.nah(p.x, p.z, p.s * 1.3) && !SEE.nah(p.x, p.z)); };
   /* Felsen */
   for (let k = 0; k < 3; k++) {
     const L = streu(150, (x, y, z, n) => y > -1.6, (x, y, z) => ({ x, y: y - 0.1, z, s: r() < 0.22 ? 1.6 + r() * 2.6 : 0.25 + r() * 0.8, r: r() * 6.28, c: pick([0xb07a58, 0xa5664a, 0xc09372, 0x94705a]) }));
@@ -352,7 +355,7 @@ function grasUpdate(px, pz) {
     if (i * i + k * k > N * N || n >= 6400) continue; const a = ox + i, b = oz + k, h1 = hash2(a, b, 1), x = (a + h1) * S, z = (b + hash2(a, b, 2)) * S;
     if (hash2(a, b, 3) > W.grasAn(x, z)) continue; const s = (0.55 + hash2(a, b, 4) * 0.8) * (1 - smooth(N * 0.8, N, Math.hypot(i, k)) * 0.8);
     o.position.set(x, W.hoehe(x, z) - 0.04, z); o.rotation.y = h1 * 6.28; o.scale.set(s, s, s); o.updateMatrix(); m.setMatrixAt(n, o.matrix);
-    m.setColorAt(n, c.copy(c1).lerp(c2, 1 - smooth(10, 42, Math.abs(z - flussZ(x)))).multiplyScalar(0.8 + h1 * 0.35)); n++;
+    m.setColorAt(n, c.copy(c1).lerp(c2, 1 - smooth(10, 42, Math.min(Math.abs(z - flussZ(x)), Math.max(0, dist2d(x, z, SEE.x, SEE.z) - 32)))).multiplyScalar(0.8 + h1 * 0.35)); n++;
   }
   m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
 }
@@ -577,7 +580,7 @@ function baueFeuer(scene) {
   const g = new THREE.PlaneGeometry(1.2, 1.5); g.translate(0, 0.55, 0); for (const f of W.feuer) { const q = new THREE.Mesh(g, m); q.position.copy(f); scene.add(q); } M.flamme = m; W.flammeGeo = g;
 }
 function baueWelt(scene, renderer) {
-  W.scene = scene; buildTextures(); baueMaterialien(); baueGelaende(scene); Himmel.init(scene, renderer); baueStadt(); baueLager('kojote', 11); baueLager('geier', 23); baueLager('fluss', 37); baueRest(); baueDorf(); baueBahnhof(); baueStrecke(); bauePflanzen(scene); baueFeuer(scene);
+  W.scene = scene; buildTextures(); baueMaterialien(); baueGelaende(scene); Himmel.init(scene, renderer); baueStadt(); baueLager('kojote', 11); baueLager('geier', 23); baueLager('fluss', 37); baueRest(); baueDorf(); baueBahnhof(); baueStrecke(); bauePflanzen(scene); SEE.baue(scene); BOOT.baue(scene); baueFeuer(scene);
   for (const c of W.cover) c.y = W.hoehe(c.x, c.z);
   /* Karte zeichnen */
   const c = W.karte = document.createElement('canvas'); c.width = c.height = SEG + 1; const g = c.getContext('2d'), im = g.createImageData(SEG + 1, SEG + 1), C = W.boden3d.children[0].geometry.attributes.color, N = W.boden3d.children[0].geometry.attributes.normal;

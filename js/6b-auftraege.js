@@ -1,5 +1,5 @@
 'use strict';
-/* Nebenaufträge vom Anschlagbrett: Pferderennen, Kopfgeld, Duell, Schießwettbewerb.
+/* Nebenaufträge vom Anschlagbrett: Pferderennen, Kopfgeld, Zugüberfall, Duell, Schießwettbewerb.
    Solange einer läuft, ruht die Geschichte (Mission.update, text und ziel fragen zuerst hier nach). */
 
 /* stand/blick: Platz und Blickrichtung für Duell (d) und Schießstand (s) */
@@ -44,7 +44,7 @@ const Auftrag = {
     const N = NEBEN[id], b = this.nah(); if (!N || !b || this.sperre() || P1.geld < N.einsatz) return; MAIN.modus('spiel'); const los = () => { this.warte = false; if (P1.hp <= 0 || G.modus === 'menu' || this.akt) return; P1.geld -= N.einsatz; const a = { id, brett: b, t: 0 }; this.akt = a; N.start(a); };
     if (N.blende) { this.warte = true; UI.blende(los); } else los();
   },
-  ende(sieg, text, lohn = 0) { const a = this.akt; if (!a) return; if (sieg) { const S = P1.stat.auf || (P1.stat.auf = {}); S[a.id] = (S[a.id] || 0) + 1; Ton.play('erfolg'); } if (lohn) { P1.geld += lohn; Ton.play('geld'); } this.weg(sieg); UI.gross(sieg ? NEBEN[a.id].sieg : lohn ? 'Knapp dahinter' : 'Verloren', text + (lohn ? ` · +${lohn} $` : '')); Mission.speichern(Mission.pause > 0); },
+  ende(sieg, text, lohn = 0) { const a = this.akt; if (!a) return; if (sieg) { const S = P1.stat.auf || (P1.stat.auf = {}); S[a.id] = (S[a.id] || 0) + 1; P1.punkt(); Ton.play('erfolg'); } if (lohn) { P1.geld += lohn; Ton.play('geld'); } this.weg(sieg); UI.gross(sieg ? NEBEN[a.id].sieg : lohn ? 'Knapp dahinter' : 'Verloren', text + (lohn ? ` · +${lohn} $` : '')); Mission.speichern(Mission.pause > 0); },
   /* Alles wieder abbauen, auch bei Abbruch, Tod oder Hauptmenü */
   weg(sieg) { const a = this.akt; this.akt = null; this.warte = false; if (!a) return; if (NEBEN[a.id].weg) NEBEN[a.id].weg(a, sieg); if (a.g) W.scene.remove(a.g); },
   abbruch() { if (!this.akt) return; this.weg(); UI.meldung('Auftrag abgebrochen'); },
@@ -97,6 +97,22 @@ const NEBEN = {
     weg(a) { for (const r of a.R) { W.scene.remove(r.m.root); r.h.weg = true; } }
   },
 
+  /* Phasen: see (Kasse liegt im Wrack, Wachen am Ufer), heim (Kasse geborgen, zum Brett) */
+  tauchen: {
+    name: 'Die versunkene Lohnkasse', sieg: 'Kasse geborgen', einsatz: 0,
+    lohn: () => 80 + Math.min(4, Auftrag.siege('tauchen')) * 10, zahl: () => 3 + Math.min(3, Auftrag.siege('tauchen')),
+    info() { return `Eine Fähre ist mit der Lohnkasse im Stillen See gesunken, südlich vom Fluss. ${this.zahl()} Banditen bewachen das Ufer. Tauch zum Wrack und bring die Kasse hierher. Belohnung ${this.lohn()} $.`; },
+    start(a) {
+      a.ph = 'see'; a.lohn = this.lohn(); a.g = new THREE.Group(); const b = new Batch(); b.box(0.62, 0.42, 0.42, 0x54504a, 0, 0.21, 0); for (const s of [-0.2, 0.2]) b.box(0.05, 0.44, 0.44, 0xa08850, s, 0.21, 0); b.box(0.1, 0.12, 0.03, 0xd0b060, 0, 0.24, 0.22); a.g.add(b.mesh(M.metal)); a.g.position.copy(SEE.kasse); W.scene.add(a.g);
+      const w0 = rand(6.28), n = this.zahl(); for (let i = 0; i < n; i++) { const p = SEE.ufer(w0 + (i / n) * 6.283 + rand(-0.3, 0.3), 1.2); new Gegner(['gewehr', 'revolver', 'revolver', 'gewehr', 'flinte', 'revolver'][i], p.x, p.z, { gruppe: 'tauch', fest: i % 2 === 0 }); } UI.gross('Die versunkene Lohnkasse', 'Tauch im Stillen See zum Wrack');
+    },
+    aktion(a, add) { if (a.ph === 'see') add(SEE.kasse, 2.6, 'Lohnkasse losmachen', () => { a.ph = 'heim'; a.g.visible = false; Ton.play('geld'); UI.meldung('Lohnkasse geborgen. Bring sie zum Anschlagbrett'); }, 2); },
+    update(a) { if (a.ph === 'heim' && dist2d(P1.pos.x, P1.pos.z, a.brett.x, a.brett.z) < 6) Auftrag.ende(true, 'Die Arbeiter bekommen ihren Lohn', a.lohn); },
+    text(a) { return a.ph === 'heim' ? 'Bring die Lohnkasse zum Anschlagbrett' : P1.schwimmt ? 'Tauch zum Wrack und hol die Lohnkasse' : dist2d(P1.pos.x, P1.pos.z, SEE.x, SEE.z) > 75 ? 'Reite zum Stillen See' : 'Schleich dich an den Wachen vorbei ins Wasser'; },
+    ziel(a) { return a.ph === 'heim' ? a.brett.pos : SEE.kasse; },
+    weg() { entferne(g => g.gruppe === 'tauch' && !g.tot); }
+  },
+
   kopfgeld: {
     name: 'Kopfgeldjagd', sieg: 'Kopfgeld kassiert', einsatz: 0,
     wer() { return GESUCHT[Auftrag.siege('kopfgeld') % GESUCHT.length]; },
@@ -113,6 +129,41 @@ const NEBEN = {
     text(a) { const n = G.gegner.filter(g => g.kopf && !g.tot).length; return a.ph === 'lohn' ? 'Hol dir das Kopfgeld am Anschlagbrett ab' : a.z.tot ? `Schalte die übrige Bande aus, noch ${n}` : `Finde und stelle ${a.w.name}`; },
     ziel(a) { if (a.ph === 'lohn') return a.brett.pos; if (P1.pos.distanceTo(a.pos) > 45) return a.pos; const g = a.z.tot ? G.gegner.find(q => q.kopf && !q.tot) : a.z; return g ? g.pos : a.pos; },
     weg(a) { W.feuer = W.feuer.filter(f => f !== a.feuer); entferne(g => g.kopf && !g.tot); }
+  },
+
+  /* Phasen: warte (Wachen noch nicht an Bord), zug (Wachen, Tresor), ab (Geld in der Tasche, noch an Bord), flucht (Verfolger, zum Brett) */
+  zugraub: {
+    name: 'Zugüberfall', sieg: 'Überfall geglückt', einsatz: 0,
+    lohn: () => 100 + Math.min(5, Auftrag.siege('zugraub')) * 10, zahl: () => 4 + Math.min(2, Auftrag.siege('zugraub')),
+    info() { return `Harlans Leute bringen gestohlenes Geld mit dem Zug aus dem Tal. Steig am Bahnhof zu oder reite neben den Zug und spring auf. ${this.zahl()} Wachen, ein Tresor im Güterwagen. Knack ihn oder nimm Dynamit. Belohnung ${this.lohn()} $ hier am Brett.`; },
+    start(a) { a.ph = 'warte'; a.lohn = this.lohn(); a.n = this.zahl(); UI.gross('Zugüberfall', 'Hol das Geld aus dem Güterwagen'); },
+    wachen: () => G.gegner.filter(g => g.gruppe === 'zugraub' && g.bord && !g.tot),
+    /* Erst wenn der Zug im Tunnel oder weit weg ist, damit niemand aus dem Nichts erscheint */
+    laden(a) {
+      if (Zug.x < 285 && Zug.nah(110)) return; a.ph = 'zug'; Zug.tresorAn(true); a.tresor = true;
+      const P = [['revolver', 13, 16, 0.1, 1.225], ['flinte', 21.8, 24.4, 0.15, 1.225], ['gewehr', 20, 25, 0, 3.85], ['revolver', 27.6, 30.6, -0.45, 1.225], ['gewehr', 31.2, 32.7, 0.1, 1.225], ['revolver', 14, 16.2, -0.3, 1.225]];
+      for (const [typ, l, r, z, h] of P.slice(0, a.n)) { const e = (l + r) / 2, x = Zug.x + e, g = new Gegner(typ, Math.min(x, 262), GLEIS.z, { fest: true, gruppe: 'zugraub' }); g.bord = { x: e, a: l, b: r, z, h }; g.pos.set(x, GLEIS.y(x) + h + 0.02, GLEIS.z + z); g.heim.copy(g.pos); g.mensch.root.position.copy(g.pos); g.mensch.root.visible = false; }
+    },
+    auf(a, text) { if (a.ph !== 'zug') return; a.ph = 'ab'; a.offen = 0; Zug.tresorGeld.visible = false; Ton.play('geld'); Ton.play('erfolg'); UI.meldung(text); },
+    aktion(a, add) { if (a.ph === 'zug') add(Zug.tresorPos(), 1.7, 'Tresor knacken', () => { if (this.wachen().length) return UI.meldung('Erst alle Wachen auf dem Zug ausschalten'); this.auf(a, 'Der Tresor ist offen, du hast das Geld'); }, this.wachen().length ? 0 : 4); },
+    knall(a, pos, r) { if (a.ph === 'zug' && pos.distanceTo(Zug.tresorPos()) < Math.min(r, 6) * 0.65) a.gesprengt = true; },
+    update(a, dt) {
+      if (a.ph === 'warte') return this.laden(a);
+      if (a.offen !== undefined && a.offen < 1) { a.offen = Math.min(1, a.offen + dt * 1.6); Zug.tresorTuer.rotation.y = -1.9 * smooth(0, 1, a.offen); }
+      if (a.ph === 'zug') { const n = this.wachen().length; if (!n && !a.frei) { a.frei = true; UI.meldung('Der Zug gehört dir. Jetzt der Tresor'); } if (a.gesprengt && dist2d(P1.pos.x, P1.pos.z, Zug.tresorPos().x, GLEIS.z) < 3) this.auf(a, 'Aufgesprengt! Du hast das Geld'); else if (a.gesprengt && a.offen === undefined) a.offen = 0; return; }
+      if (a.ph === 'ab') { if (Zug.drauf(P1.pos)) return; a.ph = 'flucht'; const b = a.brett, w = Math.atan2(P1.pos.z - b.z, P1.pos.x - b.x), k = 2 + Math.min(2, Math.floor(Auftrag.siege('zugraub') / 2)); trupp(['r:revolver', 'r:gewehr', 'r:revolver', 'r:revolver'].slice(0, k), P1.pos.x + Math.cos(w) * 80, P1.pos.z + Math.sin(w) * 80, { jagd: 1, gruppe: 'zugraub' }); UI.gross('Harlans Reiter kommen', 'Bring das Geld zum Anschlagbrett'); return; }
+      if (dist2d(P1.pos.x, P1.pos.z, a.brett.x, a.brett.z) < 6) { if (!this.jaeger()) return Auftrag.ende(true, 'Das Geld ist zurück im Tal', a.lohn); if (!a.warn) { a.warn = true; UI.meldung('Erst die Verfolger ausschalten'); } } else a.warn = false;
+    },
+    jaeger: () => G.gegner.filter(g => g.gruppe === 'zugraub' && !g.bord && !g.tot && g.pos.distanceTo(P1.pos) < 70).length,
+    text(a) {
+      const n = this.wachen().length, r = this.jaeger(); if (a.ph === 'flucht') return 'Bring das Geld zum Anschlagbrett' + (r ? `, Verfolger: ${r}` : ''); if (a.ph === 'ab') return 'Du hast das Geld. Spring ab oder fahr noch ein Stück mit';
+      if (a.ph === 'zug' && Zug.x < 285) return n ? `Schalte die Wachen auf dem Zug aus, noch ${n}` : a.gesprengt ? 'Hol das Geld aus dem Tresor' : 'Öffne den Tresor im Güterwagen'; return Zug.abfahrtFrei() ? 'Der Geldzug kommt bald. Reite zum Verladebahnhof' : 'Am Verladebahnhof sind Banditen. Solange bleibt der Zug im Tunnel';
+    },
+    ziel(a) {
+      if (a.ph === 'flucht') return a.brett.pos; const T = Zug.tresorPos(); if (a.ph === 'ab') return null; if (a.ph === 'warte' || Zug.x > 270) { const x = HALTE.bahnhof.mitte; return V3(x, GLEIS.y(x), GLEIS.z + 3); }
+      if (!Zug.drauf(P1.pos)) return T; const L = this.wachen().sort((p, q) => p.pos.distanceTo(P1.pos) - q.pos.distanceTo(P1.pos)); return L[0] ? L[0].pos : T;
+    },
+    weg(a) { if (a.tresor) Zug.tresorAn(false); entferne(g => g.gruppe === 'zugraub' && !g.tot); }
   },
 
   duell: {

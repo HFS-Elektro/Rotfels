@@ -252,7 +252,7 @@ const Ton = {
     const c = this.ctx = new C();
     this.master = c.createGain(); this.master.gain.value = this.vol;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5;
-    this.master.connect(comp); comp.connect(c.destination);
+    this.filt = c.createBiquadFilter(); this.filt.type = 'lowpass'; this.filt.frequency.value = 20000; this.master.connect(this.filt); this.filt.connect(comp); comp.connect(c.destination);
     const n = c.sampleRate * 2; this.noise = c.createBuffer(1, n, c.sampleRate);
     const d = this.noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     /* Canyon-Echo */
@@ -274,6 +274,8 @@ const Ton = {
     this.wind = c.createGain(); this.wind.gain.value = 0.035; w.connect(wf); wf.connect(this.wind); this.wind.connect(this.master); w.start();
     const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.09; lg.gain.value = 160; lfo.connect(lg); lg.connect(wf.frequency); lfo.start();
   },
+  /* unter Wasser klingt alles dumpf */
+  dumpf(an) { if (this.filt) this.filt.frequency.setTargetAtTime(an ? 520 : 20000, this.ctx.currentTime, 0.08); },
   setVol(v) { this.vol = v; if (this.master) this.master.gain.value = v; },
   /* Lautstärke und Richtung aus der Position */
   out(pos, ref = 18, wet = 0) {
@@ -300,8 +302,8 @@ const Ton = {
   },
   play(name, pos) {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const far = { schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25 }[name] || 9;
-    const wet = { schuss: 0.5, leicht: 0.45, gewehr: 0.6, flinte: 0.6, sharps: 0.8, bumm: 0.9, heulen: 0.9, wiehern: 0.4, pfiff: 0.4, pfeife: 0.7 }[name] || 0;
+    const far = { schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25, platsch: 22, falke: 45, knurr: 14 }[name] || 9;
+    const wet = { schuss: 0.5, leicht: 0.45, gewehr: 0.6, flinte: 0.6, sharps: 0.8, bumm: 0.9, heulen: 0.9, falke: 0.6, wiehern: 0.4, pfiff: 0.4, pfeife: 0.7 }[name] || 0;
     const o = this.out(pos, far, wet); if (!o) return;
     switch (name) {
       case 'schuss': this.rausch(o, 0.05, 'highpass', 1800, 900, 0.9); this.rausch(o, 0.22, 'lowpass', 3200, 180, 1.1); this.ton(o, 'sine', 170, 42, 0.16, 0.9); break;
@@ -330,12 +332,16 @@ const Ton = {
       case 'pfiff': this.ton(o, 'sine', 1500, 2300, 0.18, 0.2); this.ton(o, 'sine', 2300, 1700, 0.3, 0.2, 0.2); break;
       case 'wiehern': for (let i = 0; i < 7; i++) this.ton(o, 'sawtooth', 900 - i * 70 + (i % 2) * 130, 760 - i * 70, 0.11, 0.09, i * 0.09); break;
       case 'heulen': this.ton(o, 'sine', 380, 640, 0.5, 0.18); this.ton(o, 'sine', 640, 420, 1.3, 0.18, 0.48); break;
+      case 'falke': for (let i = 0; i < 3; i++) { this.ton(o, 'sawtooth', 2900 - i * 180, 2100 - i * 160, 0.2, 0.05, i * 0.17); this.ton(o, 'sine', 3300 - i * 200, 2300 - i * 150, 0.2, 0.08, i * 0.17); } break;
       case 'knurr': this.ton(o, 'sawtooth', 95, 70, 0.4, 0.25); this.rausch(o, 0.4, 'lowpass', 500, 200, 0.3); break;
       case 'alarm': this.ton(o, 'triangle', 420, 640, 0.18, 0.2); break;
       case 'erfolg': [0, 4, 7, 12].forEach((k, i) => this.zupf(220 * 2 ** (k / 12), 0.9, i * 0.13)); break;
       case 'pfeife': for (const [d, l] of [[0, 0.35], [0.5, 1.3]]) for (const f of [311, 370, 466, 554]) this.ton(o, 'triangle', f * 0.97, f, l * 1.6, 0.13, d); this.rausch(o, 1.9, 'bandpass', 1400, 900, 0.18, 0, 1); break;
       case 'dampf': this.rausch(o, 0.17, 'bandpass', 520, 210, 0.8, 0, 0.8); this.ton(o, 'sine', 72, 40, 0.12, 0.3); break;
       case 'bremse': this.rausch(o, 1.1, 'highpass', 2600, 1500, 0.22); this.ton(o, 'sine', 1450, 1180, 0.7, 0.03); break;
+      case 'platsch': this.rausch(o, 0.5, 'lowpass', 2400, 300, 0.8); this.rausch(o, 0.3, 'bandpass', 900, 350, 0.5, 0.06, 1.5); break;
+      case 'zug': this.rausch(o, 0.45, 'bandpass', 500, 1100, 0.22, 0, 1.2); this.rausch(o, 0.3, 'lowpass', 900, 300, 0.14, 0.25); break;
+      case 'japs': this.rausch(o, 0.45, 'bandpass', 900, 2300, 0.5, 0, 1.6); this.rausch(o, 0.35, 'bandpass', 1700, 800, 0.3, 0.55, 1.6); break;
       case 'lunte': this.rausch(o, 0.5, 'highpass', 4500, 6500, 0.12); break;
     }
   },

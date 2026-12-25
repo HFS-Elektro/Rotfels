@@ -45,6 +45,9 @@ class ZugTeil extends Ort {
   }
 }
 
+/* Platz des Tresors im Güterwagen (nur beim Zugüberfall da) */
+const TRESOR = { wagen: 3, x: -1.75, z: -0.64 };
+
 const Zug = {
   x: 300, v: 0, plan: 0, halt: 6, teile: [], tempo: 10, weg: 0, puste: 0, pfiffT: 0,
   init() {
@@ -57,11 +60,33 @@ const Zug = {
     T(22.6, 7.4, o => { const c = 0x8a3a26, w = 2.5, y = 2.46; boden(o);
       for (const s of [-1, 1]) { for (const k of [-2.45, 2.45]) o.box('wood', w, 2.48, 0.09, c, k, y, s * 1.11, { vert: true, solid: true }); o.box('wood', 2.4, 0.3, 0.09, c, 0, 3.55, s * 1.11); o.box('wood', 2, 2.1, 0.07, 0x5a3422, 2.3, 2.35, s * 1.2, { vert: true }).box('metal', 7.4, 0.08, 0.05, 0x2a2826, 0, 3.5, s * 1.23);
         for (const q of [-1, 1]) o.box('wood', 0.09, 2.48, 0.62, c, s * 3.65, y, q * 0.84, { vert: true, solid: true }); o.box('wood', 0.09, 0.3, 1.1, c, s * 3.65, 3.55, 0); for (const k of [-3.66, 3.66]) o.box('wood', 0.14, 2.5, 0.08, 0x3a2a20, k, 2.45, s * 1.18); }
-      o.box('wood', 7.7, 0.14, 2.6, 0x3a322c, 0, 3.78, 0, { solid: true }); o.kiste(-3, -0.71, 0.7, 1.225); o.kiste(3, 0.6, 0.7, 1.225); steg(o, 4, 0.7); });
+      o.box('wood', 7.7, 0.14, 2.6, 0x3a322c, 0, 3.78, 0, { solid: true }); o.kiste(-3, -0.71, 0.7, 1.225); o.kiste(3, 0.6, 0.7, 1.225); steg(o, 4, 0.7); this.tresorCol = o.col(0.8, 0.9, 0.7, TRESOR.x, 1.675, TRESOR.z, 'stein'); });
     T(30.6, 7.4, o => { boden(o); bord(o); o.kiste(-1.2, 0.55, 0.9, 1.225); o.kiste(1.3, -0.6, 0.8, 1.225); o.kiste(2.9, 0.6, 0.75, 1.225); o.box('wood', 0.1, 0.9, 2.2, 0x7a5c40, 3.62, 1.67, 0, { solid: true }); });
-    this.neu();
+    this.tresorBau(); this.neu();
   },
   neu() { Object.assign(this, { x: HALTE.tunnel.x, v: 0, plan: 0, halt: 6, faehrt: false, pfiffT: 0 }); P1.zug = false; this.stelle(); },
+  tresorBau() {
+    const g = (this.tresor = new THREE.Group()), h = new Batch(), t = new Batch(), s = new Batch(), T = (this.tresorTuer = new THREE.Group()), c = 0x8a9298, ms = 0xf0c868;
+    for (const x of [-0.37, 0.37]) h.box(0.06, 0.9, 0.7, c, x, 0.45, 0); for (const y of [0.03, 0.45, 0.87]) h.box(0.72, y === 0.45 ? 0.03 : 0.06, 0.68, c, 0, y, 0); h.box(0.72, 0.86, 0.05, c, 0, 0.45, -0.32);
+    t.box(0.74, 0.84, 0.06, 0xa0a8ac, 0.37, 0, 0); t.add(new THREE.TorusGeometry(0.1, 0.018, 8, 22), ms, 0.4, 0.04, 0.05); for (let i = 0; i < 3; i++) t.add(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6), ms, 0.4, 0.04, 0.05, 0, 0, (i * Math.PI) / 3); for (const y of [-0.3, 0.3]) t.box(0.68, 0.03, 0.02, ms, 0.37, y, 0.035);
+    for (const [x, y] of [[-0.18, 0.06], [0.1, 0.06], [-0.05, 0.47], [0.2, 0.47]]) s.add(lathe([[0, 0], [0.11, 0.02], [0.13, 0.12], [0.05, 0.22], [0.07, 0.27], [0, 0.27]], 12), 0xc2a878, x, y, 0.02);
+    this.tresorGeld = s.mesh(M.wood); T.add(t.mesh(M.metal)); T.position.set(-0.37, 0.45, 0.35); g.add(h.mesh(M.metal), T, this.tresorGeld); g.position.set(TRESOR.x, 1.225, TRESOR.z); this.teile[TRESOR.wagen].g.add(g); this.tresorAn(false);
+  },
+  tresorAn(an) { this.tresor.visible = an; this.tresorCol.off = !an; this.tresorGeld.visible = true; this.tresorTuer.rotation.y = 0; },
+  tresorPos() { const x = this.x + this.teile[TRESOR.wagen].ab + TRESOR.x; return V3(x, GLEIS.y(x) + 1.3, GLEIS.z + TRESOR.z); },
+  /* Wachen an Bord: g.bord = { x: Platz ab Lok, a, b: Laufstrecke, z: Spur, h: Höhe über dem Gleis }. Im Tunnel hängen sie fest am Zug, weil dort der Berg über ihnen liegt. */
+  halte(g, dt) {
+    const B = g.bord, x = this.x + B.x; if (x < 262) { B.x = g.pos.x - this.x; return false; }
+    g.pos.set(x, GLEIS.y(x) + B.h, GLEIS.z + B.z); g.v.set(0, 0, 0); g.zust = 'wache'; g.wach = 0; g.sieht = g.duck = false; g.pose(dt, 0, 0); g.mensch.root.visible = x < 276 && g.pos.distanceTo(P1.pos) < 250; return true;
+  },
+  /* Aufspringen vom Pferd oder aus dem Lauf: Aktion für Taste E, sobald man nah genug und ähnlich schnell ist */
+  sprung() {
+    const p = P1.pos, h = P1.pferd, q = p.z - GLEIS.z, r = p.x - this.x, s = q < 0 ? -1 : 1; if (Math.abs(q) < 1.2 || Math.abs(q) > (h ? 3.8 : 2.7) || r < 9 || r > 36 || p.x > 256 || this.drauf(p) || Math.abs(p.y - GLEIS.y(p.x)) > 2) return null;
+    if (Math.abs((h ? h.richtung().x * h.v : P1.vel.x) - this.v) > (h ? 6 : 4.5)) return null;
+    let best = null, bd = 4; for (const [a, b] of [[11.6, 17.6], [21.8, 23.4], [27.6, 33.4]]) for (let e = a; e <= b; e += 0.3) { const k = Math.abs(e - r), x = this.x + e; if (k < bd && !W.schieben(V3(x, GLEIS.y(x) + 1.23, GLEIS.z + s * 0.55), 0.36)) { bd = k; best = e; } }
+    if (best === null) return null;
+    return { d: Math.abs(q), text: Math.abs(this.v) > 1 ? 'Auf den Zug springen' : 'Auf den Zug steigen', dauer: 0, fn: () => { if (h) { P1.pferd = null; h.reiter = null; } const x = this.x + best; P1.pos.set(x, GLEIS.y(x) + 1.45, GLEIS.z + s * 0.55); P1.vel.set(0, 0, 0); P1.vy = 1.2; P1.luft = true; P1.zug = true; P1.duck = false; Ton.play('schritt'); } };
+  },
   /* Wagen und ihre Kollisionen an die aktuelle Stelle setzen */
   stelle() {
     for (const o of this.teile) {
@@ -79,7 +104,7 @@ const Zug = {
   steig(x) { return Object.values(HALTE).some(h => h.mitte !== undefined && Math.abs(x - h.mitte) < 14); },
   /* Alles, was mitfahren oder überfahren werden kann; Reiter hängen an ihrem Pferd */
   alle(fn) { if (!P1.pferd) fn(P1); for (const h of G.pferde) fn(h); for (const g of [...G.gegner]) if (!g.pferd) fn(g); for (const f of G.freunde) fn(f); for (const t of G.tiere) fn(t); },
-  abfahrtFrei() { const B = ORTE.bahnhof; return G.art !== 'wellen' && !G.gegner.some(g => !g.tot && dist2d(g.pos.x, g.pos.z, B.x, B.z) < 85); },
+  abfahrtFrei() { const B = ORTE.bahnhof; return G.art !== 'wellen' && !G.gegner.some(g => !g.tot && !g.bord && dist2d(g.pos.x, g.pos.z, B.x, B.z) < 85); },
   lokPos() { return V3(this.x, GLEIS.y(this.x) + 2, GLEIS.z); },
   update(dt) {
     const [ort, warte] = FAHRPLAN[this.plan], H = HALTE[ort]; this.pfiffT -= dt;
@@ -96,9 +121,12 @@ const Zug = {
   pfiff() { if (this.pfiffT > 0) return; this.pfiffT = 5; Ton.play('pfeife', this.lokPos()); },
   fahre(dx) {
     const v = this.v; this.weg += dx; const mit = [], vor = []; this.alle(e => { if (this.drauf(e.pos)) mit.push(e); else if (Math.abs(v) > 0.5 && !e.tot) vor.push(e); });
+    /* Lose Sachen an Bord: Dynamit, Messer, steckende Pfeile, Beutekisten, Flammen */
+    const lose = []; for (const w of G.wuerfe) if ((w.art !== 'pfeil' || w.liegt) && this.drauf(w.pos)) lose.push([w.pos, () => {}]); for (const k of KISTEN) if (this.drauf(k.pos)) lose.push([k.pos, p => k.g.position.copy(p)]); for (const b of G.braende) if (this.drauf(b.pos.clone().setY(b.pos.y + 0.1))) lose.push([b.pos, () => { for (const m of b.m) m.position.x += dx; }]);
     this.x += dx; this.stelle();
     /* Mitfahren; Schwung bleibt beim Abspringen erhalten */
-    for (const e of mit) { const y = GLEIS.y(e.pos.x); e.pos.x += dx; e.pos.y += GLEIS.y(e.pos.x) - y; if (e.heim && e !== P1) e.heim.x += dx; if (v > 0 && e.pos.x > 264) { e.pos.x = 263; e.pos.z = GLEIS.z + 2.8; if (e === P1 || e === P1.pferd) UI.meldung('Vor dem Tunnel springst du ab'); } }
+    for (const e of mit) { const y = GLEIS.y(e.pos.x); e.pos.x += dx; e.pos.y += GLEIS.y(e.pos.x) - y; if (e.heim && e !== P1) e.heim.x += dx; if (v > 0 && e.pos.x > 264 && !(e.bord && !e.tot)) { e.pos.x = 263; e.pos.z = GLEIS.z + 2.8; if (e === P1 || e === P1.pferd) UI.meldung('Vor dem Tunnel springst du ab'); } }
+    for (const [p, fn] of lose) { const y = GLEIS.y(p.x); p.x += dx; p.y += GLEIS.y(p.x) - y; if (v > 0 && p.x > 264) { p.x = 263; p.z = GLEIS.z + 2.8; p.y = W.hoehe(p.x, p.z); } fn(p); }
     const da = !P1.pferd && mit.includes(P1) && this.drauf(P1.pos); if (da !== !!P1.zug) { if (!P1.pferd) P1.vel.x += da ? -v : v; P1.zug = da; }
     for (const e of vor) this.ramme(e, v);
     /* Warnpfiff, wenn jemand auf dem Gleis steht */

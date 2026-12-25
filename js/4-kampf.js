@@ -40,6 +40,7 @@ const FX = {
 function bewege(p, dx, dz, r, h) {
   const ox = p.x, oz = p.z, d = Math.hypot(dx, dz); if (d < 1e-6) return true; const h0 = W.hoehe(ox, oz); p.x += dx; p.z += dz; const hit = W.schieben(p, r, h);
   const h1 = W.hoehe(p.x, p.z); if (h1 > p.y - 0.4 && h1 - h0 > d * 1.05 && W.normale(p.x, p.z).y < 0.72) { p.x = ox; p.z = oz; return false; }
+  if (p !== P1.pos && h1 < WASSER - 1.55 && h1 < h0) { p.x = ox; p.z = oz; return false; } /* ins Tiefe geht nur der Spieler */
   const R = Math.hypot(p.x, p.z); if (R > 366) { p.x *= 366 / R; p.z *= 366 / R; return false; } return !hit;
 }
 /* Stelle, an der ein Strahl einer Strecke am nächsten kommt: t auf dem Strahl, q Abstand, P Punkt auf der Strecke */
@@ -86,6 +87,7 @@ function schuss(o, d, W_, von, spurAb, dmgF = 1) {
   else if (r.art === 'tier') { FX.blut(p, d); r.e.schaden(dmg * (r.kopf ? 2.5 : 1), d); if (!von) UI.treffer(r.kopf, r.e.tot); }
   else if (r.art === 'scheibe') r.e.schaden();
   else if (r.art === 'spieler') P1.schaden(dmg, o); else if (r.art === 'pulver') explosion(r.e.pos.clone().add(V3(0, 0.4, 0)), 6.5, 150, r.e);
+  else if (r.art === 'welt' && p.y < WASSER - 0.05 && o.y > WASSER && r.mat === 'erde') { const q = o.clone().addScaledVector(d, r.t * (o.y - WASSER) / (o.y - p.y)); FX.staub(q, V3(0, 1, 0), 6, 0xdceae8, 0.9); if (q.distanceTo(P1.pos) < 45) Ton.play('platsch', q); }
   else if (r.art === 'welt') { r.mat === 'erde' || r.mat === 'stein' ? FX.staub(p, r.n, 5, r.mat === 'erde' ? 0xc9a67c : 0xb08a70) : FX.splitter(p, r.n, 0x9a7448); if (r.mat !== 'erde') FX.einschuss(p, r.n); if (p.distanceTo(P1.pos) < 45) Ton.play('einschlag', p); }
   if (von && r.art !== 'spieler') { const t = d.dot(V3().subVectors(P1.auge(), o)); if (t > 0 && t < r.t + 2 && o.clone().addScaledVector(d, t).distanceTo(P1.auge()) < 2.2) Ton.play('zisch'); }
   return r;
@@ -99,7 +101,7 @@ function explosion(pos, r, dmg, quelle) {
   for (const g of [...G.gegner]) if (!g.tot && f(g)) g.schaden(f(g), weg(g), { laut: true }); for (const t of [...G.tiere, ...G.pferde]) if (!t.tot && t !== P1.pferd && f(t)) t.schaden(f(t), weg(t));
   if (f(P1)) P1.schaden(f(P1) * 0.5, pos); for (const b of G.pulver) if (!b.weg && b.pos.distanceTo(pos) < r) setTimeout(() => explosion(b.pos.clone().add(V3(0, 0.4, 0)), 6.5, 150, b), 180 + Math.random() * 200);
   if (ORTE.mine.torMesh.visible && pos.distanceTo(ORTE.mine.torPos) < r + 1) { ORTE.mine.torZu(false); G.torGesprengt = true; FX.staub(ORTE.mine.torPos, V3(0, 1, 1), 30, 0x7a5a40, 3); }
-  laerm(pos, 130);
+  if (Auftrag.akt && NEBEN[Auftrag.akt.id].knall) NEBEN[Auftrag.akt.id].knall(Auftrag.akt, pos, r); laerm(pos, 130);
 }
 function pulverfass(x, z) { const y = W.boden(x, z, 99), b = new Batch(); b.add(lathe([[0, 0], [0.25, 0], [0.33, 0.42], [0.25, 0.84], [0, 0.84]], 14), 0x8a241a); const k = new Batch(); for (const q of [0.14, 0.42, 0.7]) k.add(new THREE.CylinderGeometry(q === 0.42 ? 0.34 : 0.305, q === 0.42 ? 0.34 : 0.305, 0.05, 14), 0xd0b060, 0, q, 0); const g = new THREE.Group(); g.add(b.mesh(M.wood), k.mesh(M.metal)); g.position.set(x, y, z); W.scene.add(g); G.pulver.push({ pos: V3(x, y, z), mesh: g, col: W.cyl(x, z, 0.34, 0.85, y), weg: false }); }
 
@@ -151,7 +153,7 @@ class Pferd {
     this.t += dt; const d = this.pos.distanceTo(P1.pos); this.modell.root.visible = d < 260;
     if (this.tot) { this.tZeit += dt; this.pose(dt); if (this.tZeit > 40) this.weg = true; return; }
     if (!this.reiter) {
-      if (this.ruf) { if (d < 4.5) this.ruf = false; else this.kurs(dt, P1.pos.x, P1.pos.z, clamp(d * 0.6, 3, 13)); }
+      if (this.ruf) { if (d < 4.5 || P1.schwimmt) this.ruf = false; else this.kurs(dt, P1.pos.x, P1.pos.z, clamp(d * 0.6, 3, 13)); }
       else if (this.scheu > 0) { this.scheu -= dt; const q = V3().subVectors(this.pos, P1.pos).normalize(); this.kurs(dt, this.pos.x + q.x * 20 + 8, this.pos.z + q.z * 20, 9); } else this.laufe(dt, 0, 0);
       if (this !== P1.eigen && d > 240) this.weg = true;
     } this.pose(dt);
@@ -215,6 +217,11 @@ class Gegner {
     this.v.x = damp(this.v.x, dx * v, 7, dt); this.v.z = damp(this.v.z, dz * v, 7, dt); const ox = this.pos.x, oz = this.pos.z; bewege(this.pos, this.v.x * dt, this.v.z * dt, 0.34, 1.7); const w = dist2d(ox, oz, this.pos.x, this.pos.z);
     if (w < v * dt * 0.35) { this.steck = (this.steck || 0) + dt; if (this.steck > 0.3) { this.steck = 0; this.um = rand(0.7, 1.7); this.umW = (this.umS = (this.umS || (Math.random() < 0.5 ? 1 : -1)) * (Math.random() < 0.25 ? -1 : 1)) * rand(1, 1.9); } } else this.steck = 0; return false;
   }
+  /* Wachen auf dem Zug bleiben auf ihrem Wagenstück; true = angekommen */
+  bordGang(dt, v) {
+    const B = this.bord, p = this.pos; if ((B.t = (B.t || 0) - dt) <= 0) { B.t = rand(2.5, 6); B.ziel = rand(B.a, B.b); this.bl = rand(6.28); }
+    const da = this.geh(dt, Zug.x + B.ziel, GLEIS.z + B.z, v); p.x = clamp(p.x, Zug.x + B.a - 0.3, Zug.x + B.b + 0.3); p.z = clamp(p.z, GLEIS.z - 0.75, GLEIS.z + 0.75); return da;
+  }
   pose(dt, pitch, dreh) {
     const m = this.mensch, c = Math.cos(this.yaw), s = Math.sin(this.yaw), vor = -(this.v.x * s + this.v.z * c), seit = this.v.x * c - this.v.z * s; m.root.position.copy(this.pos); if (this.pferd) { m.root.position.y += 0.63 + this.pferd.modell.leib.position.y; } m.root.rotation.y = this.pferd ? this.pferd.yaw : this.yaw;
     m.pose(dt, { vor, seit, duck: this.duck, aim: this.zust === 'kampf' && !(this.laden > 0) ? 1 : 0, pitch: pitch + (this.zuck > 0 ? 0.2 : 0), sitz: !!this.pferd, drehung: dreh || 0, galopp: this.pferd ? this.pferd.v / 13 : 0, tot: this.tot, vorn: this.vorn, lade: this.laden > 0 ? 1 : 0 });
@@ -222,16 +229,21 @@ class Gegner {
   update(dt) {
     const p = P1, dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz); this.mensch.root.visible = d < 250; this.zuck -= dt; const sch = d < 42; if (sch !== this.sch) { this.sch = sch; for (const r of [this.mensch.root, this.pferd && this.pferd.modell.root]) if (r) r.traverse(m => { if (m.isMesh) m.castShadow = sch; }); }
     if (this.tot) { this.tZeit += dt; this.pos.y = damp(this.pos.y, W.boden(this.pos.x, this.pos.z, this.pos.y), 12, dt); if (this.mensch.fall < 1) this.pose(dt, 0, 0); if (this.tZeit > TOTZEIT - 2) this.mensch.root.position.y = this.pos.y - (this.tZeit - TOTZEIT + 2) * 0.3; if (this.tZeit > TOTZEIT && !this.weg) { this.weg = true; if (!this.leer) beuteKiste(this.pos, this.T); } return; }
+    if (this.imGriff) { if (P1.griff && P1.griff.g === this) { const f = P1.griff.t / P1.griff.dauer; this.v.set(0, 0, 0); this.duck = false; this.zust = 'wache'; this.pose(dt, 0, 0); this.mensch.leib.rotation.x = 0.16 * smooth(0.2, 0.5, f); return; } this.imGriff = false; }
+    if (this.bord && Zug.halte(this, dt)) return;
+    /* Vogel im Gesicht oder gebissen: wehrlos, bemerkt solange nichts */
+    if (this.wirr > 0) { this.wirr -= dt; this.v.set(0, 0, 0); this.duck = false; this.sieht = false; if (this.pferd) { this.pferd.v = damp(this.pferd.v, 0, 3, dt); this.pos.copy(this.pferd.pos); } else this.pos.y = damp(this.pos.y, W.boden(this.pos.x, this.pos.z, this.pos.y), 16, dt); this.pose(dt, 0.45 + Math.sin(G.t * 13) * 0.2, 0); return; }
     /* Wahrnehmung */
-    this.denk -= dt; if (this.denk <= 0) { this.denk = 0.22; const R = this.zust === 'kampf' ? 130 : (this.fest ? 80 : 58) * (1 - 0.35 * Himmel.nacht), w = Math.abs(wrapAngle(Math.atan2(-dx, -dz) - this.yaw)); this.sieht = p.hp > 0 && d < R && (this.zust === 'kampf' || w < 1.05 || d < 2.2) && W.sicht(this.auge(), p.auge()); }
-    if (this.zust !== 'kampf') { if (this.sieht) { this.wach += dt * (0.16 + 1.7 * Math.pow(1 - Math.min(1, d / 60), 1.6)) * (p.duck ? 0.42 : 1) * (p.pferd ? 1.5 : 1) * (p.up.stiefel ? 0.7 : 1); if (this.wach > 0.5 && this.zust === 'wache') { this.zust = 'suche'; this.letzte = p.pos.clone(); this.t = 6; } if (this.wach >= 1) this.alarm(p.pos); } else this.wach = Math.max(0, this.wach - dt * 0.12); }
+    this.denk -= dt; if (this.denk <= 0) { this.denk = 0.22; const R = this.zust === 'kampf' ? 130 : (this.fest ? 80 : 58) * (1 - 0.35 * Himmel.nacht), w = Math.abs(wrapAngle(Math.atan2(-dx, -dz) - this.yaw)); this.sieht = p.hp > 0 && !p.getaucht && d < R && (this.zust === 'kampf' || w < 1.05 || d < 2.2) && W.sicht(this.auge(), p.auge()); }
+    if (this.zust !== 'kampf') { if (this.sieht) { this.wach += dt * (0.16 + 1.7 * Math.pow(1 - Math.min(1, d / 60), 1.6)) * (p.duck ? 0.42 : 1) * (p.pferd ? 1.5 : 1) * (p.up.stiefel ? 0.7 : 1) * (p.duck && p.koennen.leise ? 0.67 : 1) * (SEE.nass(p) ? (p.koennen.tiefe ? 0.4 : 0.7) : 1); if (this.wach > 0.5 && this.zust === 'wache') { this.zust = 'suche'; this.letzte = p.pos.clone(); this.t = 6; } if (this.wach >= 1) this.alarm(p.pos); } else this.wach = Math.max(0, this.wach - dt * 0.12); }
     let pitch = 0, dreh = 0, blick = this.yaw;
-    if (this.zust === 'wache') { this.duck = false; this.t -= dt; if (this.fest) { this.v.set(0, 0, 0); if (this.t < 0) { this.t = rand(2, 5); this.bl = rand(6.28); } blick = this.bl || 0; } else { if (this.t < 0) { this.t = rand(4, 10); this.zl = Math.random() < 0.6 ? this.heim.clone().add(V3(rand(-9, 9), 0, rand(-9, 9))) : null; } if (this.zl) { if (this.geh(dt, this.zl.x, this.zl.z, 1.35)) this.zl = null; if (this.v.lengthSq() > 0.1) blick = Math.atan2(-this.v.x, -this.v.z); } else this.v.multiplyScalar(Math.exp(-8 * dt)); } }
-    else if (this.zust === 'suche') { this.t -= dt; const L = this.letzte; blick = Math.atan2(-(L.x - this.pos.x), -(L.z - this.pos.z)); if (!this.fest && !this.geh(dt, L.x, L.z, 2.3)) { } else blick += Math.sin(G.t * 1.4) * 1.3; if (this.t < 0) { this.zust = 'wache'; this.wach *= 0.4; } }
+    if (this.zust === 'wache') { this.duck = false; this.t -= dt; if (this.bord) { if (this.bordGang(dt, 1.2)) blick = this.bl || 0; else blick = Math.atan2(-this.v.x, -this.v.z); } else if (this.fest) { this.v.set(0, 0, 0); if (this.t < 0) { this.t = rand(2, 5); this.bl = rand(6.28); } blick = this.bl || 0; } else { if (this.t < 0) { this.t = rand(4, 10); this.zl = Math.random() < 0.6 ? this.heim.clone().add(V3(rand(-9, 9), 0, rand(-9, 9))) : null; } if (this.zl) { if (this.geh(dt, this.zl.x, this.zl.z, 1.35)) this.zl = null; if (this.v.lengthSq() > 0.1) blick = Math.atan2(-this.v.x, -this.v.z); } else this.v.multiplyScalar(Math.exp(-8 * dt)); } }
+    else if (this.zust === 'suche') { this.t -= dt; if (this.bord) this.v.multiplyScalar(Math.exp(-8 * dt)); const L = this.letzte; blick = Math.atan2(-(L.x - this.pos.x), -(L.z - this.pos.z)); if (!this.fest && !this.geh(dt, L.x, L.z, 2.3)) { } else blick += Math.sin(G.t * 1.4) * 1.3; if (this.t < 0) { this.zust = 'wache'; this.wach *= 0.4; } }
     else {
       if (this.dauer || this.sieht) { this.letzte = p.pos.clone(); this.weg_ = 0; } else { this.weg_ = (this.weg_ || 0) + dt; if (this.weg_ > 26 && d > 55) { this.zust = 'suche'; this.t = 8; } }
       const Z = p.auge(); Z.y -= 0.25; const A = this.auge(), r = Math.hypot(Z.x - A.x, Z.z - A.z); pitch = Math.atan2(Z.y - A.y + 0.18, r); blick = Math.atan2(-(this.letzte.x - this.pos.x), -(this.letzte.z - this.pos.z)); if (p.hp <= 0) { this.zust = 'suche'; this.t = 5; }
       if (this.pferd) { const h = this.pferd; this.kr = (this.kr || Math.atan2(-dz, -dx)) ; this.kr = Math.atan2(this.pos.z - p.pos.z, this.pos.x - p.pos.x) + this.rw * 0.75; const R = 19; h.kurs(dt, p.pos.x + Math.cos(this.kr) * R, p.pos.z + Math.sin(this.kr) * R, d > 40 ? 11.5 : 8); if (Math.random() < dt * 0.06) this.rw *= -1; this.pos.copy(h.pos); dreh = clamp(wrapAngle(blick - h.yaw), -2.2, 2.2); this.v.set(0, 0, 0); }
+      else if (this.bord) { const da = this.bordGang(dt, 2.4); this.duck = da && (this.laden > 0 || Math.sin(G.t * 1.5 + this.bord.a * 2) > 0.45); }
       else if (!this.fest) {
         this.takt = (this.takt || 0) - dt; const nah = this.T.nah;
         if (this.takt <= 0) {
