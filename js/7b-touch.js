@@ -1,7 +1,7 @@
 'use strict';
 /* Handysteuerung: links Steuerrad zum Laufen, rechts Steuerrad zum Schauen und Zielen (oder wischen), Knöpfe für alles andere */
 const TOUCH = {
-  an: matchMedia('(pointer: coarse)').matches || location.hash.includes('touch'), f: new Map(), vor: 0, seit: 0, lauf: false, feuer: false, zielT: 0, halt: 0,
+  an: matchMedia('(pointer: coarse)').matches || location.hash.slice(1).split(',').includes('touch'), f: new Map(), vor: 0, seit: 0, lauf: false, feuer: false, zielT: 0, halt: 0,
   /* Name, Beschriftung, Mitte von rechts (negativ: von links), Mitte von unten (negativ: von oben), Größe, Zeichen; Einheit --k */
   B: [
     ['feuer2', 'Schießen mit links', -15, -14, 23, '<path d="M9 21h6v-9c0-4-1.5-7-3-9-1.5 2-3 5-3 9zM9 17h6"/>'], ['feuer', 'Schießen', 20, 25, 25, '<path d="M9 21h6v-9c0-4-1.5-7-3-9-1.5 2-3 5-3 9zM9 17h6"/>'], ['ziel', 'Zielen', 45, 20, 18, '<circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>'],

@@ -300,8 +300,8 @@ const Ton = {
   },
   play(name, pos) {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const far = { schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50 }[name] || 9;
-    const wet = { schuss: 0.5, leicht: 0.45, gewehr: 0.6, flinte: 0.6, sharps: 0.8, bumm: 0.9, heulen: 0.9, wiehern: 0.4, pfiff: 0.4 }[name] || 0;
+    const far = { schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25 }[name] || 9;
+    const wet = { schuss: 0.5, leicht: 0.45, gewehr: 0.6, flinte: 0.6, sharps: 0.8, bumm: 0.9, heulen: 0.9, wiehern: 0.4, pfiff: 0.4, pfeife: 0.7 }[name] || 0;
     const o = this.out(pos, far, wet); if (!o) return;
     switch (name) {
       case 'schuss': this.rausch(o, 0.05, 'highpass', 1800, 900, 0.9); this.rausch(o, 0.22, 'lowpass', 3200, 180, 1.1); this.ton(o, 'sine', 170, 42, 0.16, 0.9); break;
@@ -333,6 +333,9 @@ const Ton = {
       case 'knurr': this.ton(o, 'sawtooth', 95, 70, 0.4, 0.25); this.rausch(o, 0.4, 'lowpass', 500, 200, 0.3); break;
       case 'alarm': this.ton(o, 'triangle', 420, 640, 0.18, 0.2); break;
       case 'erfolg': [0, 4, 7, 12].forEach((k, i) => this.zupf(220 * 2 ** (k / 12), 0.9, i * 0.13)); break;
+      case 'pfeife': for (const [d, l] of [[0, 0.35], [0.5, 1.3]]) for (const f of [311, 370, 466, 554]) this.ton(o, 'triangle', f * 0.97, f, l * 1.6, 0.13, d); this.rausch(o, 1.9, 'bandpass', 1400, 900, 0.18, 0, 1); break;
+      case 'dampf': this.rausch(o, 0.17, 'bandpass', 520, 210, 0.8, 0, 0.8); this.ton(o, 'sine', 72, 40, 0.12, 0.3); break;
+      case 'bremse': this.rausch(o, 1.1, 'highpass', 2600, 1500, 0.22); this.ton(o, 'sine', 1450, 1180, 0.7, 0.03); break;
       case 'lunte': this.rausch(o, 0.5, 'highpass', 4500, 6500, 0.12); break;
     }
   },

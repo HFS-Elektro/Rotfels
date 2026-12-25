@@ -161,7 +161,7 @@ function windMat(mat, stark) {
 }
 
 function baueGelaende(scene) {
-  const R = SEG + 1, H = W.H;
+  const R = SEG + 1, H = W.H, H0 = (W.H0 = new Float32Array(R * R)); /* H0: Stand vor dem Bahnbau, damit Pflanzen ihre Plätze behalten */
   for (let iz = 0; iz < R; iz++) for (let ix = 0; ix < R; ix++) {
     const x = ix * CELL - HALF, z = iz * CELL - HALF, d = Math.hypot(x, z);
     let h = 5 + (fbm(x * 0.008 + 50, z * 0.008 + 50, 4, 3) - 0.5) * 18 + (fbm(x * 0.045, z * 0.045, 3, 9) - 0.5) * 2.2;
@@ -173,7 +173,7 @@ function baueGelaende(scene) {
     const w = wegDist(x, z); h = lerp(w.h + rough * 0.5, h, smooth(5, 24, w.d));
     for (const k in ORTE) { const o = ORTE[k]; h = lerp(o.h, h, smooth(o.r, o.r * 1.6 + 6, dist2d(x, z, o.x, o.z))); }
     h = lerp(-2.4, h, smooth(4, 25, Math.abs(z - flussZ(x))));
-    H[iz * R + ix] = h;
+    H0[iz * R + ix] = h; H[iz * R + ix] = GLEIS.form(x, z, h, rough);
   }
   const g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, SEG, SEG); g.rotateX(-Math.PI / 2);
   const P = g.attributes.position, col = new Float32Array(P.count * 3), C = h => new THREE.Color(h);
@@ -186,7 +186,7 @@ function baueGelaende(scene) {
     c.lerp(gruen, (1 - smooth(14, 44, fd)) * 0.75);
     const fels = smooth(0.9, 0.74, ny), band = Math.sin(h * 1.15 + n1 * 5) * 0.5 + 0.5;
     if (fels > 0) c.lerp(C(0).copy(rot).lerp(band > 0.5 ? hell : rot2, Math.abs(band - 0.5) * 1.5), fels);
-    let ort = 0; for (const k in ORTE) { const o = ORTE[k]; ort = Math.max(ort, 1 - smooth(o.r * 0.7, o.r * 1.15, dist2d(x, z, o.x, o.z))); }
+    let ort = x < GLEIS.ost ? 1.2 * (1 - smooth(2.4, 5, Math.abs(z - GLEIS.z))) * smooth(GLEIS.west - 8, GLEIS.west, x) : 0; for (const k in ORTE) { const o = ORTE[k]; ort = Math.max(ort, 1 - smooth(o.r * 0.7, o.r * 1.15, dist2d(x, z, o.x, o.z))); }
     const pfad = Math.max(1 - smooth(1.8, 5.5, w.d), ort * 0.8); c.lerp(staub, pfad * 0.75 * (1 - fels));
     c.lerp(nass, smooth(0.6, -0.8, h));
     col.set([c.r, c.g, c.b], i * 3);
@@ -312,7 +312,7 @@ function bauePflanzen(scene) {
     if (Math.hypot(x, z) > 385 || wegDist(x, z).d < 6 + pad) return false;
     for (const k in ORTE) { const o = ORTE[k]; if (dist2d(x, z, o.x, o.z) < o.r + 3 + pad) return false; } return true;
   };
-  const streu = (n, ok, fn) => { const L = []; let g = 0; while (L.length < n && g++ < n * 40) { const x = (r() - 0.5) * 780, z = (r() - 0.5) * 780; if (!frei(x, z)) continue; const y = W.hoehe(x, z), ny = W.normale(x, z).y; if (ok(x, y, z, ny)) L.push(fn(x, y, z)); } return L; };
+  const streu = (n, ok, fn) => { const L = [], neu = W.H; let g = 0; W.H = W.H0; while (L.length < n && g++ < n * 40) { const x = (r() - 0.5) * 780, z = (r() - 0.5) * 780; if (!frei(x, z)) continue; const y = W.hoehe(x, z), ny = W.normale(x, z).y; if (ok(x, y, z, ny)) L.push(fn(x, y, z)); } for (const p of L) p.y -= W.hoehe(p.x, p.z); W.H = neu; for (const p of L) p.y += W.hoehe(p.x, p.z); return L.filter(p => !GLEIS.nah(p.x, p.z, p.s * 1.3)); };
   /* Felsen */
   for (let k = 0; k < 3; k++) {
     const L = streu(150, (x, y, z, n) => y > -1.6, (x, y, z) => ({ x, y: y - 0.1, z, s: r() < 0.22 ? 1.6 + r() * 2.6 : 0.25 + r() * 0.8, r: r() * 6.28, c: pick([0xb07a58, 0xa5664a, 0xc09372, 0x94705a]) }));
@@ -560,13 +560,10 @@ function baueBahnhof() {
   for (const s of [-0.72, 0.72]) o.box('metal', 74, 0.12, 0.08, 0x6a6058, 1, 0.2, gz + s); for (let i = 0; i < 74; i++) o.box('wood', 0.24, 0.12, 2.4, 0x55402e, -35.5 + i, 0.08, gz); o.box('wood', 0.4, 1.3, 2.4, 0x6a4a30, -36.4, 0.75, gz, { solid: true });
   o.at(-6, -11, 0).haus('ROTFELS BAHN', 14, 8, 4.2, 0x8a5a40); o.at(17, -13, 0).haus('LAGER', 11, 9, 4.6, 0x7a7a68); o.at(0, 0, 0);
   o.box('wood', 26, 0.95, 3.2, 0x94744e, 2, 0.47, gz - 3.6, { solid: true, vert: true }); for (let i = 0; i < 3; i++) o.box('wood', 2.4, 0.3 * (3 - i), 0.45, 0x7a5c40, -4 + 8 * i, 0.15 * (3 - i), gz - 5.4 - i * 0.42, { solid: true });
-  const rad = (x, r) => { for (const s of [-0.8, 0.8]) { o.geo('metal', new THREE.TorusGeometry(r, 0.06, 6, 24), 0x6a2018, x, r + 0.24, gz + s); for (let i = 0; i < 5; i++) o.geo('metal', new THREE.CylinderGeometry(0.03, 0.03, r * 1.95, 5), 0x6a2018, x, r + 0.24, gz + s, 0, 0, (i * Math.PI) / 5); } };
   /* Lok fährt nach Westen (−x) */
-  { const x = -22; o.geo('metal', zy(0.78, 0.78, 5.2, 28), schw, x, 2.25, gz, 0, 0, q).geo('metal', zy(0.84, 0.84, 0.9, 28), 0x1c1a19, x - 2.9, 2.25, gz, 0, 0, q); for (const k of [-1.4, 0, 1.4]) o.geo('metal', new THREE.TorusGeometry(0.79, 0.03, 6, 30), ms, x + k, 2.25, gz, 0, q); o.geo('metal', lathe([[0.2, 0], [0.22, 0.8], [0.55, 1.5], [0.6, 1.62], [0.42, 1.75], [0.3, 1.75]], 24), schw, x - 2.8, 2.95, gz).geo('metal', lathe([[0.34, 0], [0.34, 0.45], [0.2, 0.66], [0, 0.7]], 20), ms, x - 0.6, 2.95, gz).geo('metal', lathe([[0.28, 0], [0.28, 0.35], [0, 0.6]], 18), schw, x + 0.9, 2.95, gz).box('metal', 0.5, 0.5, 0.45, schw, x - 3.2, 3.35, gz).geo('metal', zy(0.17, 0.17, 0.06), 0xf0e0a0, x - 3.47, 3.35, gz, 0, 0, q);
-    o.box('metal', 7.6, 0.3, 1.5, rot, x + 0.6, 1.2, gz).box('wood', 2.0, 2.0, 2.3, rot, x + 3.4, 2.4, gz, { vert: true }).box('wood', 2.5, 0.12, 2.7, 0x1c1a19, x + 3.4, 3.95, gz); for (const s of [-0.95, 0.95]) for (const k of [-0.75, 0.75]) o.box('wood', 0.14, 0.7, 0.14, rot, x + 3.4 + k, 3.6, gz + s); for (let i = 0; i < 9; i++) { const s = (i - 4) / 4; o.box('metal', 1.3, 0.07, 0.07, rot, x - 4.05 + Math.abs(s) * 0.35, 0.62, gz + s * 0.95, { rz: 0.62, ry: -s * 0.3 }); } rad(x - 2.4, 0.42); rad(x - 1.2, 0.42); rad(x + 0.6, 0.78); rad(x + 2.5, 0.78); for (const s of [-1, 1]) o.box('metal', 3.4, 0.09, 0.07, 0x9a9488, x + 0.5, 1.0, gz + s * 0.92).box('metal', 1.0, 0.42, 0.4, schw, x - 2.0, 0.98, gz + s * 0.85); o.col(8.2, 3.2, 2.2, x + 0.3, 1.6, gz, 'stein'); W.schlot = o.welt(x - 2.8, 4.8, gz); }
-  { const x = -14.6; o.box('metal', 4.2, 1.5, 2.1, schw, x, 1.95, gz, { solid: true }).box('metal', 4.3, 0.12, 2.2, rot, x, 1.15, gz); for (let i = 0; i < 26; i++) o.geo('rock', steinGeo(i % 5, 0), 0x1a1614, x + ((i * 7) % 11 - 5) * 0.34, 2.72 + (i % 3) * 0.08, gz + ((i * 5) % 7 - 3) * 0.24, i, i, 0, 0.26); rad(x - 1.3, 0.42); rad(x + 1.3, 0.42); }
-  const wagen = (x, col, off) => { o.box('wood', 7.4, 0.25, 2.3, 0x4a3626, x, 1.1, gz, { solid: true }); for (const k of [-2.6, 2.6]) rad(x + k, 0.42); if (off) { for (const s of [-1.1, 1.1]) o.box('wood', 7.4, 0.55, 0.08, 0x7a5c40, x, 1.5, gz + s); return; } o.box('wood', 7.4, 2.5, 2.3, col, x, 2.45, gz, { vert: true, solid: true }).box('wood', 7.7, 0.14, 2.6, 0x3a322c, x, 3.78, gz); for (const s of [-1, 1]) { o.box('wood', 1.9, 2.1, 0.08, 0x5a3422, x, 2.35, gz + s * 1.19, { vert: true }).box('metal', 7.4, 0.08, 0.05, 0x2a2826, x, 3.5, gz + s * 1.2); for (const k of [-3.6, 3.6]) o.box('wood', 0.14, 2.5, 0.08, 0x3a2a20, x + k, 2.45, gz + s * 1.18); } };
-  wagen(-7.4, 0x8a3a26); wagen(0.6, 0x7a4a2c); wagen(8.6, 0, 1); for (const [x, y] of [[6.6, 1.22], [8.2, 1.22], [10.4, 1.22]]) o.box('wood', 1.3, 0.75, 1.1, 0x9a7244, x, y + 0.37, gz, { solid: true });
+  lokBau(o, -22, gz); W.schlot = o.welt(-24.8, 4.8, gz);
+  tenderBau(o, -14.6, gz);
+  wagenBau(o, -7.4, gz, 0x8a3a26); wagenBau(o, 0.6, gz, 0x7a4a2c); wagenBau(o, 8.6, gz, 0, 1); for (const [x, y] of [[6.6, 1.22], [8.2, 1.22], [10.4, 1.22]]) o.box('wood', 1.3, 0.75, 1.1, 0x9a7244, x, y + 0.37, gz, { solid: true });
   /* Tunnelmund im Osten */
   for (const s of [-1, 1]) { o.box('rock', 11, 8, 6, 0x8f5a42, 35, 2.6, gz + s * 5.0, { solid: true, cm: 'stein' }); for (let i = 0; i < 4; i++) o.geo('rock', steinGeo(i + 2, 2), pick([0xa5664a, 0xb07a58]), 30.5 + i * 2.6, 1.6 + (i % 2) * 2, gz + s * (4.6 + (i % 2)), i, i, 0, 3); } o.box('rock', 11, 3.4, 6, 0x7a4c3a, 35, 6.6, gz, { solid: true, cm: 'stein' }).box('rock', 1, 6, 5, 0x120d0a, 37.5, 3, gz, { solid: true, cm: 'stein' }); for (let i = 0; i < 4; i++) o.geo('rock', steinGeo(i, 2), pick([0xa5664a, 0xb07a58]), 31 + i * 2.6, 7.8, gz + (i % 2 ? 1.4 : -1.4), i, i, 0, 2.8); for (const s of [-1.75, 1.75]) o.box('wood', 0.4, 5, 0.4, 0x6a4a30, 29.4, 2.5, gz + s); o.box('wood', 0.45, 0.45, 4.4, 0x6a4a30, 29.4, 5.1, gz);
   /* Güter, Laternen, Deckung auf dem Platz */
@@ -580,10 +577,10 @@ function baueFeuer(scene) {
   const g = new THREE.PlaneGeometry(1.2, 1.5); g.translate(0, 0.55, 0); for (const f of W.feuer) { const q = new THREE.Mesh(g, m); q.position.copy(f); scene.add(q); } M.flamme = m; W.flammeGeo = g;
 }
 function baueWelt(scene, renderer) {
-  W.scene = scene; buildTextures(); baueMaterialien(); baueGelaende(scene); Himmel.init(scene, renderer); baueStadt(); baueLager('kojote', 11); baueLager('geier', 23); baueLager('fluss', 37); baueRest(); baueDorf(); baueBahnhof(); bauePflanzen(scene); baueFeuer(scene);
+  W.scene = scene; buildTextures(); baueMaterialien(); baueGelaende(scene); Himmel.init(scene, renderer); baueStadt(); baueLager('kojote', 11); baueLager('geier', 23); baueLager('fluss', 37); baueRest(); baueDorf(); baueBahnhof(); baueStrecke(); bauePflanzen(scene); baueFeuer(scene);
   for (const c of W.cover) c.y = W.hoehe(c.x, c.z);
   /* Karte zeichnen */
   const c = W.karte = document.createElement('canvas'); c.width = c.height = SEG + 1; const g = c.getContext('2d'), im = g.createImageData(SEG + 1, SEG + 1), C = W.boden3d.children[0].geometry.attributes.color, N = W.boden3d.children[0].geometry.attributes.normal;
   for (let i = 0; i < C.count; i++) { const s = 0.55 + 0.75 * clamp(N.getX(i) * -0.6 + N.getY(i) * 0.7 + N.getZ(i) * -0.3, 0, 1), f = v => Math.pow(v, 0.45) * 235 * s; let q = [f(C.getX(i)), f(C.getY(i)), f(C.getZ(i))]; if (W.H[i] < WASSER) q = [92, 124, 128]; im.data.set([...q, 255], i * 4); } g.putImageData(im, 0, 0);
-  g.fillStyle = '#4a2c1c'; const seen = new Set(); for (const L of W.grid.values()) for (const k of L) if (k.t === 'b' && k.x1 - k.x0 > 4 && k.z1 - k.z0 > 4 && k.y1 - k.y0 > 2 && !seen.has(k)) { seen.add(k); g.fillRect((k.x0 + HALF) / CELL, (k.z0 + HALF) / CELL, (k.x1 - k.x0) / CELL, (k.z1 - k.z0) / CELL); }
+  g.fillStyle = '#4a2c1c'; const seen = new Set(); for (const L of W.grid.values()) for (const k of L) if (k.t === 'b' && k.x1 - k.x0 > 4 && k.z1 - k.z0 > 4 && k.y1 - k.y0 > 2 && !seen.has(k)) { seen.add(k); g.fillRect((k.x0 + HALF) / CELL, (k.z0 + HALF) / CELL, (k.x1 - k.x0) / CELL, (k.z1 - k.z0) / CELL); } streckeKarte(g);
 }
