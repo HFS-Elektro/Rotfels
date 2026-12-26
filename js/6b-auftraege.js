@@ -20,6 +20,17 @@ const GESUCHT = [
   { name: 'Der Prediger', tat: 'Mord', typ: 'flinte', bande: ['gewehr', 'gewehr', 'r:revolver'], lohn: 110 }
 ];
 for (const k in STRECKEN) { const S = STRECKEN[k], T = S.tore; for (let i = 1; i < (S.runden || 1); i++) S.tore = S.tore.concat(T); }
+/* Freier Platz für ein Lager in der Nähe eines Bretts; ok = weitere Bedingung */
+function lagerPlatz(b, ok) { let p = null; for (let i = 0; i < 900 && !p; i++) { const u = rand(6.283), r = rand(95, 190), q = V3(b.x + Math.cos(u) * r, 0, b.z + Math.sin(u) * r); if (Math.hypot(q.x, q.z) > 330 || wegDist(q.x, q.z).d > 24 || W.hoehe(q.x, q.z) < 1.5 || W.normale(q.x, q.z).y < 0.95 || Object.values(ORTE).some(o => dist2d(o.x, o.z, q.x, q.z) < o.r + 42) || (ok && !ok(q))) continue; q.y = W.hoehe(q.x, q.z); if (!W.schieben(q.clone(), 1.6)) p = q; } return p || freiePos(b.x + 110, b.z - 20, 20); }
+/* Wachen auf dem Zug: Art, Laufstrecke ab Lok von/bis, Spur, Höhe über dem Gleis. Allein höchstens die ersten sechs */
+const ZUGWACHEN = [['revolver', 13, 16, 0.1, 1.225], ['flinte', 21.8, 24.4, 0.15, 1.225], ['gewehr', 20, 25, 0, 3.85], ['revolver', 27.6, 30.6, -0.45, 1.225], ['gewehr', 31.2, 32.7, 0.1, 1.225], ['revolver', 14, 16.2, -0.3, 1.225], ['revolver', 19.6, 21.5, 0.5, 3.85], ['gewehr', 23.5, 25.5, -0.5, 3.85], ['revolver', 21.5, 23.5, 0.55, 3.85]];
+function zugWache([typ, l, r, z, h]) { const e = (l + r) / 2, x = Zug.x + e, g = new Gegner(typ, Math.min(x, 262), GLEIS.z, { fest: true, gruppe: 'zugraub' }); g.bord = { x: e, a: l, b: r, z, h }; g.pos.set(x, GLEIS.y(x) + h + 0.02, GLEIS.z + z); g.heim.copy(g.pos); g.mensch.root.position.copy(g.pos); g.mensch.root.visible = false; return g; }
+function kasseBau() { const b = new Batch(); b.box(0.62, 0.42, 0.42, 0x54504a, 0, 0.21, 0); for (const s of [-0.2, 0.2]) b.box(0.05, 0.44, 0.44, 0xa08850, s, 0.21, 0); b.box(0.1, 0.12, 0.03, 0xd0b060, 0, 0.24, 0.22); return b.mesh(M.metal); }
+/* Tore einer Rennstrecke: zwei Stangen mit Fahne, quer zum Weg; a = { S: Strecke, g: Gruppe }, dazu kommt a.fahnen */
+function torBau(a) {
+  const S = a.S; a.fahnen = []; const B = new Batch(); B.add(new THREE.CylinderGeometry(0.05, 0.07, 3.6, 7), 0x7a5c40, 0, 1.6, 0); const geo = B.geometry(), F = new THREE.PlaneGeometry(1.1, 0.62); F.translate(0.55, 0, 0);
+  const da = {}; S.tore.forEach(([tx, tz], i) => { const k = tx + ',' + tz; if (da[k]) return a.fahnen.push(da[k]); const v = i ? S.tore[i - 1] : S.start, w = yawZu(...v, tx, tz), L = []; for (const e of [-1, 1]) { const px = tx + Math.cos(w) * 5.2 * e, pz = tz - Math.sin(w) * 5.2 * e, g = new THREE.Group(), f = new THREE.Mesh(F, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 })); f.position.y = 3.05; g.add(new THREE.Mesh(geo, M.wood), f); g.position.set(px, W.hoehe(px, pz), pz); g.rotation.y = w; a.g.add(g); L.push(f); } a.fahnen.push((da[k] = L)); });
+}
 const yawZu = (ax, az, bx, bz) => Math.atan2(-(bx - ax), -(bz - az));
 
 const Auftrag = {
@@ -41,6 +52,7 @@ const Auftrag = {
   /* Erfolge am Spielstand: P1.stat.auf[id] = Zahl der Siege */
   siege(id) { return (P1.stat.auf || {})[id] || 0; },
   annehmen(id) {
+    if (NETZ.tal) return TALA.annehmen(id);
     const N = NEBEN[id], b = this.nah(); if (!N || !b || this.sperre() || P1.geld < N.einsatz) return; MAIN.modus('spiel'); const los = () => { this.warte = false; if (P1.hp <= 0 || G.modus === 'menu' || this.akt) return; P1.geld -= N.einsatz; const a = { id, brett: b, t: 0 }; this.akt = a; N.start(a); };
     if (N.blende) { this.warte = true; UI.blende(los); } else los();
   },
@@ -53,7 +65,7 @@ const Auftrag = {
   },
   text() { return NEBEN[this.akt.id].text(this.akt); }, ziel() { return NEBEN[this.akt.id].ziel(this.akt); },
   /* Karten im Inventarfenster */
-  karten() { const s = this.sperre(), b = this.nah(); return (s ? `<div class="breit whinweis">${s}.</div>` : '') + Object.entries(NEBEN).filter(([, N]) => !N.portal && !N.fort).map(([id, N]) => { const ok = !s && P1.geld >= N.einsatz, n = this.siege(id); return `<div class="karte ${ok ? 'geht' : ''}"><h3>${N.name}${n ? ` <small>${n}× geschafft</small>` : ''}</h3><p>${N.info(b)}</p>${N.einsatz ? `<div class="kosten"><span class="${P1.geld >= N.einsatz ? 'da' : 'fehlt'}">Einsatz ${N.einsatz} $</span></div>` : ''}<button data-auftrag="${id}" ${ok ? '' : 'disabled'}>Annehmen</button></div>`; }).join(''); },
+  karten() { if (NETZ.tal) return TALA.karten(); const s = this.sperre(), b = this.nah(); return (s ? `<div class="breit whinweis">${s}.</div>` : '') + Object.entries(NEBEN).filter(([, N]) => !N.portal && !N.fort).map(([id, N]) => { const ok = !s && P1.geld >= N.einsatz, n = this.siege(id); return `<div class="karte ${ok ? 'geht' : ''}"><h3>${N.name}${n ? ` <small>${n}× geschafft</small>` : ''}</h3><p>${N.info(b)}</p>${N.einsatz ? `<div class="kosten"><span class="${P1.geld >= N.einsatz ? 'da' : 'fehlt'}">Einsatz ${N.einsatz} $</span></div>` : ''}<button data-auftrag="${id}" ${ok ? '' : 'disabled'}>Annehmen</button></div>`; }).join(''); },
   /* Spieler zu Fuß an einen Platz stellen, Pferd aus der Schusslinie */
   stelle(x, z, yaw) { if (P1.pferd) P1.absitzen(); P1.pos.set(x, W.boden(x, z, W.hoehe(x, z) + 1), z); P1.vel.set(0, 0, 0); P1.yaw = yaw; P1.pitch = 0; P1.duck = false; const h = P1.eigen; if (h && !h.tot) { h.ruf = false; h.v = 0; const p = freiePos(x + Math.sin(yaw) * 14, z + Math.cos(yaw) * 14, 4); h.pos.copy(p); } },
   revolver() { const k = PISTOLEN.includes(P1.waffe) ? P1.waffe : PISTOLEN.find(q => P1.waffen[q]); P1.nimm(k); return k; }
@@ -73,9 +85,7 @@ const NEBEN = {
       if (P1.pferd) P1.absitzen(); if (!P1.eigen || P1.eigen.tot || P1.eigen.weg || !G.pferde.includes(P1.eigen)) pferdHer(); const h = P1.eigen; h.pos.copy(platz(1)); h.yaw = y; h.v = 0; h.vy = 0; h.kraft = 100; P1.pos.copy(h.pos); P1.aufsitzen(h); P1.pitch = 0; a.start = h.pos.clone(); a.yaw = y;
       const T = { leicht: 8.8, normal: 9.9, schwer: 10.8 }[OPT.schwer] + Math.min(4, Auftrag.siege('rennen')) * 0.2 + (P1.up.sattel ? 0.9 : 0);
       a.R = S.wer.map(([name, pal], i) => { const q = new Pferd(x, z, i + 1), m = new Mensch(pal, null), r = { name, h: q, m, tor: 0, v: T + (i - 1) * 0.45, ph: rand(6) }; q.pos.copy(platz([0, 2, 3][i])); q.yaw = y; q.reiter = r; q.schaden = () => { if (Auftrag.akt === a) Auftrag.ende(false, 'Du hast auf die anderen Reiter geschossen'); }; W.scene.add(m.root); this.sitz(r, 0.016); return r; });
-      /* Tore: zwei Stangen mit Fahne, quer zum Weg */
-      a.g = new THREE.Group(); a.fahnen = []; const B = new Batch(); B.add(new THREE.CylinderGeometry(0.05, 0.07, 3.6, 7), 0x7a5c40, 0, 1.6, 0); const geo = B.geometry(), F = new THREE.PlaneGeometry(1.1, 0.62); F.translate(0.55, 0, 0);
-      const da = {}; S.tore.forEach(([tx, tz], i) => { const k = tx + ',' + tz; if (da[k]) return a.fahnen.push(da[k]); const v = i ? S.tore[i - 1] : S.start, w = yawZu(...v, tx, tz), L = []; for (const e of [-1, 1]) { const px = tx + Math.cos(w) * 5.2 * e, pz = tz - Math.sin(w) * 5.2 * e, g = new THREE.Group(), f = new THREE.Mesh(F, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 })); f.position.y = 3.05; g.add(new THREE.Mesh(geo, M.wood), f); g.position.set(px, W.hoehe(px, pz), pz); g.rotation.y = w; a.g.add(g); L.push(f); } a.fahnen.push((da[k] = L)); }); W.scene.add(a.g); this.farben(a);
+      a.g = new THREE.Group(); torBau(a); W.scene.add(a.g); this.farben(a);
       UI.gross(S.name, S.wer.map(q => q[0]).join(', '));
     },
     farben(a) { a.fahnen.forEach((L, i) => { for (const f of L) f.material.color.set(0x8a7a68); }); const n = a.fahnen[a.tor]; if (n) for (const f of n) f.material.color.set(0xf3b02b); },
@@ -103,7 +113,7 @@ const NEBEN = {
     lohn: () => 80 + Math.min(4, Auftrag.siege('tauchen')) * 10, zahl: () => 3 + Math.min(3, Auftrag.siege('tauchen')),
     info() { return `Eine Fähre ist mit der Lohnkasse im Stillen See gesunken, südlich vom Fluss. ${this.zahl()} Banditen bewachen das Ufer. Tauch zum Wrack und bring die Kasse hierher. Belohnung ${this.lohn()} $.`; },
     start(a) {
-      a.ph = 'see'; a.lohn = this.lohn(); a.g = new THREE.Group(); const b = new Batch(); b.box(0.62, 0.42, 0.42, 0x54504a, 0, 0.21, 0); for (const s of [-0.2, 0.2]) b.box(0.05, 0.44, 0.44, 0xa08850, s, 0.21, 0); b.box(0.1, 0.12, 0.03, 0xd0b060, 0, 0.24, 0.22); a.g.add(b.mesh(M.metal)); a.g.position.copy(SEE.kasse); W.scene.add(a.g);
+      a.ph = 'see'; a.lohn = this.lohn(); a.g = new THREE.Group(); a.g.add(kasseBau()); a.g.position.copy(SEE.kasse); W.scene.add(a.g);
       const w0 = rand(6.28), n = this.zahl(); for (let i = 0; i < n; i++) { const p = SEE.ufer(w0 + (i / n) * 6.283 + rand(-0.3, 0.3), 1.2); new Gegner(['gewehr', 'revolver', 'revolver', 'gewehr', 'flinte', 'revolver'][i], p.x, p.z, { gruppe: 'tauch', fest: i % 2 === 0 }); } UI.gross('Die versunkene Lohnkasse', 'Tauch im Stillen See zum Wrack');
     },
     aktion(a, add) { if (a.ph === 'see') add(SEE.kasse, 2.6, 'Lohnkasse losmachen', () => { a.ph = 'heim'; a.g.visible = false; Ton.play('geld'); UI.meldung('Lohnkasse geborgen. Bring sie zum Anschlagbrett'); }, 2); },
@@ -118,8 +128,7 @@ const NEBEN = {
     wer() { return GESUCHT[Auftrag.siege('kopfgeld') % GESUCHT.length]; },
     info() { const w = this.wer(); return `Gesucht: ${w.name} wegen ${w.tat}, ${w.bande.length === 1 ? 'ein Begleiter' : w.bande.length + ' Begleiter'}. Schalte die Bande aus und hol dir ${w.lohn} $ hier am Brett ab.`; },
     start(a) {
-      const w = (a.w = this.wer()), b = a.brett; let p = null; for (let i = 0; i < 900 && !p; i++) { const u = rand(6.283), r = rand(95, 190), q = V3(b.x + Math.cos(u) * r, 0, b.z + Math.sin(u) * r); if (Math.hypot(q.x, q.z) > 330 || wegDist(q.x, q.z).d > 24 || W.hoehe(q.x, q.z) < 1.5 || W.normale(q.x, q.z).y < 0.95 || Object.values(ORTE).some(o => dist2d(o.x, o.z, q.x, q.z) < o.r + 42)) continue; q.y = W.hoehe(q.x, q.z); if (!W.schieben(q.clone(), 1.6)) p = q; }
-      if (!p) p = freiePos(b.x + 110, b.z - 20, 20); a.pos = p; a.ph = 'jagd'; a.g = new THREE.Group(); const f = new THREE.Mesh(W.flammeGeo, M.flamme); f.position.set(p.x, p.y + 0.1, p.z); a.g.add(f); W.scene.add(a.g); a.feuer = p.clone().setY(p.y + 0.2); W.feuer.push(a.feuer);
+      const w = (a.w = this.wer()), p = lagerPlatz(a.brett); a.pos = p; a.ph = 'jagd'; a.g = new THREE.Group(); const f = new THREE.Mesh(W.flammeGeo, M.flamme); f.position.set(p.x, p.y + 0.1, p.z); a.g.add(f); W.scene.add(a.g); a.feuer = p.clone().setY(p.y + 0.2); W.feuer.push(a.feuer);
       const [z] = trupp([w.typ], p.x, p.z, { gruppe: 'kopf', hpF: 1.7 }, 5); a.z = z; z.name = w.name; for (const g of [z, ...trupp(w.bande, p.x, p.z, { gruppe: 'kopf' }, 8)]) g.kopf = true; UI.gross('Gesucht: ' + w.name, 'Folge der Markierung. Der Rauch verrät das Lager.');
     },
     update(a) {
@@ -141,8 +150,7 @@ const NEBEN = {
     /* Erst wenn der Zug im Tunnel oder weit weg ist, damit niemand aus dem Nichts erscheint */
     laden(a) {
       if (Zug.x < 285 && Zug.nah(110)) return; a.ph = 'zug'; Zug.tresorAn(true); a.tresor = true;
-      const P = [['revolver', 13, 16, 0.1, 1.225], ['flinte', 21.8, 24.4, 0.15, 1.225], ['gewehr', 20, 25, 0, 3.85], ['revolver', 27.6, 30.6, -0.45, 1.225], ['gewehr', 31.2, 32.7, 0.1, 1.225], ['revolver', 14, 16.2, -0.3, 1.225]];
-      for (const [typ, l, r, z, h] of P.slice(0, a.n)) { const e = (l + r) / 2, x = Zug.x + e, g = new Gegner(typ, Math.min(x, 262), GLEIS.z, { fest: true, gruppe: 'zugraub' }); g.bord = { x: e, a: l, b: r, z, h }; g.pos.set(x, GLEIS.y(x) + h + 0.02, GLEIS.z + z); g.heim.copy(g.pos); g.mensch.root.position.copy(g.pos); g.mensch.root.visible = false; }
+      for (const w of ZUGWACHEN.slice(0, a.n)) zugWache(w);
     },
     auf(a, text) { if (a.ph !== 'zug') return; a.ph = 'ab'; a.offen = 0; Zug.tresorGeld.visible = false; Ton.play('geld'); Ton.play('erfolg'); UI.meldung(text); },
     aktion(a, add) { if (a.ph === 'zug') add(Zug.tresorPos(), 1.7, 'Tresor knacken', () => { if (this.wachen().length) return UI.meldung('Erst alle Wachen auf dem Zug ausschalten'); this.auf(a, 'Der Tresor ist offen, du hast das Geld'); }, this.wachen().length ? 0 : 4); },

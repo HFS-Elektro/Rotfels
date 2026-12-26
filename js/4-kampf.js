@@ -104,7 +104,7 @@ function explosion(pos, r, dmg, quelle, o = {}) {
   if (!o.bild) for (const g of [...G.gegner]) if (!g.tot && f(g)) g.schaden(f(g), weg(g), { laut: true }); if (!o.bild) for (const t of [...G.tiere, ...G.pferde]) if (!t.tot && t !== P1.pferd && f(t)) t.schaden(f(t), weg(t));
   if ((!o.bild || o.feind) && f(P1)) P1.schaden(f(P1) * 0.5, pos); if (!o.bild) for (const b of G.pulver) if (!b.weg && b.pos.distanceTo(pos) < r) setTimeout(() => explosion(b.pos.clone().add(V3(0, 0.4, 0)), 6.5, 150, b, o), 180 + Math.random() * 200);
   if (ORTE.mine.torMesh.visible && pos.distanceTo(ORTE.mine.torPos) < r + 1) { ORTE.mine.torZu(false); G.torGesprengt = true; FX.staub(ORTE.mine.torPos, V3(0, 1, 1), 30, 0x7a5a40, 3); }
-  if (Auftrag.akt && NEBEN[Auftrag.akt.id].knall) NEBEN[Auftrag.akt.id].knall(Auftrag.akt, pos, r); laerm(pos, 130);
+  if (Auftrag.akt && NEBEN[Auftrag.akt.id].knall) NEBEN[Auftrag.akt.id].knall(Auftrag.akt, pos, r); if (NETZ.tal && !o.bild) TALA.knall(pos, r); laerm(pos, 130);
 }
 function pulverfass(x, z) { const y = W.boden(x, z, 99), b = new Batch(); b.add(lathe([[0, 0], [0.25, 0], [0.33, 0.42], [0.25, 0.84], [0, 0.84]], 14), 0x8a241a); const k = new Batch(); for (const q of [0.14, 0.42, 0.7]) k.add(new THREE.CylinderGeometry(q === 0.42 ? 0.34 : 0.305, q === 0.42 ? 0.34 : 0.305, 0.05, 14), 0xd0b060, 0, q, 0); const g = new THREE.Group(); g.add(b.mesh(M.wood), k.mesh(M.metal)); g.position.set(x, y, z); W.scene.add(g); G.pulver.push({ pos: V3(x, y, z), mesh: g, col: W.cyl(x, z, 0.34, 0.85, y), weg: false }); }
 
