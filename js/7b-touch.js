@@ -13,26 +13,26 @@ const TOUCH = {
   /* Plätze der rechten Knöpfe, wenn das zweite Steuerrad an ist: im Bogen darum herum, mit Abstand zum Daumen */
   RAD: { feuer: [55, 16, 21], ziel: [47, 38, 17], laden: [29, 48, 13.5], sprung: [10, 46, 13.5], messer: [71, 24, 12.5], duck: [73, 10, 13], fern: [89, 10, 13] },
   /* Was außer den runden Knöpfen verschiebbar ist: [Beschriftung, x, y, Größe]; bei „aktion“ zählt x ab der Mitte */
-  X: { rad: ['Zielrad', 25, 22, 30], status: ['Karte, Leben', -15, -44, 24], auftrag: ['Auftrag', -51, -12, 41], waffe: ['Waffe', 28, -24.5, 52], aktion: ['Aufsitzen, öffnen …', 0, 37, 44], welle: ['Welle starten', 0, -27, 38] },
+  X: { rad: ['Zielrad', 25, 22, 30], status: ['Karte, Leben', -15, -44, 24], auftrag: ['Auftrag', -51, -12, 41], waffe: ['Waffe', 20, -24.5, 36], trupp: ['Mitspieler', 53, -29, 27], aktion: ['Aufsitzen, öffnen …', 0, 37, 44], welle: ['Welle starten', 0, -27, 38] },
   /* Kopien heißen wie ihr Knopf mit angehängtem ~Nummer. OPT.lage[k] ist [x, y, Größe] oder 0 = gelöscht (nur solange ein gleicher Knopf übrig ist) */
   art: k => k.split('~')[0], gruppe(k) { const a = this.art(k); return a === 'feuer2' ? 'feuer' : a; }, mittig(k) { return ['aktion', 'welle'].includes(this.art(k)); },
   doppelbar(k) { const a = this.art(k); return ['aktion', 'waffe', 'welle'].includes(a) || this.B.some(b => b[0] === a); },
   kopien(L = OPT.lage) { return Object.keys(L || {}).filter(k => k.includes('~') && Array.isArray(L[k]) && this.doppelbar(k)); },
   bild(k) { const a = this.art(k); return a === 'waffe' ? '<path d="M3 8h15v4h-7l-1 2H8l-2 5H3l2-7H3zM18 9h3"/>' : (this.B.find(b => b[0] === a) || [])[5]; },
   /* Breite und Höhe eines Teils */
-  mass(k, g) { if (k.startsWith('waffe~')) return [g, g]; k = this.art(k); return k === 'welle' ? [g, 11] : k === 'status' ? [g, g + 9] : k === 'auftrag' ? [g, 16] : k === 'waffe' ? [g, 19] : k === 'aktion' ? [g, 12] : [g, g]; },
+  mass(k, g) { if (k.startsWith('waffe~')) return [g, g]; k = this.art(k); return k === 'welle' ? [g, 11] : k === 'status' ? [g, g + 9] : k === 'auftrag' ? [g, 16] : k === 'waffe' ? [g, 19] : k === 'trupp' ? [g, 27] : k === 'aktion' ? [g, 12] : [g, g]; },
   grund(k) { if (k.startsWith('waffe~')) return [30, -40, 15]; k = this.art(k); return k === 'laufen' ? [-25, 22, 28] : this.X[k] ? this.X[k].slice(1) : (OPT.rad && this.RAD[k]) || this.B.find(b => b[0] === k).slice(2, 5); },
   ort(k) { return (OPT.lage && OPT.lage[k]) || this.grund(k); },
   setz(e, k, [x, y, g], fest) {
     const [b, h] = this.mass(k, g), s = e.style, c = v => `calc(var(--k)*${v})`; s.left = s.right = s.top = s.bottom = 'auto';
     if (this.mittig(k)) s.left = `calc(50% + var(--k)*${x})`; else if (x < 0) s.left = c(-x - b / 2); else s.right = c(x - b / 2); if (y < 0) s.top = c(-y - h / 2); else s.bottom = c(y - h / 2);
-    if (fest || !(this.mittig(k) || k === 'auftrag')) s.width = c(b); if (fest || !(this.mittig(k) || ['auftrag', 'status'].includes(k))) s.height = c(h);
+    if (fest || !(this.mittig(k) || k === 'auftrag')) s.width = c(b); if (fest || !(this.mittig(k) || ['auftrag', 'status', 'trupp'].includes(k))) s.height = c(h);
   },
   platz() {
     for (const k in this.e) if (k.includes('~')) { this.e[k].remove(); delete this.e[k]; }
     for (const k of this.kopien()) { const b = document.createElement('button'), s = this.bild(k); b.dataset.t = k; b.setAttribute('aria-label', this.e[this.art(k)].getAttribute('aria-label') || ''); if (s) b.innerHTML = `<svg viewBox="0 0 24 24">${s}</svg><b></b>`; this.lage.append(b); this.e[k] = b; }
     this.n = {}; for (const k in this.e) { (this.n[this.art(k)] = this.n[this.art(k)] || []).push(this.e[k]); this.e[k].classList.toggle('fehlt', !!OPT.lage && OPT.lage[k] === 0); this.setz(this.e[k], k, this.ort(k)); } this.setz(this.k2, 'rad', this.ort('rad')); this.k2.style.display = OPT.rad ? '' : 'none';
-    for (const [k, id] of [['status', 'status'], ['auftrag', 'auftragbox'], ['waffe', 'waffe']]) { if (this.an) this.setz($(id), k, this.ort(k)); else $(id).style.cssText = ''; } this.los();
+    for (const [k, id] of [['status', 'status'], ['auftrag', 'auftragbox'], ['waffe', 'waffe'], ['trupp', 'trupp']]) { if (this.an) this.setz($(id), k, this.ort(k)); else $(id).style.cssText = ''; } this.los();
   },
   /* Tastenhinweise fürs Handy umschreiben */
   t(s) {
@@ -45,7 +45,7 @@ const TOUCH = {
     $('spielhud').after(L); this.k = $('t-knueppel'); this.k2 = $('t-rad'); this.e = {}; for (const b of L.querySelectorAll('[data-t]')) this.e[b.dataset.t] = b;
     L.addEventListener('pointerdown', e => this.runter(e)); L.addEventListener('pointermove', e => this.zieh(e)); for (const n of ['pointerup', 'pointercancel']) L.addEventListener(n, e => this.hoch(e));
     for (const n of ['touchstart', 'touchmove']) L.addEventListener(n, e => e.preventDefault(), { passive: false });
-    addEventListener('touchstart', () => { if (!this.an) this.schalte(true); }, { passive: true, capture: true }); addEventListener('keydown', e => { if (this.an && /^Key[WASD]$/.test(e.code)) this.schalte(false); });
+    addEventListener('touchstart', () => { if (!this.an) this.schalte(true); }, { passive: true, capture: true }); addEventListener('keydown', e => { if (this.an && /^Key[WASD]$/.test(e.code) && !(e.target.classList && e.target.classList.contains('feld'))) this.schalte(false); });
     const pause = () => { if (this.an && G.modus === 'spiel' && !TEST) MAIN.modus('pause'); }; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) pause(); }); matchMedia('(orientation: portrait)').addEventListener('change', e => { if (e.matches) pause(); });
     this.knopf(); this.schalte(this.an); LAYOUT.init();
   },
@@ -67,7 +67,7 @@ const TOUCH = {
   radLos() { this.k2.className = ''; this.k2.firstChild.style.transform = ''; },
   taste(c) { E.neu[c] = true; },
   runter(e) {
-    if (G.modus !== 'spiel') return; e.preventDefault(); const b = e.target.closest('[data-t]'), id = b && b.dataset.t, k0 = id && this.art(id), k = k0 === 'feuer2' ? 'feuer' : k0, p = { k, el: b, zielt: !!id && this.zielt(id), x: e.clientX, y: e.clientY, t: performance.now() }; try { this.lage.setPointerCapture(e.pointerId); } catch (_) { /* künstliches Ereignis */ }
+    const b = e.target.closest('[data-t]'), id = b && b.dataset.t; if (G.modus !== 'spiel' && !(G.modus === 'tot' && NETZ.drin && id && this.art(id) === 'pause')) return; e.preventDefault(); const k0 = id && this.art(id), k = k0 === 'feuer2' ? 'feuer' : k0, p = { k, el: b, zielt: !!id && this.zielt(id), x: e.clientX, y: e.clientY, t: performance.now() }; try { this.lage.setPointerCapture(e.pointerId); } catch (_) { /* künstliches Ereignis */ }
     if (!b) { const q = this.k2.getBoundingClientRect(), weit = r => Math.hypot(p.x - r.left - r.width / 2, p.y - r.top - r.height / 2) / (r.width || 1), kn = weit(this.k.getBoundingClientRect()), lx = this.ort('laufen'), da = kn < 0.56, amRad = OPT.rad && q.width && weit(q) < 0.64 && !(da && kn < weit(q)), links = !amRad && (da || (lx[0] < 0 ? e.clientX < innerWidth * 0.42 : e.clientX > innerWidth * 0.58)); if (links && ![...this.f.values()].some(q => q.k === 'knueppel')) { p.k = 'knueppel'; p.r = Math.min(innerHeight * 0.14, 70) * lx[2] / 28; const R = this.lage.getBoundingClientRect(); this.k.className = 'an'; this.k.style.left = p.x - R.left + 'px'; this.k.style.top = p.y - R.top + 'px'; } else { if (amRad && ![...this.f.values()].some(z => z.k === 'rad')) { p.k = 'rad'; this.k2.className = 'an'; } else p.k = 'blick'; } }
     if (p.k === 'rad' || (p.zielt && OPT.rad)) { p.dreh = true; p.dx = p.dy = 0; p.r = k ? Math.min(innerHeight * 0.12, 58) : this.k2.offsetWidth * 0.4; }
     this.f.set(e.pointerId, p); if (b) b.classList.add('druck');
@@ -82,7 +82,7 @@ const TOUCH = {
   hoch(e) {
     const p = this.f.get(e.pointerId); if (!p) return; this.f.delete(e.pointerId); if (p.el) p.el.classList.remove('druck'); const noch = [...this.f.values()].some(q => q.k === p.k); /* zweiter gleicher Knopf noch gehalten */
     if (p.k === 'knueppel') { this.vor = this.seit = 0; this.lauf = false; this.ruh(); } else if (p.k === 'rad') this.radLos(); else if (p.k === 'feuer') E.links = this.feuer = noch; else if (noch) { /* bleibt gedrückt */ } else if (p.k === 'aktion') E.t.KeyE = false; else if (p.k === 'sprung') E.t.Space = false; else if (p.k === 'duck') E.t.KeyC = false; else if (p.k === 'fern') E.t.KeyB = false;
-    if (e.type === 'pointercancel' || G.modus !== 'spiel') return;
+    if (e.type === 'pointercancel' || (G.modus !== 'spiel' && !(p.k === 'pause' && G.modus === 'tot' && NETZ.drin))) return;
     if (p.k === 'wurf' && !p.lang) this.taste('KeyG'); else if (p.k === 'pause') MAIN.modus('pause'); else if (p.k === 'karte') { MAIN.modus('karte'); UI.karte(); } else if (p.k === 'beutel') UI.inventar('bau'); else if (p.k === 'waffe') WRAD.auf();
   },
   /* vor jedem Spielschritt */
@@ -102,9 +102,9 @@ const TOUCH = {
   },
   /* Anzeige der Knöpfe */
   zeig() {
-    if (!this.lage) return; const an = this.an && G.modus === 'spiel'; if (an !== this.da) { this.da = an; this.lage.style.display = an ? 'block' : 'none'; } if (!an) return;
+    if (!this.lage) return; const liegt = G.modus === 'tot' && NETZ.drin, an = this.an && (G.modus === 'spiel' || liegt); if (this.lage.classList.contains('liegt') !== liegt) this.lage.classList.toggle('liegt', liegt); if (an !== this.da) { this.da = an; this.lage.style.display = an ? 'block' : 'none'; } if (!an) return;
     const n = this.n, alle = (k, f) => { for (const b of n[k]) f(b); }, an2 = (k, v) => alle(k, b => b.classList.toggle('an', !!v)), z = (k, v) => { const s = v ? '' : 'none'; alle(k, b => { if (b.style.display !== s) b.style.display = s; }); }, tx = (el, s) => { if (el.textContent !== s) el.textContent = s; }, r = !!(P1.pferd || P1.boot || P1.auto); z('duck', !r); z('messer', !r); z('fern', P1.up.fernglas); z('pferd', r || P1.eigen); z('tier', P1.mit); z('drohne', P1.up.drohne); an2('drohne', P1.drohne); alle('drohne', b => tx(b.lastChild, P1.akku < 0.99 ? String(Math.round(P1.akku * 100)) : '')); { const b = BEGL.da, w = b ? (b.tun === 'ruht' ? b.t : b.pause) : 0; alle('tier', q => tx(q.lastChild, w > 0 ? String(Math.ceil(w)) : '')); an2('tier', b && !['folgt', 'ruht'].includes(b.tun)); }
-    const fo = Auftrag.akt && Auftrag.akt.id === 'fort' && Auftrag.akt.uhr > 0; z('welle', fo || (G.art === 'wellen' && Wellen.t > 0)); alle('welle', b => tx(b, fo ? 'Angriff jetzt starten' : 'Welle jetzt starten'));
+    const fo = Auftrag.akt && Auftrag.akt.id === 'fort' && Auftrag.akt.uhr > 0; z('welle', fo || ((G.art === 'wellen' || G.art === 'netz') && Wellen.t > 0)); alle('welle', b => tx(b, fo ? 'Angriff jetzt starten' : 'Welle jetzt starten'));
     an2('ziel', E.rechts); an2('duck', P1.duck); an2('pferd', r); alle('heil', b => tx(b.lastChild, String(P1.verband))); alle('wurf', b => tx(b.lastChild, String(P1.inv[P1.wurf] || 0)));
     const a = G.aktion, m = a || G.nah; z('aktion', m); if (m) alle('aktion', b => { tx(b, a ? a.text + ' …' : (m.dauer ? 'Halten: ' : '') + m.text); b.style.backgroundSize = (a ? (a.t / a.dauer) * 100 : 0) + '% 100%'; });
   }
@@ -131,7 +131,7 @@ const LAYOUT = {
   loesche() { const k = this.w; if (!k || !this.loeschbar(k)) return; if (k.includes('~')) delete this.d[k]; else this.d[k] = 0; this.w = null; this.bau(); },
   /* die Waffenanzeige selbst bleibt immer da, weil sie die Munition zeigt */
   loeschbar(k) { return !!k && k !== 'waffe' && TOUCH.doppelbar(k) && this.gleich(k).length > 1; },
-  wahl(k) { this.w = k; for (const q in this.t) this.t[q].e.classList.toggle('an', q === k); $('l-name').textContent = k ? this.t[k].n : 'Ziehe die Teile dorthin, wo sie dir passen.'; $('l-doppel').disabled = !k || !TOUCH.doppelbar(k) || this.gleich(k).length > 4; $('l-loesch').disabled = !this.loeschbar(k); const fest = !k || TOUCH.mittig(k) || ['auftrag', 'waffe'].includes(k); $('l-klein').disabled = $('l-gross').disabled = fest; this.pruef(); },
+  wahl(k) { this.w = k; for (const q in this.t) this.t[q].e.classList.toggle('an', q === k); $('l-name').textContent = k ? this.t[k].n : 'Ziehe die Teile dorthin, wo sie dir passen.'; $('l-doppel').disabled = !k || !TOUCH.doppelbar(k) || this.gleich(k).length > 4; $('l-loesch').disabled = !this.loeschbar(k); const fest = !k || TOUCH.mittig(k) || ['auftrag', 'waffe', 'trupp'].includes(k); $('l-klein').disabled = $('l-gross').disabled = fest; this.pruef(); },
   gross(r) { const k = this.w; if (!k) return; const [x, y, g] = this.o(k), s = TOUCH.grund(k)[2]; this.d[k] = [x, y, clamp(g + (r * s) / 10, s * 0.6, s * 1.8)]; TOUCH.setz(this.t[k].e, k, this.d[k], true); const q = this.t[k].e.getBoundingClientRect(); this.nach(k, q.left + q.width / 2, q.top + q.height / 2); this.pruef(); },
   /* Mitte in Bildpunkten setzen, vom näheren Rand aus gemerkt; bleibt immer ganz im Bild */
   nach(k, x, y) {

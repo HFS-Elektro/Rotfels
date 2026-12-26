@@ -75,7 +75,7 @@ function treffer(o, d, max, von) {
   if (!(von instanceof Gegner)) for (const g of [...G.tiere, ...G.pferde]) { if (g.tot || g === P1.pferd || g.pos.distanceToSquared(o) > (max + 4) ** 2) continue; const m = g.modell, S = m.S, y = S.leib[3][1], a = m.leib.localToWorld(V3(0, y, S.zv)), b = m.leib.localToWorld(V3(0, y, S.zh)); z(strahlKapsel(o, d, a, b, S.leib[3][4] * (g.art === 'hase' ? 1.5 : 1.05)), 'tier', g); z(strahlKapsel(o, d, m.kopf.localToWorld(V3(0, 0, 0)), m.kopf.localToWorld(V3(...S.kopf[3].slice(0, 3))), S.kopf[2][4] * 1.15), 'tier', g, { kopf: true }); }
   for (const b of G.pulver) if (!b.weg) z(strahlKapsel(o, d, b.pos, b.pos.clone().add(V3(0, 0.8, 0)), 0.36), 'pulver', b);
   if (!von) for (const s of G.scheiben) if (!s.weg) z(strahlKapsel(o, d, s.pos, s.pos.clone().add(V3(0, 0.32, 0)), 0.1 + TREFFER[OPT.schwer](s.pos.distanceTo(o)) * 0.4), 'scheibe', s);
-  if (von && !von.freund) { const p = P1, u = p.fuss(), k = p.auge(); if (p.hp > 0) z(strahlKapsel(o, d, u.add(V3(0, 0.3, 0)), k, 0.32), 'spieler', p); }
+  if (von && !von.freund) for (const p of NETZ.ziele()) { const u = p.fuss(), k = p.auge(); if (p.hp > 0) z(strahlKapsel(o, d, u.add(V3(0, 0.3, 0)), k, 0.32), 'spieler', p); }
   /* knapp daneben: zählt nur, wenn sonst nichts getroffen wurde und der Gegner frei zu sehen ist */
   if (!R.art || R.art === 'welt') { nah.sort((a, b) => a.q - a.r - b.q + b.r); for (const N of nah) if (N.t < R.t && W.sicht(o, N.P)) { R = { t: N.t, art: 'gegner', e: N.g, ...N.x }; break; } }
   return R;
@@ -88,20 +88,21 @@ function schuss(o, d, W_, von, spurAb, dmgF = 1) {
   if (r.art === 'gegner') { FX.blut(p, d); r.e.schaden(dmg * (r.kopf ? 2.8 : r.bein ? 0.65 : 1), d, { kopf: r.kopf, laut: true, schwert: W_.zurueck }); if (!von) UI.treffer(r.kopf, r.e.tot); }
   else if (r.art === 'tier') { FX.blut(p, d); r.e.schaden(dmg * (r.kopf ? 2.5 : 1), d); if (!von) UI.treffer(r.kopf, r.e.tot); }
   else if (r.art === 'scheibe') r.e.schaden();
-  else if (r.art === 'spieler') P1.wehrtAb(d) ? P1.lenkZurueck(p, d, W_, von) : P1.schaden(P1.auto ? AUTO.schutz(dmg) : dmg, o); else if (r.art === 'pulver') explosion(r.e.pos.clone().add(V3(0, 0.4, 0)), 6.5, 150, r.e);
+  else if (r.art === 'spieler' && r.e !== P1) r.e.schaden(dmg, o); else if (r.art === 'spieler') P1.wehrtAb(d) ? P1.lenkZurueck(p, d, W_, von) : P1.schaden(P1.auto ? AUTO.schutz(dmg) : dmg, o); else if (r.art === 'pulver') explosion(r.e.pos.clone().add(V3(0, 0.4, 0)), 6.5, 150, r.e, { feind: von instanceof Gegner });
   else if (r.art === 'welt' && p.y < WASSER - 0.05 && o.y > WASSER && r.mat === 'erde') { const q = o.clone().addScaledVector(d, r.t * (o.y - WASSER) / (o.y - p.y)); FX.staub(q, V3(0, 1, 0), 6, 0xdceae8, 0.9); if (q.distanceTo(P1.pos) < 45) Ton.play('platsch', q); }
   else if (r.art === 'welt') { if (r.col && r.col.auto) AUTO.getroffen(r.col.auto, dmg, p, r.n, von); else r.mat === 'erde' || r.mat === 'stein' ? FX.staub(p, r.n, 5, r.mat === 'erde' ? 0xc9a67c : 0xb08a70) : FX.splitter(p, r.n, 0x9a7448); if (r.mat !== 'erde' && !(r.col && r.col.auto)) FX.einschuss(p, r.n); if (p.distanceTo(P1.pos) < 45) Ton.play('einschlag', p); }
   if (von && r.art !== 'spieler') { const t = d.dot(V3().subVectors(P1.auge(), o)); if (t > 0 && t < r.t + 2 && o.clone().addScaledVector(d, t).distanceTo(P1.auge()) < 2.2) Ton.play('zisch'); }
   return r;
 }
 function laerm(pos, r) { for (const g of G.gegner) if (!g.tot) g.hoert(pos, r); for (const t of G.tiere) if (!t.tot && t.pos.distanceTo(pos) < r * 0.8 && t.art !== 'wolf') t.flieh(pos); }
-function explosion(pos, r, dmg, quelle) {
-  if (quelle) { if (quelle.weg) return; quelle.weg = true; quelle.mesh.visible = false; quelle.col.off = true; }
+/* o.feind = von Gegnern, trifft in der Runde alle Spieler. o.bild = woanders ausgelöst, hier nur zu sehen: den Schaden an Gegnern rechnet das Gerät, von dem sie kommt */
+function explosion(pos, r, dmg, quelle, o = {}) {
+  if (quelle) { if (quelle.weg) return; quelle.weg = true; quelle.mesh.visible = false; quelle.col.off = true; } if (!o.bild) NETZ.knall(pos, r, dmg, quelle, o.feind);
   Ton.play('bumm', pos); FX.blitz.position.copy(pos).y += 1; FX.blitz.intensity = 500; G.wackel = Math.max(G.wackel, clamp(1.6 - pos.distanceTo(P1.pos) / 30, 0, 1.2));
   for (let i = 0; i < 26; i++) FX.p(pos, V3(rand(-1, 1), rand(0, 1.3), rand(-1, 1)).normalize().multiplyScalar(rand(3, 14)), pick([0xffc860, 0xff8a2a, 0xffe8b0]), rand(0.7, 1.7), rand(0.15, 0.4), { w: 5, a: 0.95, z: 3 }); for (let i = 0; i < 34; i++) FX.p(pos, V3(rand(-1, 1), rand(0, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 9)), pick([0x5a4a3c, 0x8a7258, 0xb09070]), rand(0.8, 1.8), rand(1.5, 3.8), { w: 1.6, a: 0.55, z: 1.7 }); for (let i = 0; i < 24; i++) FX.p(pos, V3(rand(-7, 7), rand(4, 13), rand(-7, 7)), 0x4a3626, rand(0.05, 0.14), rand(0.8, 1.6), { g: 14, a: 1, z: 0.3 });
   const f = e => { const d = e.pos.clone().add(V3(0, 0.8, 0)).distanceTo(pos); return d < r ? dmg * (1 - (d / r) * 0.75) : 0; }, weg = e => V3().subVectors(e.pos, pos).normalize();
-  for (const g of [...G.gegner]) if (!g.tot && f(g)) g.schaden(f(g), weg(g), { laut: true }); for (const t of [...G.tiere, ...G.pferde]) if (!t.tot && t !== P1.pferd && f(t)) t.schaden(f(t), weg(t));
-  if (f(P1)) P1.schaden(f(P1) * 0.5, pos); for (const b of G.pulver) if (!b.weg && b.pos.distanceTo(pos) < r) setTimeout(() => explosion(b.pos.clone().add(V3(0, 0.4, 0)), 6.5, 150, b), 180 + Math.random() * 200);
+  if (!o.bild) for (const g of [...G.gegner]) if (!g.tot && f(g)) g.schaden(f(g), weg(g), { laut: true }); if (!o.bild) for (const t of [...G.tiere, ...G.pferde]) if (!t.tot && t !== P1.pferd && f(t)) t.schaden(f(t), weg(t));
+  if ((!o.bild || o.feind) && f(P1)) P1.schaden(f(P1) * 0.5, pos); if (!o.bild) for (const b of G.pulver) if (!b.weg && b.pos.distanceTo(pos) < r) setTimeout(() => explosion(b.pos.clone().add(V3(0, 0.4, 0)), 6.5, 150, b, o), 180 + Math.random() * 200);
   if (ORTE.mine.torMesh.visible && pos.distanceTo(ORTE.mine.torPos) < r + 1) { ORTE.mine.torZu(false); G.torGesprengt = true; FX.staub(ORTE.mine.torPos, V3(0, 1, 1), 30, 0x7a5a40, 3); }
   if (Auftrag.akt && NEBEN[Auftrag.akt.id].knall) NEBEN[Auftrag.akt.id].knall(Auftrag.akt, pos, r); laerm(pos, 130);
 }
@@ -123,25 +124,26 @@ function updateWuerfe(dt) {
       if (w.art === 'messer' || w.art === 'pfeil') w.m.lookAt(w.pos.clone().sub(d)); else w.m.rotation.x += dt * 12;
       if (r.art) {
         w.pos.addScaledVector(d, Math.max(0, r.t - 0.04));
-        if (w.art === 'pfeil') { if (w.brand && r.art !== 'pulver') feuerflaeche(w.pos.clone(), 0.42); if (r.e && r.e.schaden) { r.e.schaden(w.dmg * (r.kopf ? 2.6 : r.bein ? 0.65 : 1), d, { leise: true, kopf: r.kopf, wer: w.wer }); FX.blut(w.pos, d); if (w.wer === 'spieler') UI.treffer(r.kopf, r.e.tot); weg(); } else if (r.art === 'pulver') { weg(); } else { w.pos.addScaledVector(d, -0.42); w.liegt = true; Ton.play('einschlag', w.pos); w.auf = w.wer === 'spieler'; } }
+        if (w.bild && ['pfeil', 'messer', 'brand'].includes(w.art)) { /* Wurf eines Mitspielers: hier nur zu sehen */ if (r.art === 'welt' && w.art !== 'brand') { if (w.art === 'pfeil') w.pos.addScaledVector(d, -0.42); w.liegt = true; } else weg(); }
+        else if (w.art === 'pfeil') { if (w.brand && r.art !== 'pulver') feuerflaeche(w.pos.clone(), 0.42); if (r.e && r.e.schaden) { r.e.schaden(w.dmg * (r.kopf ? 2.6 : r.bein ? 0.65 : 1), d, { leise: true, kopf: r.kopf, wer: w.wer }); FX.blut(w.pos, d); if (w.wer === 'spieler') UI.treffer(r.kopf, r.e.tot); weg(); } else if (r.art === 'pulver') { weg(); } else { w.pos.addScaledVector(d, -0.42); w.liegt = true; Ton.play('einschlag', w.pos); w.auf = w.wer === 'spieler'; } }
         else if (w.art === 'messer') { if (r.e && r.e.schaden) { r.e.schaden(r.e.boss ? 70 : 150, d, { leise: true }); FX.blut(w.pos, d); Ton.play('treffer', w.pos); UI.treffer(r.kopf, r.e.tot); weg(); } else { w.liegt = true; Ton.play('einschlag', w.pos); w.auf = true; } }
         else if (w.art === 'brand') { feuerflaeche(w.pos.clone()); weg(); } else { const n = r.n || V3(0, 1, 0); w.v.addScaledVector(n, -2 * w.v.dot(n)).multiplyScalar(0.32); w.pos.addScaledVector(n, 0.05); if (w.v.length() < 1) { w.liegt = true; if (w.art === 'koeder') Ton.play('heulen', w.pos.clone().add(V3(60, 0, 30))); } }
       } else w.pos.addScaledVector(w.v, dt);
     }
-    if (w.art === 'dynamit') { if (Math.random() < 0.7) FX.p(w.pos, V3(rand(-1, 1), rand(1, 2), rand(-1, 1)), 0xffd060, 0.06, 0.2, { a: 1 }); if (w.t % 0.4 < dt) Ton.play('lunte', w.pos); if (w.t > 2.6) { explosion(w.pos.clone(), 8, 190); weg(); } }
-    if (w.art === 'koeder' && w.t > 45) weg(); if (w.art === 'pfeil' && !w.auf && w.t > 25) weg(); if (w.auf && (w.t > 60 || w.pos.distanceTo(P1.pos) < 1.7)) { if (w.t <= 60 && w.art === 'pfeil') { P1.gibMun('pfeil', 1); UI.meldung('Pfeil aufgehoben'); } else if (w.t <= 60) { P1.inv.messer = (P1.inv.messer || 0) + 1; UI.meldung('Wurfmesser aufgehoben'); } weg(); }
+    if (w.art === 'dynamit') { if (Math.random() < 0.7) FX.p(w.pos, V3(rand(-1, 1), rand(1, 2), rand(-1, 1)), 0xffd060, 0.06, 0.2, { a: 1 }); if (w.t % 0.4 < dt) Ton.play('lunte', w.pos); if (w.t > 2.6) { if (!w.bild) explosion(w.pos.clone(), 8, 190, null, { feind: w.feind }); weg(); } }
+    if (w.art === 'koeder' && w.t > 45) weg(); if ((w.art === 'pfeil' || (w.bild && w.art === 'messer')) && !w.auf && w.t > 25) weg(); if (w.auf && (w.t > 60 || w.pos.distanceTo(P1.pos) < 1.7)) { if (w.t <= 60 && w.art === 'pfeil') { P1.gibMun('pfeil', 1); UI.meldung('Pfeil aufgehoben'); } else if (w.t <= 60) { P1.inv.messer = (P1.inv.messer || 0) + 1; UI.meldung('Wurfmesser aufgehoben'); } weg(); }
   }
   G.wuerfe = G.wuerfe.filter(w => !w.weg);
-  for (const b of G.braende) { b.t -= dt; b.k += dt; if (b.k > 0.4) { b.k = 0; for (const e of [...G.gegner, ...G.tiere]) if (!e.tot && e.pos.distanceTo(b.pos) < 3.4 * b.gr) e.schaden(b.gr < 1 ? 9 : 17, V3(0, 1, 0), { laut: true }); if (P1.pos.distanceTo(b.pos) < 3 * b.gr) P1.schaden(6, b.pos); } if (Math.random() < 0.3) FX.p(b.pos.clone().add(V3(rand(-2, 2) * b.gr, 0.8, rand(-2, 2) * b.gr)), V3(0.3, 2, 0), 0x3a3430, 0.7, 2, { w: 0.9, a: 0.35, z: 0.3 }); if (b.t <= 0) for (const m of b.m) W.scene.remove(m); } G.braende = G.braende.filter(b => b.t > 0);
+  for (const b of G.braende) { b.t -= dt; b.k += dt; if (b.k > 0.4) { b.k = 0; if (!NETZ.folgt) for (const e of [...G.gegner, ...G.tiere]) if (!e.tot && e.pos.distanceTo(b.pos) < 3.4 * b.gr) e.schaden(b.gr < 1 ? 9 : 17, V3(0, 1, 0), { laut: true }); if (!b.bild && P1.pos.distanceTo(b.pos) < 3 * b.gr) P1.schaden(6, b.pos); } if (Math.random() < 0.3) FX.p(b.pos.clone().add(V3(rand(-2, 2) * b.gr, 0.8, rand(-2, 2) * b.gr)), V3(0.3, 2, 0), 0x3a3430, 0.7, 2, { w: 0.9, a: 0.35, z: 0.3 }); if (b.t <= 0) for (const m of b.m) W.scene.remove(m); } G.braende = G.braende.filter(b => b.t > 0);
 }
 /* gr < 1: kleine Flamme von Brandpfeil und Drachenschrot */
-function feuerflaeche(pos, gr = 1) { if (gr < 1) pos.y = W.boden(pos.x, pos.z, pos.y); Ton.play('einschlag', pos); laerm(pos, 40); const m = []; for (let i = 0; i < 12 * gr; i++) { const q = new THREE.Mesh(W.flammeGeo, M.flamme), a = i * 2.4, r = Math.sqrt(i / 12) * 2.7 * (gr < 1 ? 0.7 : 1); q.position.set(pos.x + Math.cos(a) * r, 0, pos.z + Math.sin(a) * r); q.position.y = W.boden(q.position.x, q.position.z, pos.y + 0.5) + 0.1; W.scene.add(q); m.push(q); } G.braende.push({ pos: pos.clone(), t: 9 * gr, k: 0, m, gr }); }
+function feuerflaeche(pos, gr = 1, bild = false) { if (!bild) NETZ.feuer(pos, gr); if (gr < 1) pos.y = W.boden(pos.x, pos.z, pos.y); Ton.play('einschlag', pos); laerm(pos, 40); const m = []; for (let i = 0; i < 12 * gr; i++) { const q = new THREE.Mesh(W.flammeGeo, M.flamme), a = i * 2.4, r = Math.sqrt(i / 12) * 2.7 * (gr < 1 ? 0.7 : 1); q.position.set(pos.x + Math.cos(a) * r, 0, pos.z + Math.sin(a) * r); q.position.y = W.boden(q.position.x, q.position.z, pos.y + 0.5) + 0.1; W.scene.add(q); m.push(q); } G.braende.push({ pos: pos.clone(), t: 9 * gr, k: 0, m, gr, bild }); }
 
 /* ---------- Pferde ---------- */
 class Pferd {
   constructor(x, z, fi = 0) { this.art = 'pferd'; this.modell = new Vierbeiner('pferd', fi, true); this.pos = V3(x, W.boden(x, z, 99), z); this.yaw = rand(6); this.v = 0; this.vy = 0; this.hp = 220; this.kraft = 100; this.reiter = null; this.t = rand(5); this.ziel = null; W.scene.add(this.modell.root); G.pferde.push(this); this.pose(0.016); }
   richtung() { return V3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); }
-  schaden(d) { if (this === P1.eigen) { this.scheu = 4; return; } this.hp -= d; this.scheu = 5; if (this.hp <= 0 && !this.tot) { this.tot = true; Ton.play('wiehern', this.pos); if (this.reiter instanceof Gegner) this.reiter.absteigen(); this.tZeit = 0; } }
+  schaden(d) { if (NETZ.folgt && this !== P1.eigen) { if (this.reiter instanceof Nachbild) NETZ.melde(1, 'p', this.reiter.nid, d); return; } if (this === P1.eigen) { this.scheu = 4; return; } this.hp -= d; this.scheu = 5; if (this.hp <= 0 && !this.tot) { this.tot = true; Ton.play('wiehern', this.pos); if (this.reiter instanceof Gegner) this.reiter.absteigen(); this.tZeit = 0; } }
   laufe(dt, ziel, lenk) {
     this.v = damp(this.v, ziel, ziel > this.v ? 1.3 : 2.6, dt); this.yaw += lenk * dt; const d = this.richtung(), im = W.hoehe(this.pos.x, this.pos.z) < WASSER - 0.2 ? 0.55 : 1;
     if (Math.abs(this.v) > 0.05) { const ok = bewege(this.pos, d.x * this.v * dt * im, d.z * this.v * dt * im, 0.62, 1.9); this.frei = ok; if (!ok) this.v *= Math.exp(-5 * dt); }
@@ -157,7 +159,7 @@ class Pferd {
     if (!this.reiter) {
       if (this.ruf) { if (d < 4.5 || P1.schwimmt) this.ruf = false; else this.kurs(dt, P1.pos.x, P1.pos.z, clamp(d * 0.6, 3, 13)); }
       else if (this.scheu > 0) { this.scheu -= dt; const q = V3().subVectors(this.pos, P1.pos).normalize(); this.kurs(dt, this.pos.x + q.x * 20 + 8, this.pos.z + q.z * 20, 9); } else this.laufe(dt, 0, 0);
-      if (this !== P1.eigen && d > 240) this.weg = true;
+      if (this !== P1.eigen && (d > 240 || (this.herrenlos > 0 && (this.herrenlos -= dt) <= 0))) this.weg = true;
     } this.pose(dt);
   }
 }
@@ -184,7 +186,7 @@ class Tier {
     this.pos.y = damp(this.pos.y, W.hoehe(this.pos.x, this.pos.z), 20, dt); this.pose(dt);
   }
 }
-let _wildT = 0;
+let _wildT = 0, _gegnerNr = 0;
 function wildUpdate(dt) {
   if ((_wildT -= dt) > 0) return; _wildT = 0.8; const n = a => G.tiere.filter(t => t.art === a && !t.tot).length, nacht = Himmel.nacht > 0.5;
   for (const [a, k] of [['hase', 7], ['hirsch', 4], ['wolf', G.art === 'wellen' ? 0 : nacht ? 4 : 2]]) if (n(a) < k) for (let i = 0; i < 8; i++) {
@@ -200,18 +202,18 @@ const GTYP = {
 };
 class Gegner {
   constructor(typ, x, z, o = {}) {
-    const T = (this.T = GTYP[typ]); this.typ = typ; this.hp = this.maxHp = T.hp * (o.hpF || 1); this.boss = T.boss; this.mensch = new (T.roboter ? Roboter : Mensch)((Array.isArray(T.pal) ? pick(T.pal) : T.pal) || 'bandit' + Math.floor(Math.random() * 4), T.w); this.pos = V3(x, W.boden(x, z, o.y === undefined ? 99 : o.y), z); if (o.y === undefined) this.pos.y = W.boden(x, z, W.hoehe(x, z)); this.heim = this.pos.clone(); this.yaw = rand(6.28);
+    const T = (this.T = GTYP[typ]); this.typ = typ; this.hp = this.maxHp = T.hp * (o.hpF || 1); this.boss = T.boss; this.mensch = new (T.roboter ? Roboter : Mensch)((Array.isArray(T.pal) ? pick(T.pal) : T.pal) || 'bandit' + (this.pal = o.pal === undefined ? Math.floor(Math.random() * 4) : o.pal), T.w); this.nid = ++_gegnerNr; this.pos = V3(x, W.boden(x, z, o.y === undefined ? 99 : o.y), z); if (o.y === undefined) this.pos.y = W.boden(x, z, W.hoehe(x, z)); this.heim = this.pos.clone(); this.yaw = rand(6.28);
     this.zust = 'wache'; this.wach = 0; this.t = rand(3); this.denk = rand(0.3); this.feuer = rand(1, 2); this.mag = T.mag; this.camp = o.camp; this.fest = o.fest; this.gruppe = o.gruppe; this.letzte = null; this.v = V3(); this.laden = 0; W.scene.add(this.mensch.root); G.gegner.push(this);
-    if (o.pferd) { this.pferd = new Pferd(x, z, Math.floor(rand(5))); this.pferd.reiter = this; this.pferd.hp = 150; this.rw = Math.random() < 0.5 ? 1 : -1; } if (o.jagd) { this.zust = 'kampf'; this.dauer = true; this.wach = 1; } this.pose(0.016, 0, 0);
+    if (o.pferd) { this.pferd = new Pferd(x, z, (this.fi = o.fi === undefined ? Math.floor(rand(5)) : o.fi)); this.pferd.reiter = this; this.pferd.hp = 150; this.rw = Math.random() < 0.5 ? 1 : -1; } if (o.jagd) { this.zust = 'kampf'; this.dauer = true; this.wach = 1; } this.pose(0.016, 0, 0);
   }
   auge() { return V3(this.pos.x, this.pos.y + (this.pferd ? 2.45 : this.duck ? 1.05 : 1.62), this.pos.z); }
   hoert(p, r) { const d = this.pos.distanceTo(p); if (d > r || this.zust === 'kampf') return; if (d < r * 0.45) { this.alarm(p); } else { this.zust = 'suche'; this.letzte = p.clone().add(V3(rand(-6, 6), 0, rand(-6, 6))); this.wach = Math.max(this.wach, 0.6); this.t = 9; } }
   alarm(p, kette = true) { if (this.zust === 'kampf' || this.tot) return; this.zust = 'kampf'; this.wach = 1; this.letzte = (p || P1.pos).clone(); this.feuer = rand(0.7, 1.6); this.erst = true; Ton.play(this.T.roboter ? 'robo' : 'alarm', this.pos); if (kette) for (const g of G.gegner) if (g !== this && !g.tot && g.pos.distanceTo(this.pos) < 38) g.alarm(p, false); }
   schaden(d, dir, o = {}) {
-    if (this.tot) return; if (this.zust !== 'kampf' && o.leise && !this.boss) d *= 3; if (this.T.schild && !o.schwert) { d *= 0.12; this.mensch.sg = 1; if (!this.sagt) { this.sagt = true; UI.meldung('Der Schild hält Schüsse ab. Nimm das Laserschwert!'); } } this.hp -= d; this.zuck = 0.25; if (this.hp <= 0) { this.stirb(dir); if (!o.leise) for (const g of G.gegner) if (!g.tot && g.pos.distanceTo(this.pos) < 25) g.hoert(this.pos, 60); else; Ton.play(this.T.roboter ? 'robotod' : o.kopf ? 'kopf' : 'schrei', this.pos); if (this.T.roboter) FX.funken(this.pos.clone().add(V3(0, 1.1, 0)), dir, 0xffb040, 26); } else { Ton.play(o.kopf ? 'kopf' : 'treffer', this.pos); this.alarm(P1.pos); }
+    if (this.tot) return; if (this.zust !== 'kampf' && o.leise && !this.boss) d *= 3; if (this.T.schild && !o.schwert) { d *= 0.12; this.mensch.sg = 1; if (!this.sagt) { this.sagt = true; UI.meldung('Der Schild hält Schüsse ab. Nimm das Laserschwert!'); } } this.hp -= d; this.zuck = 0.25; if (this.hp <= 0) { this.stirb(dir); if (!o.leise) for (const g of G.gegner) if (!g.tot && g.pos.distanceTo(this.pos) < 25) g.hoert(this.pos, 60); else; Ton.play(this.T.roboter ? 'robotod' : o.kopf ? 'kopf' : 'schrei', this.pos); if (this.T.roboter) FX.funken(this.pos.clone().add(V3(0, 1.1, 0)), dir, 0xffb040, 26); } else { Ton.play(o.kopf ? 'kopf' : 'treffer', this.pos); this.alarm(o.wo || P1.pos); }
   }
   stirb(dir) { this.tot = true; this.hp = 0; this.tZeit = 0; const f = V3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); this.vorn = dir.dot(f) > 0; if (this.pferd) this.absteigen(); P1.stat.kills++; if (typeof Mission !== 'undefined') Mission.kill(this); }
-  absteigen() { const p = this.pferd; if (!p) return; this.pferd = null; p.reiter = null; p.scheu = 5; this.pos.copy(p.pos).add(V3(Math.cos(p.yaw), 0, -Math.sin(p.yaw)).multiplyScalar(1)); W.schieben(this.pos, 0.35); this.pos.y = W.boden(this.pos.x, this.pos.z, this.pos.y); }
+  absteigen() { const p = this.pferd; if (!p) return; this.pferd = null; p.reiter = null; p.scheu = 5; if (NETZ.drin) p.herrenlos = 8; /* jedes Gerät lässt es für sich weglaufen */ this.pos.copy(p.pos).add(V3(Math.cos(p.yaw), 0, -Math.sin(p.yaw)).multiplyScalar(1)); W.schieben(this.pos, 0.35); this.pos.y = W.boden(this.pos.x, this.pos.z, this.pos.y); }
   geh(dt, x, z, v) {
     if (this.gruppe === 'fort') { const q = FORT.lenk(this, x, z); if (q) [x, z] = q; }
     let dx = x - this.pos.x, dz = z - this.pos.z; const d = Math.hypot(dx, dz); if (d < 0.5) { this.v.multiplyScalar(Math.exp(-8 * dt)); return true; } dx /= d; dz /= d;
@@ -229,9 +231,16 @@ class Gegner {
     const m = this.mensch, c = Math.cos(this.yaw), s = Math.sin(this.yaw), vor = -(this.v.x * s + this.v.z * c), seit = this.v.x * c - this.v.z * s; m.root.position.copy(this.pos); if (this.pferd) { m.root.position.y += 0.63 + this.pferd.modell.leib.position.y; } m.root.rotation.y = this.pferd ? this.pferd.yaw : this.yaw;
     m.pose(dt, { vor, seit, duck: this.duck, aim: this.zust === 'kampf' && !(this.laden > 0) ? 1 : 0, pitch: pitch + (this.zuck > 0 ? 0.2 : 0), sitz: !!this.pferd, drehung: dreh || 0, galopp: this.pferd ? this.pferd.v / 13 : 0, tot: this.tot, vorn: this.vorn, lade: this.laden > 0 ? 1 : 0 });
   }
+  /* Auf wen er es abgesehen hat. In der Runde der nächste lebende Spieler; gewechselt wird nur, wenn ein anderer deutlich näher ist */
+  wen(dt) {
+    if (!NETZ.host) return P1; const L = NETZ.ziele(), a = this.wer, da = !!a && L.includes(a), ok = da && a.hp > 0; this.werT = (this.werT || 0) - dt; if (ok && this.werT > 0) return a; this.werT = rand(0.4, 0.8);
+    let b = ok ? a : null, bd = ok ? this.pos.distanceTo(a.pos) * 0.7 : 1e9; for (const q of L) if (q !== a && q.hp > 0) { const e = this.pos.distanceTo(q.pos); if (e < bd) { bd = e; b = q; } } return (this.wer = b || (da ? a : P1));
+  }
+  /* Zeichnen und Schatten richten sich nach dem, der hier vor dem Bild sitzt */
+  zuSehen() { const d = dist2d(this.pos.x, this.pos.z, P1.pos.x, P1.pos.z); this.mensch.root.visible = d < 250; const sch = d < 42; if (sch !== this.sch) { this.sch = sch; for (const r of [this.mensch.root, this.pferd && this.pferd.modell.root]) if (r) r.traverse(m => { if (m.isMesh) m.castShadow = sch; }); } }
   update(dt) {
-    const p = P1, dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz); this.mensch.root.visible = d < 250; this.zuck -= dt; const sch = d < 42; if (sch !== this.sch) { this.sch = sch; for (const r of [this.mensch.root, this.pferd && this.pferd.modell.root]) if (r) r.traverse(m => { if (m.isMesh) m.castShadow = sch; }); }
-    if (this.tot) { this.tZeit += dt; this.pos.y = damp(this.pos.y, W.boden(this.pos.x, this.pos.z, this.pos.y), 12, dt); if (this.mensch.fall < 1) this.pose(dt, 0, 0); if (this.tZeit > TOTZEIT - 2) this.mensch.root.position.y = this.pos.y - (this.tZeit - TOTZEIT + 2) * 0.3; if (this.tZeit > TOTZEIT && !this.weg) { this.weg = true; if (!this.leer) beuteKiste(this.pos, this.T); } return; }
+    const p = this.wen(dt), dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz); this.zuck -= dt; this.zuSehen();
+    if (this.tot) { this.tZeit += dt; this.pos.y = damp(this.pos.y, W.boden(this.pos.x, this.pos.z, this.pos.y), 12, dt); if (this.mensch.fall < 1) this.pose(dt, 0, 0); if (this.tZeit > TOTZEIT - 2) this.mensch.root.position.y = this.pos.y - (this.tZeit - TOTZEIT + 2) * 0.3; if (this.tZeit > TOTZEIT && !this.weg) { this.weg = true; if (!this.leer) NETZ.kisteNeu(beuteKiste(this.pos, this.T), this.nid); } return; }
     if (this.imGriff) { if (P1.griff && P1.griff.g === this) { const f = P1.griff.t / P1.griff.dauer; this.v.set(0, 0, 0); this.duck = false; this.zust = 'wache'; this.pose(dt, 0, 0); this.mensch.leib.rotation.x = 0.16 * smooth(0.2, 0.5, f); return; } this.imGriff = false; }
     if (this.bord && Zug.halte(this, dt)) return;
     /* Vogel im Gesicht oder gebissen: wehrlos, bemerkt solange nichts */
@@ -244,7 +253,7 @@ class Gegner {
     else if (this.zust === 'suche') { this.t -= dt; if (this.bord) this.v.multiplyScalar(Math.exp(-8 * dt)); const L = this.letzte; blick = Math.atan2(-(L.x - this.pos.x), -(L.z - this.pos.z)); if (!this.fest && !this.geh(dt, L.x, L.z, 2.3)) { } else blick += Math.sin(G.t * 1.4) * 1.3; if (this.t < 0) { this.zust = 'wache'; this.wach *= 0.4; } }
     else {
       if (this.dauer || this.sieht) { this.letzte = p.pos.clone(); this.weg_ = 0; } else { this.weg_ = (this.weg_ || 0) + dt; if (this.weg_ > 26 && d > 55) { this.zust = 'suche'; this.t = 8; } }
-      const Z = p.auge(); Z.y -= 0.25; const A = this.auge(), r = Math.hypot(Z.x - A.x, Z.z - A.z); pitch = Math.atan2(Z.y - A.y + 0.18, r); blick = Math.atan2(-(this.letzte.x - this.pos.x), -(this.letzte.z - this.pos.z)); if (p.hp <= 0) { this.zust = 'suche'; this.t = 5; }
+      const Z = p.auge(); Z.y -= 0.25; const A = this.auge(), r = Math.hypot(Z.x - A.x, Z.z - A.z); pitch = Math.atan2(Z.y - A.y + 0.18, r); blick = Math.atan2(-(this.letzte.x - this.pos.x), -(this.letzte.z - this.pos.z)); if (p.hp <= 0 && !(NETZ.drin && this.dauer)) { this.zust = 'suche'; this.t = 5; }
       if (this.pferd) { const h = this.pferd; this.kr = (this.kr || Math.atan2(-dz, -dx)) ; const F = this.gruppe === 'fort' && FORT.S, mx = F ? F.x : p.pos.x, mz = F ? F.z : p.pos.z, R = F ? 32 : 19; /* um das Fort reiten sie außen herum */ this.kr = Math.atan2(this.pos.z - mz, this.pos.x - mx) + this.rw * 0.75; h.kurs(dt, mx + Math.cos(this.kr) * R, mz + Math.sin(this.kr) * R, d > 40 ? 11.5 : 8); if (Math.random() < dt * 0.06) this.rw *= -1; this.pos.copy(h.pos); dreh = clamp(wrapAngle(blick - h.yaw), -2.2, 2.2); this.v.set(0, 0, 0); }
       else if (this.bord) { const da = this.bordGang(dt, 2.4); this.duck = da && (this.laden > 0 || Math.sin(G.t * 1.5 + this.bord.a * 2) > 0.45); }
       else if (!this.fest) {
@@ -259,14 +268,14 @@ class Gegner {
       }
       /* Schießen */
       if (this.laden > 0) { this.laden -= dt; if (this.laden <= 0) this.mag = this.T.mag; } else if (this.sieht && !this.duck && p.hp > 0 && d < (this.T.weit || 85)) { this.feuer -= dt; if (this.feuer <= 0 && Math.abs(wrapAngle(blick - this.yaw)) < 0.5 || (this.feuer <= 0 && this.pferd)) this.schiess(d); }
-      if (this.boss && !this.T.roboter && !this.pferd && (this.dyn = (this.dyn === undefined ? 9 : this.dyn) - dt) < 0 && d < 30 && d > 9) { this.dyn = rand(9, 14); const o = this.auge(), v = V3().subVectors(p.pos, o); v.y = 0; const l = v.length(); werfen('dynamit', o, V3(0, 0, 0)); const w = G.wuerfe[G.wuerfe.length - 1], tf = 1.35; w.v.set(v.x / tf, 4.6 + 0.5, v.z / tf); w.v.y = (13 * tf) / 2 - 1.5 / tf; UI.meldung('Dynamit! Weg da!'); }
+      if (this.boss && !this.T.roboter && !this.pferd && (this.dyn = (this.dyn === undefined ? 9 : this.dyn) - dt) < 0 && d < 30 && d > 9) { this.dyn = rand(9, 14); const o = this.auge(), v = V3().subVectors(p.pos, o); v.y = 0; const l = v.length(); werfen('dynamit', o, V3(0, 0, 0)); const w = G.wuerfe[G.wuerfe.length - 1], tf = 1.35; w.v.set(v.x / tf, 4.6 + 0.5, v.z / tf); w.v.y = (13 * tf) / 2 - 1.5 / tf; w.feind = true; NETZ.wurf(w); UI.meldung('Dynamit! Weg da!'); }
     }
     if (!this.pferd) { this.yaw = dampAngle(this.yaw, blick, 7, dt); this.pos.y = damp(this.pos.y, W.boden(this.pos.x, this.pos.z, this.pos.y), 16, dt); } else this.yaw = this.pferd.yaw + dreh;
     this.pose(dt, pitch, dreh);
   }
   schiess(d) {
-    const T = this.T, W_ = WAFFEN[T.w], m = this.mensch.mund(), Z = P1.auge(); Z.y -= 0.22; const o = this.auge(), sp = P1.tempo || 0, f = (0.026 + sp * 0.0045 + (this.pferd ? 0.013 : 0) + (P1.duck ? 0.004 : 0)) * (this.erst ? 3 : 1) * (this.boss ? 0.7 : 1) / Math.sqrt(G.schwer); this.erst = false; const dir = V3().subVectors(Z, o).normalize(), g = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.4;
-    for (let i = 0; i < (T.kugeln || 1); i++) { const q = dir.clone().add(V3(g(), g() * 0.8, g()).multiplyScalar(f * (T.kugeln ? 2.4 : 1))).normalize(); schuss(o, q, { ...W_, dmg: T.dmg, kugeln: T.kugeln, strahl: T.strahl || W_.strahl }, this, m, G.schwer); }
+    const p = this.wer || P1, T = this.T, W_ = WAFFEN[T.w], m = this.mensch.mund(), Z = p.auge(); Z.y -= 0.22; const wo = [], o = this.auge(), sp = p.tempo || 0, f = (0.026 + sp * 0.0045 + (this.pferd ? 0.013 : 0) + (p.duck ? 0.004 : 0)) * (this.erst ? 3 : 1) * (this.boss ? 0.7 : 1) / Math.sqrt(G.schwer); this.erst = false; const dir = V3().subVectors(Z, o).normalize(), g = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.4;
+    for (let i = 0; i < (T.kugeln || 1); i++) { const q = dir.clone().add(V3(g(), g() * 0.8, g()).multiplyScalar(f * (T.kugeln ? 2.4 : 1))).normalize(), r = schuss(o, q, { ...W_, dmg: T.dmg, kugeln: T.kugeln, strahl: T.strahl || W_.strahl }, this, m, G.schwer); wo.push(o.x + q.x * r.t, o.y + q.y * r.t, o.z + q.z * r.t); } if (NETZ.host) NETZ.melde(0, 'f', this.nid, ...wo);
     FX.muendung(m, dir, 1, T.strahl || W_.strahl); Ton.play(W_.sound, this.pos); this.mensch.kick = 1; this.mag--; this.feuer = T.salve && (this.sv = (this.sv || 0) + 1) % T.salve ? 0.1 : rand(...T.pause); if (this.mag <= 0) this.laden = rand(1.8, 2.8);
   }
 }
@@ -295,11 +304,12 @@ function freundeWeg() { for (const f of G.freunde) W.scene.remove(f.mensch.root)
 const TOTZEIT = 240, KISTEN = [];
 let _kiste = null;
 function beuteKiste(pos, T) {
-  const y = W.boden(pos.x, pos.z, pos.y + 0.5), da = KISTEN.find(k => dist2d(k.pos.x, k.pos.z, pos.x, pos.z) < 1.6 && Math.abs(k.pos.y - y) < 1); if (da) { da.T.push(T); da.t = 0; return; }
+  const y = W.boden(pos.x, pos.z, pos.y + 0.5), da = KISTEN.find(k => dist2d(k.pos.x, k.pos.z, pos.x, pos.z) < 1.6 && Math.abs(k.pos.y - y) < 1); if (da) { da.T.push(T); da.t = 0; return da; }
   if (!_kiste) { const h = new Batch(), m = new Batch(); h.box(0.62, 0.34, 0.42, 0x7a4c2a, 0, 0.17, 0); h.box(0.66, 0.05, 0.46, 0x8d5c36, 0, 0.36, 0); for (const s of [-0.22, 0.22]) m.box(0.05, 0.4, 0.475, 0xa08850, s, 0.195, 0); m.box(0.09, 0.1, 0.02, 0xd0b060, 0, 0.29, 0.235); _kiste = new THREE.Group(); _kiste.add(h.mesh(M.wood), m.mesh(M.metal)); }
-  const g = _kiste.clone(); g.position.set(pos.x, y, pos.z); g.rotation.y = rand(6.28); W.scene.add(g); KISTEN.push({ pos: V3(pos.x, y, pos.z), g, T: [T], t: 0 }); if (KISTEN.length > 40) kisteWeg(KISTEN[0]);
+  const g = _kiste.clone(); g.position.set(pos.x, y, pos.z); g.rotation.y = rand(6.28); W.scene.add(g); const neu = { pos: V3(pos.x, y, pos.z), g, T: [T], t: 0 }; KISTEN.push(neu); if (KISTEN.length > 40) kisteWeg(KISTEN[0]); return neu;
 }
-function kisteWeg(k) { W.scene.remove(k.g); const i = KISTEN.indexOf(k); if (i >= 0) KISTEN.splice(i, 1); }
+/* platz = wer sie in der gemeinsamen Runde geöffnet hat */
+function kisteWeg(k, platz = 0) { if (k.id && NETZ.host) NETZ.melde(0, 'o', k.id, platz); W.scene.remove(k.g); const i = KISTEN.indexOf(k); if (i >= 0) KISTEN.splice(i, 1); }
 function kistenWeg() { while (KISTEN.length) kisteWeg(KISTEN[0]); }
 /* Räumt Listen auf und entfernt Modelle */
 function aufraeumen() { const tote = G.gegner.filter(g => g.tot && g.tZeit > 4 && g.tZeit < TOTZEIT - 2); if (tote.length > (TOUCH.an ? 12 : 18)) { tote.sort((a, b) => !!b.leer - !!a.leer || !!a.boss - !!b.boss || b.pos.distanceTo(P1.pos) - a.pos.distanceTo(P1.pos)); tote[0].tZeit = TOTZEIT - 2; } for (const k of ['gegner', 'tiere', 'pferde']) for (const e of G[k]) if (e.weg) { W.scene.remove(k === 'gegner' ? e.mensch.root : e.modell.root); } for (const k of ['gegner', 'tiere', 'pferde']) G[k] = G[k].filter(e => !e.weg); }

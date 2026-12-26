@@ -19,12 +19,13 @@ const AUSSEHEN = {
   offen: false, nah: 0, nahZ: 0, dreh: 0, zone: {}, eigen: {}, basis: {},
   seite: () => (OPT.seite === 'indianer' ? 'indianer' : 'cowboy'),
   /* Auswahl einer Seite, Unbekanntes fällt auf den Anfangswert zurück */
-  werte(s) { const L = (OPT.look || {})[s] || {}, o = {}; for (const [k, , A] of LOOKREIHEN[s]) { const w = L[k] === undefined ? undefined : String(L[k]); o[k] = w !== undefined && (w === '' || Object.hasOwn(A, w)) ? w : LOOKGRUND[s][k] || ''; } return o; },
-  farbe(s, k) { const w = this.werte(s)[k], R = LOOKREIHEN[s].find(r => r[0] === k); return w && R[2][w] ? R[2][w][1] : null; },
+  werte(s, L = (OPT.look || {})[s] || {}) { const o = {}; for (const [k, , A] of LOOKREIHEN[s]) { const w = L[k] === undefined ? undefined : String(L[k]); o[k] = w !== undefined && (w === '' || Object.hasOwn(A, w)) ? w : LOOKGRUND[s][k] || ''; } return o; },
+  farbe(s, k, W_ = this.werte(s)) { const w = W_[k], R = LOOKREIHEN[s].find(r => r[0] === k); return w && R[2][w] ? R[2][w][1] : null; },
 
   /* ---------- Figur umkleiden ---------- */
-  anwenden(pal) {
-    const f = P1.figuren[pal]; if (!f) return; const s = pal === 'falke' ? 'indianer' : 'cowboy', w = this.werte(s), [modell] = LOOK[pal], p = PALETTEN[pal], B = this.basis[pal] || (this.basis[pal] = { ...p }), c = k => { const x = this.farbe(s, k); return x === null ? B[k] : x; };
+  /* Ohne weitere Angaben die eigene Figur; Mitspieler geben ihre Figur (ohne Ego-Arme), Seite und geprüften Werte mit */
+  anwenden(pal, f = P1.figuren[pal], s = pal === 'falke' ? 'indianer' : 'cowboy', w = this.werte(s)) {
+    if (!f) return; const [modell] = LOOK[pal], p = PALETTEN[pal], B = this.basis[pal] || (this.basis[pal] = { ...p }), c = k => { const x = this.farbe(s, k, w); return x === null ? B[k] : x; };
     for (const k in p) if (!(k in B)) delete p[k]; Object.assign(p, B); for (const k of ['haut', 'haar', 'hut', 'tuch', 'stiefel', 'schurz']) if (k in B) p[k] = c(k);
     if (s === 'cowboy') { p.maske = w.maske ? 1 : 0; p.mantel = w.mantel ? 1 : 0; if (w.mantel) p.weste = LEDER[w.mantel][1]; } else { p.hemd = c('hemd'); p.hose = c('hose'); p.weste = w.hemd ? new THREE.Color(p.hemd).multiplyScalar(0.8).getHex() : B.weste; p.federn = +w.federn; }
     const nr = (this.nr = (this.nr || 0) + 1), E = this.eigen[pal] || (this.eigen[pal] = {});
@@ -32,7 +33,7 @@ const AUSSEHEN = {
     delete _zubehoer[pal + modell]; const z = zubehoer(pal, modell), H = f.m.haut, alt = H.netze[1].userData.fein || H.netze[1].geometry;
     const kopf = this.kopfForm(modell, w.bart); this.netz(H, 0, kopf); this.netz(H, 1, z); if (E.z) { this.fort(E.z); } if (E.g && E.g !== kopf) this.fort(E.g); E.z = z; E.g = kopf; if (alt !== z && !E.war) E.war = alt;
     /* Material einmal je Figur kopieren, danach nur noch die Bilder tauschen */
-    if (!E.mat) { E.mat = menschMat(...LOOK[pal]).map(m => m.clone()); H.netze[0].material = E.mat; f.e.H.netze[0].material = E.mat[0]; }
+    if (!E.mat) { E.mat = menschMat(...LOOK[pal]).map(m => m.clone()); H.netze[0].material = E.mat; if (f.e) f.e.H.netze[0].material = E.mat[0]; }
     const kb = this.kopfBild(modell, w, s), K = E.mat[1]; if (E.kb) E.kb.dispose(); E.kb = kb; K.map = kb || bild(modell, 'h', true); K.color.set(s === 'indianer' && !w.haut ? new THREE.Color(B.haut).lerp(new THREE.Color(0xf4ead8), 0.42) : 0xeadfd4);
     const setz = t => { if (E.bb && E.bb !== t) E.bb.dispose(); E.bb = t; E.mat[0].map = t; };
     if (s === 'cowboy') { const t = this.kleidung(modell, w, LOOK[pal][1]); if (t) setz(t); else { if (E.bb) E.bb.dispose(); E.bb = null; E.mat[0].map = bild(modell, 'b', true); } }
