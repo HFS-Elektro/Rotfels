@@ -1,6 +1,6 @@
 # Red Rock – Western-Shooter
 
-Ein Western-Shooter für den Browser: Ego- oder Schulterblick, Pferde, Jagd, Handwerk, zwei Geschichten (Cowboy und Indianer) mit 17 Missionen und ein Überlebensmodus. Ein Spieler gegen Computergegner. Aussehen und Sicht der Figur sind einstellbar.
+Ein Western-Shooter für den Browser: Ego- oder Schulterblick, Pferde, Jagd, Handwerk, zwei Geschichten (Cowboy und Indianer) mit 17 Missionen und ein Überlebensmodus. Ein Spieler gegen Computergegner. Aussehen und Sicht der Figur sind einstellbar. Dazu ein eigenes Fort, Tierbegleiter, Boote und eine Eisenbahn zum Mitfahren.
 
 **Spielen:** `index.html` öffnen. Oder nur `Rotfels-Standalone.html` herunterladen und doppelklicken: Darin steckt das ganze Spiel in einer Datei, auch ohne Internet.
 
