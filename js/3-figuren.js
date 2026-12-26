@@ -14,7 +14,10 @@ const WAFFEN = {
   bogen: { name: 'Bogen', taste: 6, dmg: 72, takt: 0.3, mag: 1, laden: 0.55, streu: 0.006, ruck: 0.006, reichw: 90, munition: 'pfeil', sound: 'sehne', max: 24, lang: true, zoom: 1.6, visier: 0.062, still: true },
   /* Vom Raumschiff (6c-portale.js). strahl = Farbe des Schusses, auto = Taste halten, nah = Hiebwaffe ohne Munition */
   blaster: { name: 'Blaster', taste: 7, dmg: 46, takt: 0.17, mag: 24, laden: 1.2, streu: 0.005, ruck: 0.012, reichw: 300, munition: 'zelle', sound: 'blaster', max: 96, zoom: 1.7, visier: 0.105, strahl: 0x46e6ff, auto: true },
-  schwert: { name: 'Laserschwert', taste: 8, dmg: 160, takt: 0.42, mag: 1, laden: 1, streu: 0.002, ruck: 0, reichw: 3, munition: 'keine', sound: 'schwung', max: 0, zoom: 1.02, visier: 0.1, nah: true }
+  schwert: { name: 'Laserschwert', taste: 8, dmg: 160, takt: 0.42, mag: 1, laden: 1, streu: 0.002, ruck: 0, reichw: 3, munition: 'keine', sound: 'schwung', max: 0, zoom: 1.02, visier: 0.1, nah: true },
+  /* Aus der Gegenwart (6d-gegenwart.js). fremd = der Schmied kennt sie nicht, fern = Blickwinkel im Zielfernrohr */
+  uzi: { name: 'Uzi', taste: 9, dmg: 24, takt: 0.085, mag: 32, laden: 1.7, streu: 0.016, ruck: 0.011, reichw: 95, munition: 'neun', sound: 'uzi', max: 192, zoom: 1.45, visier: 0.104, auto: true, fremd: true },
+  sniper: { name: 'Scharfschützengewehr', taste: 0, dmg: 260, takt: 1.15, mag: 5, laden: 2.5, streu: 0.0008, ruck: 0.1, reichw: 600, munition: 'nato', sound: 'sniper', max: 40, lang: true, hebel: true, zoom: 2.6, visier: 0.112, fern: 7.5, fremd: true }
 };
 const _waffenCache = {};
 function waffenModell(art) {
@@ -46,6 +49,18 @@ function waffenModell(art) {
       s.add(C(0.011, 0.13, 14), grau, 0, 0.0155, -0.12, q).add(new THREE.BoxGeometry(0.01, 0.014, 0.1), dunkel, 0, 0.0855, -0.05).add(new THREE.TorusGeometry(0.02, 0.0028, 6, 16), grau, 0, -0.004, -0.035, 0, q); for (const x of [-0.009, 0.009]) s.add(new THREE.BoxGeometry(0.003, 0.02, 0.006), dunkel, x, 0.1, 0.005); s.add(new THREE.BoxGeometry(0.003, 0.034, 0.006), dunkel, 0, 0.087, -0.282);
       w.add(loft([[0, 0.03, 0.018, 0.013, 0.02], [0, -0.01, 0.035, 0.0145, 0.02], [0, -0.05, 0.05, 0.016, 0.022], [0, -0.085, 0.056, 0.018, 0.026], [0, -0.095, 0.056, 0.012, 0.02]], 14, UPV), 0x24272c);
       for (const x of [-1, 1]) L(new THREE.BoxGeometry(0.002, 0.007, 0.1), cy, x * 0.0232, 0.052, -0.045); L(C(0.0145, 0.005, 18), cy, 0, 0.052, -0.207, q); L(C(0.0075, 0.004, 14), 0xe8ffff, 0, 0.052, -0.2935, q); L(new THREE.SphereGeometry(0.0024, 10, 8), 0xff5a3a, 0, 0.105, -0.279); L(C(0.0118, 0.03, 14), cy, 0, 0.0155, -0.12, q);
+    } else if (art === 'uzi') {
+      const sw = 0x26282b, st = 0x34373b, B = (a, b, c) => new THREE.BoxGeometry(a, b, c);
+      s.add(B(0.04, 0.062, 0.25), st, 0, 0.048, -0.075).add(B(0.034, 0.012, 0.25), sw, 0, 0.084, -0.075).add(B(0.043, 0.008, 0.2), sw, 0, 0.034, -0.08).add(B(0.043, 0.008, 0.2), sw, 0, 0.058, -0.08).add(C(0.016, 0.03, 16), sw, 0, 0.052, -0.213, q).add(C(0.0095, 0.07, 16), st, 0, 0.052, -0.245, q).add(C(0.0055, 0.004, 12), 0x0a0a0a, 0, 0.052, -0.281, q).add(C(0.009, 0.018, 12), sw, 0, 0.095, -0.1);
+      for (const x of [-0.009, 0.009]) s.add(B(0.003, 0.02, 0.006), dunkel, x, 0.099, 0.03); s.add(B(0.02, 0.006, 0.008), dunkel, 0, 0.09, 0.03).add(B(0.0028, 0.022, 0.006), dunkel, 0, 0.0935, -0.185).add(new THREE.SphereGeometry(0.0022, 10, 8), 0xfff0c0, 0, 0.1025, -0.181).add(new THREE.TorusGeometry(0.022, 0.003, 6, 16), sw, 0, -0.006, -0.035, 0, q).add(B(0.004, 0.02, 0.005), dunkel, 0, -0.002, -0.03, 0.3);
+      /* eingeklappte Schulterstütze und Magazin im Griff */ for (const x of [-0.024, 0.024]) s.add(B(0.004, 0.014, 0.2), sw, x, 0.022, -0.06); s.add(B(0.05, 0.05, 0.007), sw, 0, 0.03, 0.055).add(B(0.022, 0.12, 0.034), st, 0, -0.14, 0.03).add(B(0.027, 0.008, 0.04), sw, 0, -0.2, 0.03);
+      w.add(B(0.032, 0.115, 0.048), 0x1b1c1e, 0, -0.035, 0.03).add(B(0.036, 0.09, 0.03), 0x232527, 0, -0.035, 0.032).add(B(0.046, 0.034, 0.1), 0x1b1c1e, 0, 0.018, -0.14);
+    } else if (art === 'sniper') {
+      const sw = 0x25272a, st = 0x33363a, gr = 0x4a5142, B = (a, b, c) => new THREE.BoxGeometry(a, b, c);
+      s.add(loft([[0, 0.05, 0.06, 0.012, 0.018], [0, 0.05, 0.045, 0.019, 0.025], [0, 0.05, -0.19, 0.019, 0.025], [0, 0.052, -0.215, 0.015, 0.017]], 16, { sub: 2 }), st).add(C(0.0135, 0.3, 18), st, 0, 0.055, -0.36, q).add(C(0.0105, 0.36, 18), st, 0, 0.055, -0.66, q).add(C(0.017, 0.075, 18), sw, 0, 0.055, -0.865, q).add(C(0.007, 0.004, 12), 0x0a0a0a, 0, 0.055, -0.905, q); for (const z of [-0.845, -0.87]) s.add(B(0.037, 0.012, 0.01), 0x0a0a0a, 0, 0.055, z);
+      /* Zielfernrohr */ s.add(C(0.0135, 0.24, 20), sw, 0, 0.112, -0.08, q).add(lathe([[0, 0], [0.0135, 0], [0.0225, 0.05], [0.0225, 0.11], [0, 0.11]], 22), sw, 0, 0.112, -0.17, -q).add(lathe([[0, 0], [0.0135, 0], [0.019, 0.02], [0.019, 0.06], [0, 0.06]], 22), sw, 0, 0.112, 0.02, q).add(C(0.0205, 0.002, 20), 0x284a78, 0, 0.112, -0.281, q).add(C(0.0165, 0.002, 20), 0x1a2a40, 0, 0.112, 0.081, q).add(C(0.008, 0.02, 14), sw, 0, 0.132, -0.07).add(C(0.008, 0.02, 14), sw, 0.02, 0.112, -0.07, 0, 0, q); for (const z of [-0.14, -0.01]) s.add(B(0.022, 0.03, 0.016), dunkel, 0, 0.087, z);
+      s.add(B(0.026, 0.06, 0.085), sw, 0, -0.012, -0.1).add(new THREE.TorusGeometry(0.022, 0.003, 6, 16), sw, 0, -0.002, -0.02, 0, q).add(C(0.005, 0.045, 10), 0x8a9096, 0.035, 0.045, 0.03, 0, 0, q + 0.4).add(new THREE.SphereGeometry(0.0095, 12, 8), sw, 0.058, 0.036, 0.03); for (const x of [-0.016, 0.016]) s.add(C(0.0055, 0.24, 10), sw, x, 0.012, -0.44, q);
+      w.add(loft([[0, 0.028, -0.18, 0.023, 0.026], [0, 0.03, -0.34, 0.022, 0.024], [0, 0.034, -0.52, 0.018, 0.018]], 16), gr).add(loft([[0, 0.03, 0.04, 0.018, 0.03], [0, 0.022, 0.12, 0.018, 0.026], [0, 0.01, 0.22, 0.02, 0.046], [0, 0.0, 0.33, 0.021, 0.062], [0, -0.004, 0.41, 0.021, 0.064]], 14), gr).add(loft([[0, 0.02, 0.02, 0.014, 0.02], [0, -0.03, 0.04, 0.0155, 0.021], [0, -0.08, 0.058, 0.0165, 0.023], [0, -0.09, 0.058, 0.012, 0.016]], 14, UPV), 0x22252a).add(B(0.03, 0.022, 0.14), 0x2c302a, 0, 0.072, 0.26).add(B(0.042, 0.13, 0.014), 0x18191b, 0, -0.004, 0.418);
     } else if (art === 'schwert') {
       /* Griff und Klinge stehen auf der y-Achse, die Klinge zeigt nach oben */
       s.add(new THREE.CylinderGeometry(0.0165, 0.0165, 0.2, 20), 0xb9bec4, 0, -0.03, 0).add(new THREE.CylinderGeometry(0.0205, 0.0175, 0.03, 20), 0x8a9098, 0, 0.078, 0).add(new THREE.CylinderGeometry(0.0205, 0.0205, 0.014, 20), 0x8a9098, 0, -0.132, 0).add(new THREE.BoxGeometry(0.012, 0.05, 0.012), 0xb98f4a, 0, 0.03, -0.018); for (let i = 0; i < 5; i++) w.add(new THREE.CylinderGeometry(0.0185, 0.0185, 0.009, 18), 0x1c1d20, 0, -0.115 + i * 0.02, 0);
@@ -60,8 +75,8 @@ function waffenModell(art) {
   if (c.s) g.mS = m(c.s, M.stahl); g.mW = m(c.w, M.schaft); if (art === 'bogen') return bogenTeile(g, m, c); if (c.h) { g.teil = m(c.h, M.stahl); if (art === 'revolver' || art === 'lightning') g.teil.position.set(0, 0.04, -0.045); }
   if (art === 'sharps' || art === 'gewehr') { const z = new Batch(); z.add(new THREE.CylinderGeometry(0.0135, 0.0135, 0.42, 14), 0xa8803e, 0, 0.108, -0.15, Math.PI / 2); for (const k of [-0.32, 0.02]) z.add(new THREE.BoxGeometry(0.014, 0.035, 0.012), 0x2a2b30, 0, 0.088, k); g.rohr = m(z.geometry(), M.stahl); g.rohr.visible = false; }
   if (c.l) { g.glut = m(c.l, M.licht); g.glut.castShadow = false; } if (art === 'schwert') { g.schein = [[0.019, 0.5], [0.036, 0.2]].map(([r, a]) => { const k = m(new THREE.CapsuleGeometry(r, 0.95, 6, 14), M['schein' + a] || (M['schein' + a] = new THREE.MeshBasicMaterial({ color: 0x2f8cff, transparent: true, opacity: a, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }))); k.position.y = 0.57; k.castShadow = false; return k; }); g.art = art; g.muendung = V3(0, 0.6, 0); g.griffR = V3(0.004, -0.025, 0.004); g.griffL = null; return g; }
-  g.art = art; g.muendung = V3(0, 0.055, { blaster: -0.3, revolver: -0.29, lightning: -0.225, gewehr: -0.76, flinte: -0.75, sharps: -0.96 }[art]);
-  g.griffR = V3(0.005, -0.035, 0.04); g.griffL = art === 'revolver' || art === 'lightning' || art === 'blaster' ? null : V3(-0.01, 0.005, art === 'sharps' ? -0.28 : -0.24);
+  g.art = art; g.muendung = V3(0, 0.055, { uzi: -0.285, sniper: -0.91, blaster: -0.3, revolver: -0.29, lightning: -0.225, gewehr: -0.76, flinte: -0.75, sharps: -0.96 }[art]);
+  g.griffR = V3(0.005, -0.035, 0.04); g.griffL = art === 'revolver' || art === 'lightning' || art === 'blaster' || art === 'uzi' ? null : V3(-0.01, 0.005, art === 'sharps' ? -0.28 : -0.24);
   return g;
 }
 
@@ -96,6 +111,15 @@ const PALETTEN = {
   jack: { hemd: 0x8c1d1a, weste: 0x141214, hose: 0x1d1b1e, hut: 0x100e0f, tuch: 0xd8c9a0, haut: 0xc09270, haar: 0x7a2814, bart: 1, stiefel: 0x100c0a, mantel: 1 },
   sheriff: { hemd: 0xc8bda4, weste: 0x3b2c22, hose: 0x3c3630, hut: 0xb39a72, tuch: 0x3b4a60, haut: 0xc0906c, haar: 0xa8a098, bart: 1, stiefel: 0x3a2517, stern: 1 },
   harlan: { hemd: 0xd8d0c0, weste: 0x23262e, hose: 0x23232a, hut: 0x15151a, tuch: 0x3a1a4a, haut: 0xc09a7c, haar: 0x8a8480, stiefel: 0x0e0c0c, mantel: 1 },
+  /* heute: Leute aus der Gegenwart, ohne Hut, Halstuch und Revolvergurt (6d-gegenwart.js) */
+  passant0: { heute: 1, hemd: 0x8a9ab0, weste: 0x3a4a60, hose: 0x2c3440, hut: 0x2a3a5a, tuch: 0x444444, haut: 0xc9a080, haar: 0x3a2618, stiefel: 0x2a2624 },
+  passant1: { heute: 1, hemd: 0xc0b8a8, weste: 0x5a5048, hose: 0x3a3a40, hut: 0x7a2a22, tuch: 0x444444, haut: 0xb98a6a, haar: 0x1c1612, stiefel: 0x4a3a2c },
+  passant2: { heute: 1, muetze: 1, hemd: 0x6a8a6a, weste: 0x3a5a40, hose: 0x30343c, hut: 0xb03a28, tuch: 0x444444, haut: 0xc9a080, haar: 0x5a3a24, stiefel: 0xb8b4ac },
+  cole: { heute: 1, hemd: 0xb0bccc, weste: 0x2c3a54, hose: 0x23262e, hut: 0x22304a, tuch: 0x444444, haut: 0xc0906c, haar: 0x8a8078, stiefel: 0x1c1a1a },
+  gang0: { heute: 1, maske: 1, muetze: 1, hemd: 0x2a2a30, weste: 0x18181c, hose: 0x202228, hut: 0x17171a, tuch: 0x17171a, haut: 0xb58262, haar: 0x1c1612, stiefel: 0x141416 },
+  gang1: { heute: 1, maske: 1, hemd: 0x3a3438, weste: 0x201c20, hose: 0x26282e, hut: 0x17171a, tuch: 0x7a1d18, haut: 0xa87452, haar: 0x15110f, stiefel: 0x141416 },
+  gang2: { heute: 1, muetze: 1, hemd: 0x44464c, weste: 0x26282c, hose: 0x1e2026, hut: 0x7a1d18, tuch: 0x17171a, haut: 0xc49a78, haar: 0x3a2618, bart: 1, stiefel: 0x1a1a1c },
+  viktor: { heute: 1, hemd: 0xe8e4e0, weste: 0x16161c, hose: 0x16161c, hut: 0x101014, tuch: 0x6a1020, haut: 0xc09a7c, haar: 0xa8a29c, stiefel: 0x0e0c0c },
   /* volk: Leder, Zöpfe, Federn statt Hut und Halstuch */
   falke: { volk: 1, hemd: 0xb08a5c, weste: 0x9a7448, hose: 0x8a6640, tuch: 0xa8341f, haut: 0xa8704c, haar: 0x120e0c, stiefel: 0xa07a4c, federn: 2, koecher: 1, schmuck: 1, schurz: 0x8e2a1c },
   krieger0: { volk: 1, hemd: 0xa07c52, weste: 0x8a6640, hose: 0x7a5a3a, tuch: 0x2a5a72, haut: 0xa06a48, haar: 0x100c0a, stiefel: 0x8a6840, federn: 1, koecher: 1, schmuck: 1, schurz: 0x22485e },

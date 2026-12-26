@@ -29,9 +29,10 @@ function wegDist(x, z) {
 const M = {}; // Materialien
 const W = {
   H: new Float32Array((SEG + 1) ** 2), gras: new Float32Array((SEG + 1) ** 2),
-  grid: new Map(), stamp: 0, cover: [], feuer: [], truhen: [], laeden: [], schmiede: [], rast: [], schilder: [], zeit: 9.5,
+  grid: new Map(), stamp: 0, cover: [], feuer: [], truhen: [], laeden: [], schmiede: [], rast: [], schilder: [], zeit: 9.5, ebene: null, /* Höhe des Bodens in einer anderen Welt (6d-gegenwart.js), sonst null */
 
   hoehe(x, z) {
+    if (this.ebene !== null) return this.ebene;
     const gx = clamp((x + HALF) / CELL, 0, SEG - 0.001), gz = clamp((z + HALF) / CELL, 0, SEG - 0.001);
     const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz, R = SEG + 1, H = this.H;
     const a = H[iz * R + ix], b = H[(iz + 1) * R + ix], c = H[(iz + 1) * R + ix + 1], d = H[iz * R + ix + 1];
@@ -47,6 +48,7 @@ const W = {
 
   /* --- Kollision --- */
   addCol(c) {
+    if (this.sammel) this.sammel.push(c); /* das Fort merkt sich, was es wieder abbauen muss */
     if (c.t === 'c') { c.x0 = c.x - c.r; c.x1 = c.x + c.r; c.z0 = c.z - c.r; c.z1 = c.z + c.r; }
     for (let i = Math.floor(c.x0 / 16); i <= Math.floor(c.x1 / 16); i++) for (let k = Math.floor(c.z0 / 16); k <= Math.floor(c.z1 / 16); k++) {
       const key = i * 1000 + k; if (!this.grid.has(key)) this.grid.set(key, []); this.grid.get(key).push(c);
@@ -89,13 +91,13 @@ const W = {
   },
   /* Strahl gegen Gelände und Hindernisse */
   strahl(o, d, max) {
-    let best = max, n = null, mat = null;
+    let best = max, n = null, mat = null, wer = null;
     let t = 0, pt = 0;
     for (let i = 0; i < 220 && t < max; i++) {
       const x = o.x + d.x * t, z = o.z + d.z * t, c = o.y + d.y * t - this.hoehe(x, z);
       if (c < 0) {
         let a = pt, b = t; for (let k = 0; k < 8; k++) { const m = (a + b) / 2; (o.y + d.y * m < this.hoehe(o.x + d.x * m, o.z + d.z * m)) ? b = m : a = m; }
-        best = b; n = this.normale(o.x + d.x * b, o.z + d.z * b); mat = 'erde'; break;
+        best = b; n = this.normale(o.x + d.x * b, o.z + d.z * b); mat = this.ebene === null ? 'erde' : 'stein'; break;
       }
       if (c > 60 && d.y >= 0) break;
       pt = t; t += Math.max(0.5, c * 0.55);
@@ -115,17 +117,17 @@ const W = {
               let u = (lo - o[k]) / d[k], v = (hi - o[k]) / d[k]; if (u > v) { const w = u; u = v; v = w; }
               if (u > t0) { t0 = u; ax = m; } if (v < t1) t1 = v; if (t0 > t1) { ok = false; break; }
             }
-            if (ok && ax && t0 < best) { best = t0; mat = c.mat || 'holz'; n = V3(ax === 1 ? -Math.sign(d.x) : 0, ax === 2 ? -Math.sign(d.y) : 0, ax === 3 ? -Math.sign(d.z) : 0); }
+            if (ok && ax && t0 < best) { best = t0; wer = c; mat = c.mat || 'holz'; n = V3(ax === 1 ? -Math.sign(d.x) : 0, ax === 2 ? -Math.sign(d.y) : 0, ax === 3 ? -Math.sign(d.z) : 0); }
           } else {
             const ox = o.x - c.x, oz = o.z - c.z, A = d.x * d.x + d.z * d.z, B = ox * d.x + oz * d.z, C = ox * ox + oz * oz - c.r * c.r, D = B * B - A * C;
             if (D < 0 || A < 1e-8 || C < 0) continue; const tt = (-B - Math.sqrt(D)) / A; if (tt < 0 || tt > best) continue;
             const y = o.y + d.y * tt; if (y < c.y0 || y > c.y1) continue;
-            best = tt; mat = c.mat || 'holz'; n = V3((ox + d.x * tt) / c.r, 0, (oz + d.z * tt) / c.r);
+            best = tt; wer = c; mat = c.mat || 'holz'; n = V3((ox + d.x * tt) / c.r, 0, (oz + d.z * tt) / c.r);
           }
         }
       }
     }
-    return { t: best, n, mat };
+    return { t: best, n, mat, col: wer };
   },
   sicht(a, b) {
     const d = V3().subVectors(b, a), l = d.length(); d.multiplyScalar(1 / l); return this.strahl(a, d, l).t >= l - 0.3;
@@ -174,7 +176,7 @@ function baueGelaende(scene) {
     const w = wegDist(x, z); h = lerp(w.h + rough * 0.5, h, smooth(5, 24, w.d));
     for (const k in ORTE) { const o = ORTE[k]; h = lerp(o.h, h, smooth(o.r, o.r * 1.6 + 6, dist2d(x, z, o.x, o.z))); }
     h = lerp(-2.4, h, smooth(4, 25, Math.abs(z - flussZ(x))));
-    H0[iz * R + ix] = h; H[iz * R + ix] = SEE.form(x, z, GLEIS.form(x, z, h, rough));
+    H0[iz * R + ix] = h; H[iz * R + ix] = FORT.form(x, z, SEE.form(x, z, GLEIS.form(x, z, h, rough)));
   }
   const g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, SEG, SEG); g.rotateX(-Math.PI / 2);
   const P = g.attributes.position, col = new Float32Array(P.count * 3), C = h => new THREE.Color(h);
@@ -316,7 +318,7 @@ function bauePflanzen(scene) {
     if (Math.hypot(x, z) > 385 || wegDist(x, z).d < 6 + pad) return false;
     for (const k in ORTE) { const o = ORTE[k]; if (dist2d(x, z, o.x, o.z) < o.r + 3 + pad) return false; } return true;
   };
-  const streu = (n, ok, fn) => { const L = [], neu = W.H; let g = 0; W.H = W.H0; while (L.length < n && g++ < n * 40) { const x = (r() - 0.5) * 780, z = (r() - 0.5) * 780; if (!frei(x, z)) continue; const y = W.hoehe(x, z), ny = W.normale(x, z).y; if (ok(x, y, z, ny)) L.push(fn(x, y, z)); } for (const p of L) p.y -= W.hoehe(p.x, p.z); W.H = neu; for (const p of L) p.y += W.hoehe(p.x, p.z); return L.filter(p => !GLEIS.nah(p.x, p.z, p.s * 1.3) && !SEE.nah(p.x, p.z)); };
+  const streu = (n, ok, fn) => { const L = [], neu = W.H; let g = 0; W.H = W.H0; while (L.length < n && g++ < n * 40) { const x = (r() - 0.5) * 780, z = (r() - 0.5) * 780; if (!frei(x, z)) continue; const y = W.hoehe(x, z), ny = W.normale(x, z).y; if (ok(x, y, z, ny)) L.push(fn(x, y, z)); } for (const p of L) p.y -= W.hoehe(p.x, p.z); W.H = neu; for (const p of L) p.y += W.hoehe(p.x, p.z); return L.filter(p => !GLEIS.nah(p.x, p.z, p.s * 1.3) && !SEE.nah(p.x, p.z) && !FORT.nah(p.x, p.z, p.s)); };
   /* Felsen */
   for (let k = 0; k < 3; k++) {
     const L = streu(150, (x, y, z, n) => y > -1.6, (x, y, z) => ({ x, y: y - 0.1, z, s: r() < 0.22 ? 1.6 + r() * 2.6 : 0.25 + r() * 0.8, r: r() * 6.28, c: pick([0xb07a58, 0xa5664a, 0xc09372, 0x94705a]) }));
@@ -350,11 +352,12 @@ function bauePflanzen(scene) {
   gm.frustumCulled = false; gm.receiveShadow = true; gm.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(gm); W.grasX = 1e9;
 }
 function grasUpdate(px, pz) {
-  if (dist2d(px, pz, W.grasX, W.grasZ) < 7) return; W.grasX = px; W.grasZ = pz; stufenUpdate(px, pz);
+  if (W.ebene !== null) return;
+  if (dist2d(px, pz, W.grasX, W.grasZ) < 7) return; const FS = FORT.g && FORT.S; W.grasX = px; W.grasZ = pz; stufenUpdate(px, pz);
   const S = 1.45, N = TOUCH.an ? 24 : 40, m = W.grasMesh, ox = Math.round(px / S), oz = Math.round(pz / S), o = new THREE.Object3D(), c = new THREE.Color(), c1 = new THREE.Color(0xc9b27a), c2 = new THREE.Color(0x9aa060); let n = 0;
   for (let i = -N; i <= N; i++) for (let k = -N; k <= N; k++) {
     if (i * i + k * k > N * N || n >= 6400) continue; const a = ox + i, b = oz + k, h1 = hash2(a, b, 1), x = (a + h1) * S, z = (b + hash2(a, b, 2)) * S;
-    if (hash2(a, b, 3) > W.grasAn(x, z)) continue; const s = (0.55 + hash2(a, b, 4) * 0.8) * (1 - smooth(N * 0.8, N, Math.hypot(i, k)) * 0.8);
+    if (hash2(a, b, 3) > W.grasAn(x, z) || (FS && dist2d(x, z, FS.x, FS.z) < 24 && FORT.drin(x, z))) continue; const s = (0.55 + hash2(a, b, 4) * 0.8) * (1 - smooth(N * 0.8, N, Math.hypot(i, k)) * 0.8);
     o.position.set(x, W.hoehe(x, z) - 0.04, z); o.rotation.y = h1 * 6.28; o.scale.set(s, s, s); o.updateMatrix(); m.setMatrixAt(n, o.matrix);
     m.setColorAt(n, c.copy(c1).lerp(c2, 1 - smooth(10, 42, Math.min(Math.abs(z - flussZ(x)), Math.max(0, dist2d(x, z, SEE.x, SEE.z) - 32)))).multiplyScalar(0.8 + h1 * 0.35)); n++;
   }
@@ -535,18 +538,23 @@ function baueRest() {
   o.fertig(); const tor = new Batch(); for (let i = 0; i < 6; i++) tor.box(3.6, 0.42, 0.16, 0x6a4a30, 0, 0.3 + i * 0.5, 0); tor.box(0.3, 3.3, 0.1, 0x55402c, -1, 1.6, 0.12, { rz: 0.5 }).box(0.3, 3.3, 0.1, 0x55402c, 1, 1.6, 0.12, { rz: -0.5 });
   L.torMesh = tor.mesh(M.wood); L.torMesh.position.copy(o.welt(0, 0, mz)); W.scene.add(L.torMesh); L.torCol = o.col(3.6, 3.2, 0.4, 0, 1.6, mz); L.torPos = o.welt(0, 1.2, mz); L.torZu = z => { L.torMesh.visible = z; L.torCol.off = !z; }; L.spawn = [[8, -14], [-8, -14], [5, -4], [-10, 3], [4, 9], [-3, -16], [13, 0], [2, -18]].map(p => V3(L.x + p[0], 0, L.z + p[1]));
 }
+/* Stange zwischen zwei Punkten */
+const stangeBau = o => (x0, y0, z0, x1, y1, z1, d = 0.035, c = 0x8a7050) => { const a = V3(x0, y0, z0), b = V3(x1, y1, z1), v = V3().subVectors(b, a), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), v.clone().normalize())); o.geo('wood', new THREE.CylinderGeometry(d * 0.75, d, v.length(), 7), c, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, e.x, e.y, e.z); };
+/* Ein Tipi; tw = Richtung des Eingangs */
+function tipiBau(o, r, x, z, gr, f1, f2, tw = Math.atan2(-x, -z)) {
+  const stange = stangeBau(o);
+  const R = 2.35 * gr, h = 4.7 * gr, rad = y => lerp(R, 0.2 * gr, Math.pow(y / h, 0.93)), ring = (y0, y1, col, plus = 0) => { const P = []; for (let i = 0; i <= 4; i++) { const y = lerp(y0, y1, i / 4); P.push([rad(y) + plus, y]); } o.geo('cloth', lathe(P, 26), col, x, 0, z, 0, tw); };
+  ring(0, 0.75 * gr, f1); ring(0.75 * gr, 0.88 * gr, 0xe8dcc0); ring(0.88 * gr, 1.0 * gr, f2); ring(1.0 * gr, 3.5 * gr, pick([0xd8c6a0, 0xcdb88e, 0xe0d0ae])); ring(3.5 * gr, 3.62 * gr, 0xe8dcc0); ring(3.62 * gr, h, 0x6a5038);
+  for (let i = 0; i < 11; i++) { const a = tw + (i / 11) * 6.283 + 0.28, b = a + Math.PI + 0.25; stange(x + Math.sin(a) * rad(h * 0.86), h * 0.86, z + Math.cos(a) * rad(h * 0.86), x + Math.sin(b) * 0.42 * gr, h + (0.75 + r() * 0.5) * gr, z + Math.cos(b) * 0.42 * gr, 0.032); }
+  /* Eingang zur Dorfmitte, Rauchklappen, gemalte Zeichen */
+  const s = Math.sin(tw), c = Math.cos(tw), pl = (y, w2, h2, col, da = 0, dr = 0.02) => { const a = tw + da, q = new THREE.PlaneGeometry(w2, h2), nei = Math.atan2(rad(y - 0.2) - rad(y + 0.2), 0.4); o.geo('cloth', q, col, x + Math.sin(a) * (rad(y) * Math.cos(0.12) + dr), y, z + Math.cos(a) * (rad(y) * Math.cos(0.12) + dr), 0, 0, 0); const B = o.b.cloth, n = 18, m = new THREE.Matrix4().makeRotationY(a + o.rot).multiply(new THREE.Matrix4().makeRotationX(-nei)).multiply(new THREE.Matrix4().makeRotationY(-o.rot)), px = o.welt(x + Math.sin(a) * (rad(y) * Math.cos(0.12) + dr), y, z + Math.cos(a) * (rad(y) * Math.cos(0.12) + dr)), v = V3(); for (let i = B.p.length - n; i < B.p.length; i += 3) { v.set(B.p[i], B.p[i + 1], B.p[i + 2]).sub(px).applyMatrix4(m).add(px); B.p[i] = v.x; B.p[i + 1] = v.y; B.p[i + 2] = v.z; v.set(B.n[i], B.n[i + 1], B.n[i + 2]).applyMatrix4(m); B.n[i] = v.x; B.n[i + 1] = v.y; B.n[i + 2] = v.z; } };
+  pl(0.85 * gr, 0.85 * gr, 1.5 * gr, 0x2a1a10, 0, 0.06); pl(0.85 * gr, 0.2 * gr, 1.5 * gr, 0xc8b088, 0.23, 0.07); for (const k of [-1, 1]) { pl(2.3 * gr, 0.42 * gr, 0.42 * gr, k > 0 ? 0xa8341f : 0x2a5f78, k * 1.15); pl(2.3 * gr, 0.2 * gr, 0.2 * gr, 0xe8dcc0, k * 1.15, 0.03); }
+  const p = o.welt(x, 0, z); W.cyl(p.x, p.z, R * 0.93, 1.9, p.y, 'stoff'); W.cover.push({ x: p.x, z: p.z, r: R });
+}
 /* Dorf: Tipis im Kreis, Feuerstelle, Trockengestelle, Deckung */
 function baueDorf() {
-  const L = ORTE.dorf, o = new Ort(L.x, L.z), r = seeded(77), holz = 0x8a7050, stange = (x0, y0, z0, x1, y1, z1, d = 0.035, c = holz) => { const a = V3(x0, y0, z0), b = V3(x1, y1, z1), v = V3().subVectors(b, a), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), v.clone().normalize())); o.geo('wood', new THREE.CylinderGeometry(d * 0.75, d, v.length(), 7), c, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, e.x, e.y, e.z); };
-  const tipi = (x, z, gr, f1, f2) => {
-    const tw = Math.atan2(-x, -z), R = 2.35 * gr, h = 4.7 * gr, rad = y => lerp(R, 0.2 * gr, Math.pow(y / h, 0.93)), ring = (y0, y1, col, plus = 0) => { const P = []; for (let i = 0; i <= 4; i++) { const y = lerp(y0, y1, i / 4); P.push([rad(y) + plus, y]); } o.geo('cloth', lathe(P, 26), col, x, 0, z, 0, tw); };
-    ring(0, 0.75 * gr, f1); ring(0.75 * gr, 0.88 * gr, 0xe8dcc0); ring(0.88 * gr, 1.0 * gr, f2); ring(1.0 * gr, 3.5 * gr, pick([0xd8c6a0, 0xcdb88e, 0xe0d0ae])); ring(3.5 * gr, 3.62 * gr, 0xe8dcc0); ring(3.62 * gr, h, 0x6a5038);
-    for (let i = 0; i < 11; i++) { const a = tw + (i / 11) * 6.283 + 0.28, b = a + Math.PI + 0.25; stange(x + Math.sin(a) * rad(h * 0.86), h * 0.86, z + Math.cos(a) * rad(h * 0.86), x + Math.sin(b) * 0.42 * gr, h + (0.75 + r() * 0.5) * gr, z + Math.cos(b) * 0.42 * gr, 0.032); }
-    /* Eingang zur Dorfmitte, Rauchklappen, gemalte Zeichen */
-    const s = Math.sin(tw), c = Math.cos(tw), pl = (y, w2, h2, col, da = 0, dr = 0.02) => { const a = tw + da, q = new THREE.PlaneGeometry(w2, h2), nei = Math.atan2(rad(y - 0.2) - rad(y + 0.2), 0.4); o.geo('cloth', q, col, x + Math.sin(a) * (rad(y) * Math.cos(0.12) + dr), y, z + Math.cos(a) * (rad(y) * Math.cos(0.12) + dr), 0, 0, 0); const B = o.b.cloth, n = 18, m = new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationX(-nei)), px = o.welt(x + Math.sin(a) * (rad(y) * Math.cos(0.12) + dr), y, z + Math.cos(a) * (rad(y) * Math.cos(0.12) + dr)), v = V3(); for (let i = B.p.length - n; i < B.p.length; i += 3) { v.set(B.p[i], B.p[i + 1], B.p[i + 2]).sub(px).applyMatrix4(m).add(px); B.p[i] = v.x; B.p[i + 1] = v.y; B.p[i + 2] = v.z; v.set(B.n[i], B.n[i + 1], B.n[i + 2]).applyMatrix4(m); B.n[i] = v.x; B.n[i + 1] = v.y; B.n[i + 2] = v.z; } };
-    pl(0.85 * gr, 0.85 * gr, 1.5 * gr, 0x2a1a10, 0, 0.06); pl(0.85 * gr, 0.2 * gr, 1.5 * gr, 0xc8b088, 0.23, 0.07); for (const k of [-1, 1]) { pl(2.3 * gr, 0.42 * gr, 0.42 * gr, k > 0 ? 0xa8341f : 0x2a5f78, k * 1.15); pl(2.3 * gr, 0.2 * gr, 0.2 * gr, 0xe8dcc0, k * 1.15, 0.03); }
-    const p = o.welt(x, 0, z); W.cyl(p.x, p.z, R * 0.93, 1.9, p.y, 'stoff'); W.cover.push({ x: p.x, z: p.z, r: R });
-  };
+  const L = ORTE.dorf, o = new Ort(L.x, L.z), r = seeded(77), holz = 0x8a7050, stange = stangeBau(o);
+  const tipi = (...a) => tipiBau(o, r, ...a);
   const F = [[0x9a3a26, 0x2a5f78], [0x2a5f78, 0xc89a34], [0x7a4a30, 0xa8341f], [0x3a4a3a, 0xc89a34]]; for (let i = 0; i < 9; i++) { const a = 0.35 + (i / 9) * 6.283 * 0.96, R = 17 + (i % 2) * 5.5; tipi(Math.cos(a) * R, Math.sin(a) * R, 0.95 + r() * 0.2, ...F[i % 4]); }
   o.feuer(0, 0); for (const [x, z, a] of [[2.6, 0.8, 0.3], [-1.2, 2.6, 1.7], [-2.4, -1.4, -0.6]]) { o.geo('wood', new THREE.CylinderGeometry(0.22, 0.24, 1.9, 10), 0x6a4e34, x, 0.2, z, Math.PI / 2, 0, a); }
   /* Gestelle mit gespannten Häuten */

@@ -2,7 +2,7 @@
 /* Waffenrad: hält das Spiel an (Modus „rad“) und zeigt alle eigenen Waffen als Bild.
    PC: X oder mittlere Maustaste halten, Maus in Richtung der Waffe, loslassen. Kurz tippen lässt es offen. Handy: Waffenanzeige antippen. */
 const WRAD = {
-  KURZ: { lightning: 'Schnellfeuer', sharps: 'Sharps' }, /* passt sonst am Handy nicht */
+  KURZ: { lightning: 'Schnellfeuer', sharps: 'Sharps', sniper: 'Scharfschütze' }, /* passt sonst am Handy nicht */
   L: [], w: 0, x: 0, y: 0, t0: 0, neu: false,
   init() {
     const R = $('waffenrad'); R.addEventListener('click', e => {

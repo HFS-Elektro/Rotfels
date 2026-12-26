@@ -74,7 +74,7 @@ const BEGL = {
   /* ---------- Begleiter kommt und geht ---------- */
   weg() { if (this.da) W.scene.remove(this.da.m.root); this.da = null; this.wildWeg(); },
   wildWeg() { const w = this.wild; if (w) { W.scene.remove(w.m.root, w.g); } this.wild = null; for (const s of this.spuren) W.scene.remove(s.m); this.spuren = []; },
-  hinter(d) { const p = P1.pos; for (let i = 0; i < 10; i++) { const a = P1.yaw + Math.PI + rand(-0.4, 0.4) * i * 0.6, x = p.x - Math.sin(a) * d, z = p.z - Math.cos(a) * d; if (W.hoehe(x, z) > WASSER - 0.4 && Math.abs(W.hoehe(x, z) - W.hoehe(p.x, p.z)) < 6) return freiePos(x, z, 3); } return null; },
+  hinter(d) { const p = P1.pos; for (let i = 0; i < 10; i++) { const a = P1.yaw + Math.PI + rand(-0.4, 0.4) * i * 0.6, x = p.x - Math.sin(a) * d, z = p.z - Math.cos(a) * d; if (W.hoehe(x, z) > WASSER - 0.4 && Math.abs(W.hoehe(x, z) - W.hoehe(p.x, p.z)) < 6) { const q = freiePos(x, z, 3); if (!FORT.torCol || (q && FORT.drin(q.x, q.z) === FORT.drin(p.x, p.z) && !FORT.wand(q.x, q.z))) return q; } } return FORT.torCol && FORT.drin(p.x, p.z) ? FORT.p(0, 0, 7) : null; /* im Fort: Platz hinter dem Tor */ },
   hole() {
     const art = P1.mit, T = TIERART[art]; let q = null; if (T.fliegt) q = P1.pos.clone().add(V3(rand(-14, 14), 13, rand(-14, 14))); else if (!P1.zug && !P1.boot && !P1.schwimmt) q = this.hinter(9); if (!q) return;
     this.da = { art, m: this.koerper(art, true), pos: q, yaw: P1.yaw, v: 0, vel: V3(), hp: T.hp || 1, tun: 'folgt', t: 0, pause: 0, biss: 0, w: rand(6.28), last: [] }; this.da.pos.y = T.fliegt ? q.y : W.hoehe(q.x, q.z);
@@ -123,7 +123,7 @@ const BEGL = {
 
   /* ---------- am Boden ---------- */
   geh(b, dt, x, z, v) {
-    const T = this.A(b); let w = Math.atan2(-(x - b.pos.x), -(z - b.pos.z)); if (b.um > 0) { b.um -= dt; w += b.umS * 1.25; } b.yaw = dampAngle(b.yaw, w, v > 0 ? 8 : 3, dt); b.v = damp(b.v, v, 4.5, dt); const o = V3(-Math.sin(b.yaw), 0, -Math.cos(b.yaw)), ox = b.pos.x, oz = b.pos.z; bewege(b.pos, o.x * b.v * dt, o.z * b.v * dt, T.r, 0.8);
+    const T = this.A(b), tor = FORT.lenk(b, x, z); if (tor) [x, z] = tor; /* ins Fort und hinaus nur durch das Tor */ let w = Math.atan2(-(x - b.pos.x), -(z - b.pos.z)); if (b.um > 0) { b.um -= dt; w += b.umS * 1.25; } b.yaw = dampAngle(b.yaw, w, v > 0 ? 8 : 3, dt); b.v = damp(b.v, v, 4.5, dt); const o = V3(-Math.sin(b.yaw), 0, -Math.cos(b.yaw)), ox = b.pos.x, oz = b.pos.z; bewege(b.pos, o.x * b.v * dt, o.z * b.v * dt, T.r, 0.8);
     if (v > 1 && dist2d(ox, oz, b.pos.x, b.pos.z) < b.v * dt * 0.35) { b.steck = (b.steck || 0) + dt; if (!(b.um > 0)) { b.um = rand(0.5, 1.1); b.umS = Math.random() < 0.3 ? -(b.umS || 1) : b.umS || 1; } } else b.steck = Math.max(0, (b.steck || 0) - dt * 0.5);
     b.pos.y = damp(b.pos.y, Math.max(W.boden(b.pos.x, b.pos.z, b.pos.y), WASSER - 0.42), 16, dt);
   },
@@ -133,10 +133,10 @@ const BEGL = {
     if (b.tun === 'folgt') {
       b.hp = Math.min(T.hp, b.hp + dt * 4); if ((d > 62 || (b.steck > 3.5 && d > 14)) && !oben) { const q = this.hinter(d > 62 ? 20 : 9); if (q) { b.pos.copy(q); b.steck = 0; b.v = 4; } }
       const s = Math.sin(P1.yaw), c = Math.cos(P1.yaw), zur = P1.pferd ? 4.5 : 1.3 + Math.min(2, P1.tempo * 0.3), x = p.x + c * 2 + s * zur, z = p.z - s * 2 + c * zur, e = dist2d(x, z, b.pos.x, b.pos.z); b.an = e > (b.an ? 0.7 : 2.4); const schleich = P1.duck && e < 9; this.geh(b, dt, x, z, b.an && !(oben && d > 40) ? clamp(e * 1.6, 1.2, P1.pferd ? 18 : schleich ? 3 : T.lauf) : 0);
-      if (T.selbst && (b.denk = (b.denk || 0) - dt) < 0) { b.denk = 0.4; if (!oben && !(Auftrag.akt && Auftrag.akt.fest)) { let best = null, bd = T.selbst; for (const g of [...G.gegner, ...G.tiere]) if (!g.tot && !g.duell && !g.bord && (g instanceof Gegner ? g.zust === 'kampf' && !g.fest : g.art === 'wolf' && g.zust === 'jagd')) { const q = g.pos.distanceTo(p); if (q < bd && Math.abs(g.pos.y - p.y) < 5) { bd = q; best = g; } } if (best) { b.z = best; b.tun = 'greift'; b.t = 0; b.befohlen = false; } } }
+      if (T.selbst && (b.denk = (b.denk || 0) - dt) < 0) { b.denk = 0.4; if (!oben && !(Auftrag.akt && Auftrag.akt.fest)) { let best = null, bd = T.selbst; for (const g of [...G.gegner, ...G.tiere]) if (!g.tot && !g.duell && !g.bord && !FORT.trennt(b.pos, g.pos) && (g instanceof Gegner ? g.zust === 'kampf' && !g.fest : g.art === 'wolf' && g.zust === 'jagd')) { const q = g.pos.distanceTo(p); if (q < bd && Math.abs(g.pos.y - p.y) < 5) { bd = q; best = g; } } if (best) { b.z = best; b.tun = 'greift'; b.t = 0; b.befohlen = false; } } }
     } else if (b.tun === 'greift') {
       const z = b.z; if (!z || z.weg) return this.folge(b); if (z.tot) { if (z instanceof Tier) return this.erlegt(b, z); return this.folge(b); } const e = dist2d(z.pos.x, z.pos.z, b.pos.x, b.pos.z), dy = Math.abs(z.pos.y - b.pos.y); this.geh(b, dt, z.pos.x, z.pos.z, e > 1.25 ? T.lauf + (z.pferd ? 1.5 : 0) : 0);
-      if (e < 2 && dy < 2 && b.biss <= 0) this.beiss(b, z, T); else if (b.t > 15 || (e < 4 && dy > 2.4 && b.t > 2) || d > 110) { if (b.befohlen) UI.meldung(`Da kommt ${b.art === 'wolf' ? 'der Wolf' : 'der Kojote'} nicht hin`); this.folge(b); }
+      if (e < 2 && dy < 2 && b.biss <= 0 && !FORT.trennt(b.pos, z.pos)) this.beiss(b, z, T); else if (b.t > 15 || FORT.trennt(b.pos, z.pos) || (e < 4 && dy > 2.4 && b.t > 2) || d > 110) { if (b.befohlen) UI.meldung(`Da kommt ${b.art === 'wolf' ? 'der Wolf' : 'der Kojote'} nicht hin`); this.folge(b); }
     } else if (b.tun === 'holt') {
       const l = b.liste && b.liste[0]; if (!l) return this.folge(b); if (!l.da() || b.t > 14) { b.liste.shift(); b.t = 0; } else { this.geh(b, dt, l[1].x, l[1].z, T.lauf); if (dist2d(l[1].x, l[1].z, b.pos.x, b.pos.z) < 1.5) { b.last.push(l.nimm()); b.liste.shift(); b.t = 0; Ton.play('haut', b.pos); } }
     } else if (b.tun === 'bringt') { this.geh(b, dt, p.x, p.z, d > 1.8 ? T.lauf : 0); if (d < 3.4 || b.t > 12) this.bring(b); }

@@ -4,7 +4,8 @@
    Zug, Uhrzeit. Am Brett und auf der Karte taucht ein Portal nie auf; verraten wird es nur durch Summen, Schimmern und einen Kompass, der zittert.
    Neues Portal: Eintrag hier (Ort, Farbe, baue, start) und die Schritte dazu, Vorbild ist das Raumschiff. */
 const PORTALE = {
-  raumschiff: { x: 291, z: -126, yaw: 1.7, farbe: 0x46c8ff, auftrag: 'portal_raumschiff', mitte: [-150, 300, -70], welt: () => SCHIFF }
+  raumschiff: { x: 291, z: -126, yaw: 1.7, farbe: 0x46c8ff, auftrag: 'portal_raumschiff', mitte: [-150, 300, -70], welt: () => SCHIFF, waffen: ['blaster', 'schwert'], tod: 'Das Schiff flickt dich wieder zusammen.' },
+  gegenwart: { x: 112, z: -116, yaw: -1.76, farbe: 0xffa23c, auftrag: 'portal_gegenwart', mitte: [0, 300, 0], welt: () => HEUTE, waffen: ['uzi', 'sniper'], tod: 'Ein Notarzt bringt dich wieder auf die Beine.' }
 };
 
 /* Wirbelnde Fläche im Torbogen */
@@ -38,8 +39,8 @@ const PORTAL = {
   rein(P) {
     Auftrag.warte = true; Ton.play('portal'); UI.blende(() => {
       Auftrag.warte = false; if (P1.hp <= 0 || G.modus === 'menu' || Auftrag.akt) return; this.vor = [P.davor.x, P.davor.z, P.yaw + Math.PI]; this.innen = P; BOOT.weg();
-      const A = (this.aussen = { eigen: P1.eigen, cover: W.cover, tier: BEGL.da }); for (const k of ['gegner', 'tiere', 'pferde', 'freunde', 'wuerfe', 'braende', 'pulver', 'scheiben']) { A[k] = G[k]; G[k] = []; } this.sicht(false); P1.eigen = null;
-      const S = P.welt(); W.cover = []; S.an(P); MAIN.cam.far = 260; MAIN.cam.updateProjectionMatrix(); Himmel.dom.visible = false; const f = W.scene.fog; f.near = 45; f.far = 250;
+      const A = (this.aussen = { eigen: P1.eigen, cover: W.cover, tier: BEGL.da, zeit: W.zeit }); for (const k of ['gegner', 'tiere', 'pferde', 'freunde', 'wuerfe', 'braende', 'pulver', 'scheiben']) { A[k] = G[k]; G[k] = []; } this.sicht(false); P1.eigen = null;
+      const S = P.welt(); W.cover = []; S.an(P); MAIN.cam.far = S.weit || 260; MAIN.cam.updateProjectionMatrix(); Himmel.dom.visible = !!S.weit; const f = W.scene.fog; [f.near, f.far] = S.nebel || [45, 250];
       const a = { id: P.auftrag, t: 0, P, sch: 0, hatte: { ...P1.waffen }, waffe: P1.waffe }; Auftrag.akt = a; NEBEN[P.auftrag].start(a);
     });
   },
@@ -47,8 +48,8 @@ const PORTAL = {
   /* Zurück vor das Portal; ohne Sieg bleiben die Fundstücke drüben */
   raus(a, sieg) {
     const P = this.innen; if (!P) return; entferne(() => true); kistenWeg(); for (const w of G.wuerfe) W.scene.remove(w.m); for (const b of G.braende) for (const m of b.m) W.scene.remove(m); P.welt().aus(); const A = this.aussen; this.innen = null;
-    for (const k of ['gegner', 'tiere', 'pferde', 'freunde', 'wuerfe', 'braende', 'pulver', 'scheiben']) G[k] = A[k]; W.cover = A.cover; P1.eigen = A.eigen; this.sicht(true); this.aussen = null;
-    if (!sieg) { for (const k of ['blaster', 'schwert']) if (!a.hatte[k]) delete P1.waffen[k]; if (!P1.waffen[P1.waffe]) { P1.waffe = a.waffe; P1.modell.setWaffe(a.waffe); } }
+    for (const k of ['gegner', 'tiere', 'pferde', 'freunde', 'wuerfe', 'braende', 'pulver', 'scheiben']) G[k] = A[k]; W.cover = A.cover; P1.eigen = A.eigen; W.zeit = A.zeit; this.sicht(true); this.aussen = null;
+    if (!sieg) { for (const k of P.waffen) if (!a.hatte[k]) delete P1.waffen[k]; if (!P1.waffen[P1.waffe]) { P1.waffe = a.waffe; P1.modell.setWaffe(a.waffe); } }
     P1.griff = null; P1.pos.set(this.vor[0], 0, this.vor[1]); P1.pos.y = W.boden(this.vor[0], this.vor[1], W.hoehe(this.vor[0], this.vor[1]) + 0.5); P1.vel.set(0, 0, 0); P1.vy = 0; P1.luft = false; P1.yaw = P.yaw + Math.PI; P1.pitch = 0;
     MAIN.cam.far = 1400; MAIN.cam.updateProjectionMatrix(); Himmel.dom.visible = true; const f = W.scene.fog; f.near = 90; f.far = 640; Himmel.lastEl = 9; W.grasX = 1e9;
   },
@@ -186,7 +187,10 @@ const SCHIFF = {
     const v = MAIN.vmL; v.color.set(0xe8f2ff); v.intensity = 1.5 - rot * 0.5; v.position.set(0.3, 1, 0.4); if (Himmel.envNeu) { MAIN.scene.environment = this.env; Himmel.envNeu = false; MAIN.vmScene.environment = this.env; }
   },
   lampe(l, i) { if (!i) { this.nahL = this.lampen.map(p => [p, p.distanceToSquared(P1.pos)]).sort((a, b) => a[1] - b[1]); } l.position.copy(this.nahL[i][0]); l.color.set(this.alarm > 0 && Math.sin(G.t * 5) > 0 ? 0xff6a50 : 0xe4f0ff); l.intensity = 26; },
-  tick(dt) {
+  /* Jetpack: im Archiv neben dem Schwert; wer das Schiff schon befreit hat, findet es gleich im Frachtraum */
+  jetPlatz() { return Auftrag.siege('portal_raumschiff') ? [-5.5, 9] : [18, -21.5]; },
+  jetZeig(dt) { const [x, z] = this.jetPlatz(); if (!this.fundJ) { this.fundJ = GERAET.jetBau(); this.fundJ.scale.setScalar(1.7); this.g.add(this.fundJ); } this.fundJ.visible = !P1.up.jetpack; this.fundJ.position.set(x, 1.3 + Math.sin(G.t * 2) * 0.06, z); this.fundJ.rotation.y += dt * 0.9; },
+  tick(dt) { this.jetZeig(dt);
     this.alarm = Math.max(0, this.alarm - dt); this.fundB.rotation.y += dt * 0.9; this.fundS.rotation.y += dt * 0.7; this.reaktor.material.opacity = 0.3 + Math.sin(G.t * 3) * 0.1; for (const k of this.kerne) k.rotation.y += dt * 1.3; this.feld.material.opacity = 0.28 + Math.sin(G.t * 6) * 0.07; if ((this.st = (this.st || 0) - dt) <= 0) { this.st = 1.25; Ton.play('summ', this.p(P1.pos.x - this.o[0] + 14, 0, P1.pos.z - this.o[2])); }
     for (const t of this.tueren) { const nah = !t.zu && (dist2d(t.p.x, t.p.z, P1.pos.x, P1.pos.z) < 3.8 || G.gegner.some(g => !g.tot && dist2d(t.p.x, t.p.z, g.pos.x, g.pos.z) < 2.6)), v = t.k; t.k = clamp(t.k + (nah ? dt : -dt) * 2.6, 0, 1); if (v === 0 && t.k > 0) Ton.play('tor', t.p); if (v !== t.k) { this.stell(t); t.c.off = t.k > 0.45; } }
   },
@@ -210,7 +214,7 @@ const SCHIFFSCHRITTE = [
   { cp: [-6.5, -18, Math.PI / 2], text: a => `Starte im Maschinenraum die drei Energiekerne: ${a.kern.filter(Boolean).length} von 3`, ziel(a) { const i = a.kern.indexOf(0); return i < 0 ? null : SCHIFF.p(SCHIFF.kerne[i].position.x, 1, SCHIFF.kerne[i].position.z); },
     start(a) { a.kern = [0, 0, 0]; for (const k of SCHIFF.kerne) k.material = M.ampelZu; SCHIFF.sperr('kern', false); UI.dialog([[ORA, 'Gut geschossen. Das Archiv liegt hinter einem Kraftfeld. Starte die drei Energiekerne, dann kann ich es abschalten.'], [ORA, 'Die Wachen im Maschinenraum wissen noch nichts von dir.']]); for (const [t, x, z] of [['robo', -15, -14.5], ['robo', -26.5, -17], ['robostark', -23, -24], ['robo', -17, -25]]) SCHIFF.robo(t, x, z); },
     aktion(a, add) { SCHIFF.kerne.forEach((k, i) => { if (!a.kern[i]) add(SCHIFF.p(k.position.x, 0, k.position.z), 2.1, 'Energiekern starten', () => { a.kern[i] = 1; k.material = M.ampelAn; Ton.play('portal'); FX.funken(SCHIFF.p(k.position.x, 1.6, k.position.z), V3(0, 1, 0), 0x60e080, 20); const n = a.kern.filter(Boolean).length; if (n === 2) { SCHIFF.alarm = 6; for (const [x, z] of [[-12.5, -12], [-12.5, -20]]) SCHIFF.robo('robo', x, z, { jagd: true }); } }, 1.4); }); }, fertig: a => a.kern.every(Boolean) },
-  { cp: [6.5, -18, -Math.PI / 2], text: 'Das Kraftfeld ist aus. Hol dir im Archiv das Laserschwert', ziel: () => SCHIFF.p(22, 1, -18), start(a) { a.nahm = false; SCHIFF.feld.visible = false; SCHIFF.feldCol.off = true; SCHIFF.fundS.visible = true; SCHIFF.sperr('tresor', false); entferne(g => g.gruppe === 'schiff' && !g.tot && g.zust !== 'kampf'); UI.dialog([[ORA, 'Das Kraftfeld ist aus. Im Archiv liegt die Klinge der alten Kapitänin. Nimm sie, sie wird dir gehorchen.']]); },
+  { cp: [6.5, -18, -Math.PI / 2], text: 'Das Kraftfeld ist aus. Hol dir im Archiv das Laserschwert', ziel: () => SCHIFF.p(22, 1, -18), start(a) { a.nahm = false; SCHIFF.feld.visible = false; SCHIFF.feldCol.off = true; SCHIFF.fundS.visible = true; SCHIFF.sperr('tresor', false); entferne(g => g.gruppe === 'schiff' && !g.tot && g.zust !== 'kampf'); UI.dialog([[ORA, 'Das Kraftfeld ist aus. Im Archiv liegt die Klinge der alten Kapitänin. Nimm sie, sie wird dir gehorchen.'], [ORA, 'Daneben schwebt ein Jetpack. Die Besatzung braucht es nicht mehr.']]); },
     aktion(a, add) { add(SCHIFF.p(22, 0, -18), 2.5, 'Laserschwert nehmen', () => { a.nahm = true; SCHIFF.fundS.visible = false; P1.gibWaffe('schwert'); }, 0.4); }, fertig: a => a.nahm },
   { cp: [20, -18, Math.PI / 2], text: () => `Probiere das Laserschwert aus: noch ${lebt('schiff')} Roboter. ${_zielen()}, um Schüsse zurückzulenken`, ziel: () => null, start() { SCHIFF.alarm = 8; UI.dialog([[ORA, `${_zielen()} und sieh den Schützen an: Die Klinge wirft ihre Schüsse zurück.`]]); for (const [t, x, z] of [['robo', 12.5, -15], ['robo', 12.5, -21], ['robo', 13.5, -18]]) SCHIFF.robo(t, x, z, { jagd: true }); }, fertig: () => lebt('schiff') === 0 },
   { cp: [0, -24, 0], text: 'Geh auf die Brücke und stell den Wächter', ziel: () => SCHIFF.p(0, 1, -40), start() { SCHIFF.sperr('gang2', false); SCHIFF.sperr('bruecke', false); UI.dialog([[ORA, 'Jetzt zur Brücke. Der Wächter trägt einen Schild: Schüsse prallen fast alle ab. Die Klinge nicht, und zurückgelenkte Schüsse auch nicht.']]); }, fertig: () => P1.pos.z < SCHIFF.p(0, 0, -40.5).z },
@@ -233,7 +237,7 @@ NEBEN.portal_raumschiff = {
   },
   text(a) { const t = SCHIFFSCHRITTE[a.sch].text; return typeof t === 'function' ? t(a) : t; }, ziel(a) { return SCHIFFSCHRITTE[a.sch].ziel(a); },
   aktion(a, add) {
-    const s = SCHIFFSCHRITTE[a.sch]; if (s.aktion) s.aktion(a, add); for (const q of SCHIFF.station) if (q.voll && (q.art === 'heil' ? P1.hp < P1.maxHp : P1.waffen.blaster && P1.mun.zelle < P1.maxMun('zelle'))) add(q.p, 2.1, q.art === 'heil' ? 'Medizinstation benutzen' : 'Energiezellen nehmen', () => { q.voll = false; q.q.visible = false; if (q.art === 'heil') { P1.hp = P1.maxHp; Ton.play('heil'); UI.meldung('Du bist geheilt'); } else { P1.gibMun('zelle', 96); Ton.play('laden'); UI.meldung('Energiezellen aufgefüllt'); } }, 0.4);
+    const s = SCHIFFSCHRITTE[a.sch]; if (s.aktion) s.aktion(a, add); if (!P1.up.jetpack) { const [x, z] = SCHIFF.jetPlatz(); add(SCHIFF.p(x, 0, z), 2.2, 'Jetpack nehmen', () => GERAET.gib('jetpack'), 0.4); } for (const q of SCHIFF.station) if (q.voll && (q.art === 'heil' ? P1.hp < P1.maxHp : P1.waffen.blaster && P1.mun.zelle < P1.maxMun('zelle'))) add(q.p, 2.1, q.art === 'heil' ? 'Medizinstation benutzen' : 'Energiezellen nehmen', () => { q.voll = false; q.q.visible = false; if (q.art === 'heil') { P1.hp = P1.maxHp; Ton.play('heil'); UI.meldung('Du bist geheilt'); } else { P1.gibMun('zelle', 96); Ton.play('laden'); UI.meldung('Energiezellen aufgefüllt'); } }, 0.4);
   },
   weg(a, sieg) { PORTAL.raus(a, sieg); }
 };

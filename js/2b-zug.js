@@ -87,6 +87,18 @@ const Zug = {
     if (best === null) return null;
     return { d: Math.abs(q), text: Math.abs(this.v) > 1 ? 'Auf den Zug springen' : 'Auf den Zug steigen', dauer: 0, fn: () => { if (h) { P1.pferd = null; h.reiter = null; } const x = this.x + best; P1.pos.set(x, GLEIS.y(x) + 1.45, GLEIS.z + s * 0.55); P1.vel.set(0, 0, 0); P1.vy = 1.2; P1.luft = true; P1.zug = true; P1.duck = false; Ton.play('schritt'); } };
   },
+  /* Reisen: Fahrkarte an der Tafel am Bahnsteig, dann Abblenden und Ankunft im anderen Bahnhof samt Pferd */
+  fahrkarte() {
+    if (G.art === 'wellen') return null; for (const k of ['stadt', 'bahnhof']) { const d = dist2d(P1.pos.x, P1.pos.z, HALTE[k].mitte - 5, GLEIS.z + 3), n = k === 'stadt' ? 'bahnhof' : 'stadt'; if (d < (P1.pferd ? 5.5 : 2.8) && Math.abs(P1.pos.y - GLEIS.y(HALTE[k].mitte)) < 3) return { d, text: `Mit dem Zug ${n === 'stadt' ? 'nach' : 'zum'} ${HALTE[n].name} reisen (2 $)`, dauer: 0.5, fn: () => { const s = this.reiseSperre(n); s ? UI.meldung(s) : this.reise(n); } }; } return null;
+  },
+  reiseSperre(n) { const B = ORTE.bahnhof; return Auftrag.akt || Auftrag.warte ? 'Erst den laufenden Auftrag beenden' : G.gegner.some(g => !g.tot && g.zust === 'kampf') ? 'Erst die Banditen abschütteln' : G.gegner.some(g => !g.tot && dist2d(g.pos.x, g.pos.z, B.x, B.z) < 85) ? 'Banditen am Verladebahnhof: Der Zug fährt nicht' : P1.geld < 2 ? 'Die Fahrkarte kostet 2 $' : ''; },
+  reise(n) {
+    const H = HALTE[n]; Auftrag.warte = true; this.pfiffT = 0; this.pfiff(); UI.blende(() => {
+      Auftrag.warte = false; if (P1.hp <= 0 || G.modus === 'menu' || Auftrag.akt) return; P1.geld -= 2; const h = P1.pferd || (P1.eigen && !P1.eigen.tot && P1.eigen.pos.distanceTo(P1.pos) < 90 ? P1.eigen : null); if (P1.pferd) P1.absitzen(); Object.assign(this, { x: H.x, v: 0, faehrt: false, halt: 25, plan: n === 'stadt' ? 2 : 3 }); this.stelle();
+      const x = H.mitte - 2, z = GLEIS.z + 3; P1.pos.set(x, W.boden(x, z, GLEIS.y(x) + 1.2), z); P1.vel.set(0, 0, 0); P1.vy = 0; P1.luft = false; P1.yaw = Math.PI; P1.pitch = 0; const neben = (p, dx) => { p.set(H.mitte + dx, 0, GLEIS.z + 7); W.schieben(p, 0.7); p.y = W.boden(p.x, p.z, W.hoehe(p.x, p.z) + 0.4); }; if (h) { neben(h.pos, -16); h.v = 0; h.ruf = false; h.scheu = 0; } if (BEGL.da) neben(BEGL.da.pos, -14.5);
+      W.zeit = (W.zeit + 0.75) % 24; Ton.play('bremse', this.lokPos()); UI.gross(H.name, 'Angekommen'); Mission.speichern(Mission.pause > 0);
+    });
+  },
   /* Wagen und ihre Kollisionen an die aktuelle Stelle setzen */
   stelle() {
     for (const o of this.teile) {
@@ -161,7 +173,7 @@ function baueStrecke() {
   for (const [x, z, r] of [[-8, -4, Math.PI], [8, 4, 0]]) { o.at(x, z, r); o.box('wood', 0.16, 2.6, 0.16, 0x7a5c40, 0, 1.3, 0); o.box('wood', 2.1, 0.6, 0.06, 0x3a2618, 0, 2.3, 0.09); o.schild('ACHTUNG ZUG', 2, 0.5, 0, 2.3, 0.13); } o.fertig();
   /* Bahnsteige: 70 cm hoch, davor eine Stufe */
   const steig = (h, tief) => { o = new Ort(h.mitte, Z); o.box('wood', 25, 0.7, tief, 0x94744e, 0, 0.35, 1.5 + tief / 2, { solid: true, vert: true }).box('wood', 25.2, 0.08, 0.2, 0xc9ae80, 0, 0.68, 1.6); for (const s of [-1, 1]) o.box('wood', 0.7, 0.35, tief, 0x7a5c40, s * 12.85, 0.175, 1.5 + tief / 2, { solid: true });
-    for (const x of [-10, 10]) { o.box('wood', 0.14, 2.6, 0.14, 0x5a4230, x, 2, 1.2 + tief); o.laterne(x, 3.1, 1 + tief); } return o; };
+    for (const x of [-10, 10]) { o.box('wood', 0.14, 2.6, 0.14, 0x5a4230, x, 2, 1.2 + tief); o.laterne(x, 3.1, 1 + tief); } o.at(-5, 1.25 + tief, Math.PI); for (const s of [-0.9, 0.9]) o.box('wood', 0.1, 1.7, 0.1, 0x5a4230, s, 1.5, 0); o.box('wood', 2.1, 0.75, 0.08, 0x3a2618, 0, 2.1, 0.04); o.schild('FAHRKARTEN', 1.9, 0.6, 0, 2.1, 0.1); o.at(0, 0, 0); return o; };
   steig(HALTE.bahnhof, 2.6); o.box('wood', 24, 0.35, 0.6, 0x7a5c40, 0, 0.175, 4.4, { solid: true }); for (const s of [-1.6, 1.6]) o.box('wood', 0.14, 2.9, 0.14, 0x5a4230, s, 2.1, 3.9); o.at(0, 3.9, Math.PI); o.box('wood', 3.6, 0.8, 0.08, 0x3a2618, 0, 3, 0.05); o.schild('NACH ROTFELS', 3.4, 0.7, 0, 3, 0.1); o.at(0, 0, 0); o.kiste(8, 3.3, 0.8, 0.7); o.fertig();
   steig(HALTE.stadt, 3); for (const x of [-9, 9]) o.box('wood', 5.5, 0.35, 0.6, 0x7a5c40, x, 0.175, 4.8, { solid: true }); o.kiste(7.5, 3.7, 0.8, 0.7); o.at(0, 10.2, Math.PI).haus('ROTFELS', 11, 6, 4.2, 0x8a5a40); o.fertig();
   /* Tunnelmund: die Lok taucht durch die schwarze Fläche in den Berg */
