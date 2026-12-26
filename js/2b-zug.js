@@ -115,7 +115,7 @@ const Zug = {
   drauf(p) { return p.x > this.x - 4.6 && p.x < this.x + 34.6 && Math.abs(p.z - GLEIS.z) < 1.4 && p.y > GLEIS.y(p.x) + 0.95 && p.y < GLEIS.y(p.x) + 7; },
   steig(x) { return Object.values(HALTE).some(h => h.mitte !== undefined && Math.abs(x - h.mitte) < 14); },
   /* Alles, was mitfahren oder überfahren werden kann; Reiter hängen an ihrem Pferd */
-  alle(fn) { if (!P1.pferd) fn(P1); for (const h of G.pferde) fn(h); for (const g of [...G.gegner]) if (!g.pferd) fn(g); for (const f of G.freunde) fn(f); for (const t of G.tiere) fn(t); },
+  alle(fn) { if (!P1.pferd) fn(P1); for (const h of G.pferde) fn(h); if (NETZ.folgt) return; /* Gegner und Tiere rechnet der Gastgeber */ for (const g of [...G.gegner]) if (!g.pferd) fn(g); for (const f of G.freunde) fn(f); for (const t of G.tiere) fn(t); },
   abfahrtFrei() { const B = ORTE.bahnhof; return G.art !== 'wellen' && !G.gegner.some(g => !g.tot && !g.bord && dist2d(g.pos.x, g.pos.z, B.x, B.z) < 85); },
   lokPos() { return V3(this.x, GLEIS.y(this.x) + 2, GLEIS.z); },
   update(dt) {

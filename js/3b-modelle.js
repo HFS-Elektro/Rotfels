@@ -139,7 +139,7 @@ Mensch = class extends MenschAlt {
         else if (lang) { armLoesen(H, 1, W1.griffL.clone().applyMatrix4(T), wq.clone().multiply(griffDreh.stuetz), pol(-0.55, -1, 0.2)); R = true; } }
       if (this.nass > 0.05) { const f = (1 - Math.cos((s.zug || 0) * Math.PI * 2)) / 2; for (const i of [0, 1]) { const x = i ? -1 : 1; armLoesen(H, i, V3(x * (0.12 + 0.42 * f), 1.92 - 0.55 * f, -0.12 - 0.1 * f), i ? griffDreh.frei : griffDreh.pistole, V3(x, -0.6, 0.5)); } }
       if (s.sitz) { const zg = V3(-0.05, 1.16, -0.36); if (!R) armLoesen(H, 1, zg, griffDreh.frei, V3(-0.8, -1, 0.4)); if (!W1) armLoesen(H, 0, V3(0.04, 1.2, -0.36), griffDreh.pistole, V3(0.8, -1, 0.4)); }
-      if (s.paddel !== undefined) BOOT.figur(H, this.leib, s.paddel, s.sitz); if (s.lenk !== undefined) AUTO.figur(H, s.lenk);
+      if (s.paddel !== undefined) BOOT.figur(H, this.leib, s.paddel, s.sitz); else if (H.paddel) H.paddel.visible = false; if (s.lenk !== undefined) AUTO.figur(H, s.lenk);
     }
     H.schreib(); H.stufe(this.root);
   }

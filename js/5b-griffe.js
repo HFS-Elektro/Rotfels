@@ -57,7 +57,7 @@ const Griff = {
   },
   /* Karten im Inventarfenster */
   karten() {
-    let art = ''; return `<div class="breit whinweis"><b>${P1.punkte} ${P1.punkte === 1 ? 'Punkt' : 'Punkte'} frei</b><span>${NETZ.drin ? 'Punkte gibt es nach jeder zweiten Welle.' : `Punkte gibt es für Missionen, befreite Lager und Nebenaufträge. Ahnungslose Gegner kannst du von Anfang an lautlos ausschalten: nah heran und ${TOUCH.an ? 'den Hinweis im Bild antippen' : 'E drücken'}.`}</span></div>` +
+    let art = ''; return `<div class="breit whinweis"><b>${P1.punkte} ${P1.punkte === 1 ? 'Punkt' : 'Punkte'} frei</b><span>${NETZ.tal ? 'Punkte gibt es für befreite Lager.' : NETZ.drin ? 'Punkte gibt es nach jeder zweiten Welle.' : `Punkte gibt es für Missionen, befreite Lager und Nebenaufträge. Ahnungslose Gegner kannst du von Anfang an lautlos ausschalten: nah heran und ${TOUCH.an ? 'den Hinweis im Bild antippen' : 'E drücken'}.`}</span></div>` +
       Object.entries(KOENNEN).filter(([id, k]) => !NETZ.drin || (k.art !== 'Griffe' && id !== 'lupe')).map(([id, k]) => { const hat = P1.koennen[id], ok = !hat && P1.punkte >= k.preis, t = k.art !== art ? `<h3 class="breit">${(art = k.art)}</h3>` : ''; return t + `<div class="karte ${hat ? 'hat' : ok ? 'geht' : ''}"><h3>${k.name}</h3><p>${k.text}</p><div class="kosten"><span class="${hat || ok ? 'da' : 'fehlt'}">${k.preis} ${k.preis === 1 ? 'Punkt' : 'Punkte'}</span></div><button data-lern="${id}" ${ok ? '' : 'disabled'}>${hat ? 'Gelernt' : 'Lernen'}</button></div>`; }).join('');
   },
   lerne(id) { const k = Object.hasOwn(KOENNEN, id) && KOENNEN[id]; if (!k || P1.koennen[id] || P1.punkte < k.preis) return; P1.punkte -= k.preis; P1.koennen[id] = 1; Ton.play('erfolg'); Mission.speichern(Mission.pause > 0); }

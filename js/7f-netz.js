@@ -1,11 +1,11 @@
 'use strict';
-/* Mehrspieler, Stufe 3: gemeinsamer Überlebenskampf zu viert. Gegner und Wellen rechnet der Gastgeber (NETZ.wirt, zuerst Platz 1; fällt er aus, übernimmt ein anderer). Der Vermittler (server/vermittler.js) reicht nur
+/* Mehrspieler: gemeinsamer Überlebenskampf zu viert, dazu das freie Tal (7g-tal.js). Gegner und Wellen rechnet der Gastgeber (NETZ.wirt, zuerst Platz 1; fällt er aus, übernimmt ein anderer). Der Vermittler (server/vermittler.js) reicht nur
    Nachrichten weiter. P1 bleibt „ich an diesem Gerät“, die anderen sind Mitspieler: reine Anzeige aus empfangenen Lagen.
    Adresse und Code stehen nur im Einladungslink (#mit=…), nie im Spiel. Alles Empfangene wird hier geprüft. */
 const NETZFARBEN = ['#f3c14b', '#6fc0ff', '#8fe07a', '#e79be0', '#ffb27a'], NETZPLATZ = [[-6, 1], [-6, 3.2], [-8.5, 1], [-8.5, 3.2], [-11, 2]];
 /* Lage als Zahlenreihe: Uhr, Ort, Blick, Tempo vor/seit, Schalter, Leben, Waffe, Schüsse, Pferd (Ort, Richtung, Tempo), Tageszeit */
-const NETZGRENZEN = [[0, 1e13], [-400, 400], [-60, 600], [-400, 400], [-1e6, 1e6], [-1.6, 1.6], [-40, 40], [-40, 40], [0, 511], [0, 100], [0, 50], [0, 1e9], [-400, 400], [-60, 600], [-400, 400], [-1e6, 1e6], [-20, 40], [0, 24]];
-const NB = { duck: 1, ziel: 2, lade: 4, sitz: 8, nass: 16, tauch: 32, leise: 64, liegt: 128, handy: 256 };
+const NETZGRENZEN = [[0, 1e13], [-400, 400], [-60, 600], [-400, 400], [-1e6, 1e6], [-1.6, 1.6], [-40, 40], [-40, 40], [0, 16383], [0, 100], [0, 50], [0, 1e9], [-400, 400], [-60, 600], [-400, 400], [-1e6, 1e6], [-20, 40], [0, 24], /* nur wer ein Boot hat: Art, Ort, Richtung, Tempo, Paddelzug */ [0, 2], [-400, 400], [-400, 400], [-1e6, 1e6], [-20, 20], [0, 1e9]], NETZLAGE = 18;
+const NB = { duck: 1, ziel: 2, lade: 4, sitz: 8, nass: 16, tauch: 32, leise: 64, liegt: 128, handy: 256, /* freies Tal; zug = Ort gilt ab der Lok */ zug: 512, stiefel: 1024, leisetritt: 2048, tief: 4096, boot: 8192 };
 /* So lange kann man Gefallenen aufhelfen, so lange dauert es (Sekunden), so viel Gesundheit haben sie danach */
 const LIEGZEIT = 30, HELFZEIT = 3, HELFHP = 50;
 /* Startplätze im Dorf, wenn der Gastgeber als Indianer spielt; Maße ab Dorfmitte */
@@ -19,10 +19,12 @@ class Mitspieler {
   /* Was Gegner beim Gastgeber von einem Ziel wissen wollen, benannt wie bei P1 */
   get pferd() { return this.sitz ? this.ross : null; }
   fuss() { return this.pos.clone(); }
-  auge() { return V3(this.pos.x, this.pos.y + (this.sitz ? 2.5 : this.duck ? 1.02 : 1.64), this.pos.z); }
+  auge() { return V3(this.pos.x, this.pos.y + (this.sitz ? 2.5 : this.duck || this.boot === 'kajak' ? 1.02 : 1.64), this.pos.z); }
   schaden(d, von) { if (NETZ.host) NETZ.melde(this.platz, 's', d, von ? von.x : this.pos.x, von ? von.y : this.pos.y, von ? von.z : this.pos.z); }
   steh() { const m = this.m; m.fall = 0; m.tr = null; m.leib.rotation.set(0, 0, 0); m.leib.position.set(0, 0, 0); m.kopf.rotation.set(0, 0, 0); }
-  weg() { this.m.root.visible = this.ross.root.visible = false; }
+  weg() { this.m.root.visible = this.ross.root.visible = false; this.kahn(''); }
+  /* Boot, das er zu Wasser gelassen hat */
+  kahn(art) { if (art === (this.kArt || '')) return; this.kArt = art; if (this.km) { W.scene.remove(this.km); this.km.traverse(m => m.geometry && m.geometry.dispose()); } this.km = art ? BOOT.modell(art) : null; if (this.km) W.scene.add(this.km); }
   /* Die Uhren der Geräte gehen verschieden: der kleinste beobachtete Abstand ist der Weg ohne Stau */
   nimm(z) { const n = performance.now(), o = n - z[0], L = this.L; if (L.length && z[0] <= L.at(-1)[0]) return; this.off = this.off === null || o < this.off ? o : this.off + (o - this.off) * 0.01; this.zuletzt = n; L.push(z); if (L.length > 40) L.shift(); }
   get fort() { return this.getrennt || performance.now() - this.zuletzt > 3000; }
@@ -30,16 +32,17 @@ class Mitspieler {
   get rest() { return this.hp <= 0 && this.liegt ? Math.max(0, LIEGZEIT - (performance.now() - this.liegAb) / 1000) : 0; }
   /* Lage kurz in der Vergangenheit, dafür fließend; fehlt etwas, geht es höchstens 0,2 s geradeaus weiter */
   lage() {
-    const L = this.L, T = performance.now() - this.off - 130; while (L.length > 2 && L[1][0] <= T) L.shift(); const a = L[0], b = L[1]; if (!b) return a; const f = clamp((T - a[0]) / Math.max(1, b[0] - a[0]), 0, 1 + Math.min(1, 200 / Math.max(1, b[0] - a[0])));
-    const z = (f < 0.5 ? a : b).slice(), sprung = Math.hypot(b[1] - a[1], b[3] - a[3]) > 12, hs = Math.hypot(b[12] - a[12], b[14] - a[14]) > 12, g = Math.min(1, f); for (const i of [1, 2, 3]) z[i] = sprung ? (f < 1 ? a : b)[i] : lerp(a[i], b[i], i === 2 ? g : f); for (const i of [12, 13, 14]) z[i] = hs ? (f < 1 ? a : b)[i] : lerp(a[i], b[i], i === 13 ? g : f); for (const i of [5, 6, 7, 16]) z[i] = lerp(a[i], b[i], g); for (const i of [4, 15]) z[i] = a[i] + wrapAngle(b[i] - a[i]) * g; return z;
+    const L = this.L, T = performance.now() - this.off - 130; while (L.length > 2 && L[1][0] <= T) L.shift(); const a = L[0], b = L[1]; if (!b) return a.slice(); const f = clamp((T - a[0]) / Math.max(1, b[0] - a[0]), 0, 1 + Math.min(1, 200 / Math.max(1, b[0] - a[0])));
+    const um = !!((a[8] ^ b[8]) & NB.zug), z = ((um ? f < 1 : f < 0.5) ? a : b).slice(), sprung = um || Math.hypot(b[1] - a[1], b[3] - a[3]) > 12, hs = Math.hypot(b[12] - a[12], b[14] - a[14]) > 12, g = Math.min(1, f); for (const i of [1, 2, 3]) z[i] = sprung ? (f < 1 ? a : b)[i] : lerp(a[i], b[i], i === 2 ? g : f); for (const i of [12, 13, 14]) z[i] = hs ? (f < 1 ? a : b)[i] : lerp(a[i], b[i], i === 13 ? g : f); for (const i of [5, 6, 7, 16]) z[i] = lerp(a[i], b[i], g); for (const i of [4, 15]) z[i] = a[i] + wrapAngle(b[i] - a[i]) * g; if (a[18] && a[18] === b[18] && Math.hypot(b[19] - a[19], b[20] - a[20]) < 12) { z[19] = lerp(a[19], b[19], f); z[20] = lerp(a[20], b[20], f); z[21] = a[21] + wrapAngle(b[21] - a[21]) * g; z[22] = lerp(a[22], b[22], g); z[23] = lerp(a[23], b[23], g); this.paddelt = b[23] - a[23] > 0.004; } else this.paddelt = false; return z;
   }
   update(dt) {
-    if (!this.L.length) return; const z = this.lage(), m = this.m, h = this.ross, B = z[8], sitz = !!(B & NB.sitz), W_ = Object.keys(WAFFEN)[z[10]] || 'revolver', still = this.fort; this.pos.set(z[1], z[2], z[3]); this.yaw = z[4]; this.pitch = z[5]; this.duck = !!(B & NB.duck); this.sitz = sitz; this.getaucht = !!(B & NB.tauch); this.tempo = sitz ? Math.abs(z[16]) : Math.hypot(z[6], z[7]); this.liegt = !!(B & NB.liegt); this.handy = !!(B & NB.handy); if (this.hp <= 0 && z[9] > 0) this.steh(); if (this.hp > 0 && z[9] <= 0) this.liegAb = performance.now(); this.hp = z[9];
+    if (!this.L.length) return; const z = this.lage(), m = this.m, h = this.ross, B = z[8], sitz = !!(B & NB.sitz), W_ = Object.keys(WAFFEN)[z[10]] || 'revolver', still = this.fort; if (B & NB.zug) z[1] += Zug.x; const kahn = ['', 'floss', 'kajak'][z[18]] || '', im = B & NB.boot && kahn; this.kahn(kahn); this.boot = im; if (im) { z[1] = z[19]; z[3] = z[20]; } if (kahn) { this.km.visible = V3(z[19], 0, z[20]).distanceTo(P1.pos) < 260; BOOT.wiege(this.km, z[19], z[20], z[21], still ? 0 : z[22]); } this.up.stiefel = B & NB.stiefel; this.koennen.leise = B & NB.leisetritt; this.koennen.tiefe = B & NB.tief; this.pos.set(z[1], z[2], z[3]); this.yaw = z[4]; this.pitch = z[5]; this.duck = !!(B & NB.duck); this.sitz = sitz; this.getaucht = !!(B & NB.tauch); this.tempo = sitz ? Math.abs(z[16]) : Math.hypot(z[6], z[7]); this.liegt = !!(B & NB.liegt); this.handy = !!(B & NB.handy); if (this.hp <= 0 && z[9] > 0) this.steh(); if (this.hp > 0 && z[9] <= 0) this.liegAb = performance.now(); this.hp = z[9];
     const nah = this.pos.distanceTo(P1.pos) < 300; m.root.visible = nah; if (W_ !== this.waffe) { this.waffe = W_; m.setWaffe(W_); }
     /* Pferd: steht auch ohne Reiter da */
     const hv = still ? 0 : z[16], hy = z[15], dx = -Math.sin(hy) * 0.8, dz = -Math.cos(hy) * 0.8, ho = sitz ? [z[1], z[2], z[3]] : [z[12], z[13], z[14]]; h.root.visible = V3(...ho).distanceTo(P1.pos) < 260; h.root.position.set(...ho); h.root.rotation.y = hy; this.neig = damp(this.neig || 0, clamp(Math.atan2(W.hoehe(ho[0] + dx, ho[2] + dz) - W.hoehe(ho[0] - dx, ho[2] - dz), 1.6), -0.5, 0.5), 7, dt); h.pose(dt, Math.abs(hv), { neig: this.neig });
-    m.root.position.copy(this.pos); if (sitz) m.root.position.y += 0.63 + h.leib.position.y; const ziel = !!(B & NB.ziel), dreh = sitz ? clamp(wrapAngle(this.yaw - hy), -2.3, 2.3) : 0; m.root.rotation.y = sitz ? hy : this.da ? dampAngle(m.root.rotation.y, this.yaw, 16, dt) : this.yaw; this.da = true;
-    m.pose(dt, { vor: still ? 0 : z[6], seit: still ? 0 : z[7], duck: this.duck, aim: ziel ? 1 : 0, pitch: this.pitch, sitz, drehung: ziel ? dreh : dreh * 0.3, galopp: sitz ? hv / 13 : 0, lade: B & NB.lade ? 1 : 0, tot: this.hp <= 0, schwimm: B & NB.nass ? (B & NB.tauch || Math.abs(z[6]) > 0.8 ? 1 : 0.4) : 0, zug: G.t * 0.8 % 1, ohneWaffe: !!(B & NB.nass) });
+    m.root.position.copy(this.pos); if (sitz) m.root.position.y += 0.63 + h.leib.position.y; const kj = im === 'kajak', pd = im && this.paddelt && !still, auf = sitz ? hy : z[21]; if (kj) m.root.position.y -= 0.76; const ziel = !!(B & NB.ziel), dreh = sitz || kj ? clamp(wrapAngle(this.yaw - auf), -2.3, 2.3) : 0; m.root.rotation.y = sitz || kj ? auf : this.da ? dampAngle(m.root.rotation.y, this.yaw, 16, dt) : this.yaw; this.da = true;
+    m.pose(dt, { vor: still ? 0 : z[6], seit: still ? 0 : z[7], duck: this.duck, aim: ziel ? 1 : 0, pitch: this.pitch, sitz: sitz || kj, boot: kj, paddel: pd ? z[23] : undefined, drehung: ziel ? dreh : dreh * 0.3, galopp: sitz ? hv / 13 : 0, lade: B & NB.lade ? 1 : 0, tot: this.hp <= 0, schwimm: B & NB.nass ? (B & NB.tauch || Math.abs(z[6]) > 0.8 ? 1 : 0.4) : 0, zug: G.t * 0.8 % 1, ohneWaffe: !!(B & NB.nass) || !!pd });
+    /* Rennen hören die Banditen im Lager auch bei Gästen */ if (NETZ.tal && NETZ.host && !sitz && !im && this.tempo > 5 && (this.lautT = (this.lautT || 0) + dt) > 0.35) { this.lautT = 0; laerm(this.pos, 9); }
     /* Schüsse der anderen: Blitz, Knall und Leuchtspur; die Treffer meldet ihr eigenes Gerät */
     if (this.schuss !== null && z[11] > this.schuss) { const w = WAFFEN[W_], leise = !!(B & NB.leise) || w.still; if (NETZ.host) laerm(this.pos, leise ? 14 : 90); if (nah) { m.kick = 1; if (w.sound) Ton.play(leise ? 'sehne' : w.sound, this.pos); if (!w.nah && W_ !== 'bogen') { const c = Math.cos(this.pitch), d = V3(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c), mu = m.mund(), o = this.auge(), r = W.strahl(o, d, w.reichw), p = o.addScaledVector(d, r.t); FX.muendung(mu, d, leise ? 0.35 : 1, w.strahl); if (r.t > 4) FX.leucht(mu, p, w.strahl); if (r.n) FX.staub(p, r.n, 3); } } } this.schuss = z[11];
   }
@@ -51,14 +54,14 @@ class Mitspieler {
 const NETZTYP = ['revolver', 'gewehr', 'flinte', 'scharf', 'jack', 'harlan'], NETZWURF = ['dynamit', 'brand', 'messer', 'koeder', 'pfeil'];
 /* Kopf der Weltnachricht (NGK Felder): Uhr, Nummer, Welle, Pause (zehntel s), lebende Gegner, Nachschub, Nummer der Runde, vorbei
    Felder je Gegner: Nummer, Art und Farbe, Ort (cm), Blick (hundertstel), Tempo vor/seit (zehntel), Schalter, Leben (tausendstel), Pferd (Richtung, Tempo, Farbe) */
-const NGF = 14, NGK = 8, NG = { duck: 1, kampf: 2, pferd: 4, lade: 8, vorn: 16 };
+const NGF = 14, NGK = 8, NG = { duck: 1, kampf: 2, pferd: 4, lade: 8, vorn: 16, /* freies Tal: wie wach (3 Bit ab WACH) und auf wen (3 Bit ab WEN) */ WACH: 5, WEN: 8 };
 class Nachbild extends Gegner {
-  constructor(q) { super(NETZTYP[Math.floor(q[1] / 10)], q[2] / 100, q[4] / 100, { pal: q[1] % 10, pferd: !!(q[9] & NG.pferd), fi: q[13], jagd: 1, gruppe: 'welle' }); this.nid = q[0]; this.L = []; }
+  constructor(q) { super(NETZTYP[Math.floor(q[1] / 10)], q[2] / 100, q[4] / 100, { pal: q[1] % 10, pferd: !!(q[9] & NG.pferd), fi: q[13] & 7, ...(NETZ.tal ? { camp: TALLAGER[(q[13] >> 3 & 3) - 1], fest: !!(q[13] & 32) } : { jagd: 1, gruppe: 'welle' }) }); this.nid = q[0]; this.L = []; }
   hoert() {} alarm() {}
   schaden(d, dir, o = {}) { if (this.tot) return; this.zuck = 0.25; Ton.play(o.kopf ? 'kopf' : 'treffer', this.pos); NETZ.melde(1, 't', this.nid, d, dir.x, dir.y, dir.z, (o.kopf ? 1 : 0) | (o.leise ? 2 : 0) | (o.schwert ? 4 : 0)); }
   stirb(vorn) { if (this.tot) return; this.tot = true; this.hp = 0; this.tZeit = 0; this.vorn = vorn; this.v.set(0, 0, 0); if (this.pferd) this.absteigen(); Ton.play('schrei', this.pos); }
   nimm(t, q) {
-    const B = q[9], hp = q[10] / 1000 * this.T.hp; this.maxHp = this.T.hp; if (hp < this.hp - 0.5) this.zuck = 0.25; if (q[10] <= 0) this.stirb(!!(B & NG.vorn)); if (this.tot) return; this.hp = hp; this.duck = !!(B & NG.duck); this.zust = B & NG.kampf ? 'kampf' : 'suche'; this.laden = B & NG.lade ? 1 : 0;
+    const B = q[9], hp = q[10] / 1000 * this.T.hp; this.maxHp = this.T.hp; if (hp < this.hp - 0.5) this.zuck = 0.25; if (q[10] <= 0) this.stirb(!!(B & NG.vorn)); if (this.tot) return; this.hp = hp; this.duck = !!(B & NG.duck); if (NETZ.tal) { if (B & NG.kampf && this.zust !== 'kampf') Ton.play('alarm', this.pos); this.wach = B & NG.kampf ? 1 : (B >> NG.WEN & 7) === NETZ.ich ? (B >> NG.WACH & 7) / 7 : 0; } this.zust = B & NG.kampf ? 'kampf' : 'suche'; this.laden = B & NG.lade ? 1 : 0;
     /* verliert ein Lebender sein Pferd, ist es tot */ if (this.pferd && !(B & NG.pferd)) { const h = this.pferd; this.absteigen(); h.tot = true; h.tZeit = 0; Ton.play('wiehern', h.pos); }
     this.L.push([t, q[2] / 100, q[3] / 100, q[4] / 100, q[5] / 100, q[6] / 100, q[7] / 10, q[8] / 10, q[11] / 100, q[12] / 10]); if (this.L.length > 30) this.L.shift();
   }
@@ -74,7 +77,7 @@ class Nachbild extends Gegner {
 
 const NETZ = {
   ws: null, ich: 0, an: false, drin: false, laeuft: false, plaetze: 4, gast: new Map(), ein: null, link: '', figuren: {}, letzt: 0, sagt: '', post: [], postT: 0, weltT: 0, weltNr: 0, weltOff: null, kistenNr: 0, nurIch: null,
-  wirt: 1, url: '', code: '', k: '', dorf: false, rnr: 0, vorbei: false, vorrat: null, getrennt: null, wartet: null, hoert: 0, liegT: 0, fallW: 0, fallP: false, schonT: 0, ausT: 0, merkT: 0, truppT: 0,
+  wirt: 1, tal: false, /* freies Tal statt Überlebenskampf */ url: '', code: '', k: '', dorf: false, rnr: 0, vorbei: false, vorrat: null, getrennt: null, wartet: null, hoert: 0, liegT: 0, fallW: 0, fallP: false, schonT: 0, ausT: 0, merkT: 0, truppT: 0,
   get host() { return this.drin && this.ich === this.wirt; }, get folgt() { return this.drin && this.ich !== this.wirt; },
   /* Auf wen Gegner schießen können: allein nur P1, beim Gastgeber alle, die gerade da sind */
   ziele() { this.nurIch = this.nurIch || [P1]; return this.host ? [P1, ...[...this.gast.values()].filter(q => q.da && !q.fort)] : this.nurIch; },
@@ -106,7 +109,7 @@ const NETZ = {
   /* ---------- Neuverbinden ----------
      Der Server hält den Platz eine Minute frei. Code und Schlüssel liegen dafür in diesem Browser, dazu die Ausrüstung, falls die Seite neu geladen wird. */
   merk() { try { const m = JSON.parse(Ablage.getItem('rotfels_netz')); return m && Date.now() - m.t < 6e5 && typeof m.k === 'string' && /^[\w-]{12}$/.test(m.c) && this.adresse(m.url) === m.url ? m : null; } catch (e) { return null; } },
-  merke() { if (!this.k) return; const p = P1; try { Ablage.setItem('rotfels_netz', JSON.stringify({ t: Date.now(), url: this.url, c: this.code, k: this.k, rnr: this.rnr, w: Math.max(0, Wellen.t > 0 ? Wellen.w : Wellen.w - 1), p: this.drin ? { geld: p.geld, verband: p.verband, up: p.up, umbau: p.umbau, farbe: p.farbe, doppel: p.doppel, punkte: p.punkte, koennen: p.koennen, inv: p.inv, waffen: p.waffen, mag: p.mag, mun: p.mun, waffe: p.waffe, wurf: p.wurf, stat: p.stat } : null })); } catch (e) { /* voller Speicher: dann ohne */ } },
+  merke() { if (!this.k) return; const p = P1; try { Ablage.setItem('rotfels_netz', JSON.stringify({ t: Date.now(), url: this.url, c: this.code, k: this.k, rnr: this.rnr, tal: this.tal ? 1 : 0, w: Math.max(0, Wellen.t > 0 ? Wellen.w : Wellen.w - 1), p: this.drin ? { geld: p.geld, verband: p.verband, up: p.up, umbau: p.umbau, farbe: p.farbe, doppel: p.doppel, punkte: p.punkte, koennen: p.koennen, inv: p.inv, waffen: p.waffen, mag: p.mag, mun: p.mun, waffe: p.waffe, wurf: p.wurf, stat: p.stat } : null })); } catch (e) { /* voller Speicher: dann ohne */ } },
   vergiss() { const m = this.merk(); if (m && this.ein && this.ein.c === m.c) this.ein = null; Ablage.setItem('rotfels_netz', 'null'); },
   abbruch() {
     const w = this.ws; this.ws = null; if (w) { w.onclose = w.onmessage = w.onopen = null; try { w.close(); } catch (e) {} }
@@ -123,7 +126,7 @@ const NETZ = {
   steht() { return this.drin && !this.vorbei && !!(this.getrennt || (this.wartet && this.folgt)); },
   ruht() { const n = performance.now(); if (n - this.letzt > 250) { this.letzt = n; this.sende({ a: 'z', z: this.meine() }); } this.schicke(); this.hinweis(); this.trupp(); },
   sende(o) { if (this.ws && this.ws.readyState === 1 && this.ws.bufferedAmount < 65536) this.ws.send(JSON.stringify(o)); },
-  trenne(behalte) { const w = this.ws; if (this.an && !behalte) { this.sende({ a: 'geh' }); this.vergiss(); } this.ws = this.getrennt = this.wartet = null; this.k = this.code = ''; this.wirt = 1; this.vorbei = false; this.rnr = 0; if (w) { w.onclose = w.onmessage = w.onopen = null; try { w.close(); } catch (e) {} } for (const q of this.gast.values()) q.weg(); this.gast.clear(); this.post = []; this.an = this.drin = this.laeuft = false; this.ich = 0; this.link = ''; this.hinweis(); this.trupp(); },
+  trenne(behalte) { const w = this.ws; if (this.an && !behalte) { this.sende({ a: 'geh' }); this.vergiss(); } this.ws = this.getrennt = this.wartet = null; this.k = this.code = ''; this.wirt = 1; this.vorbei = this.tal = false; this.rnr = 0; if (w) { w.onclose = w.onmessage = w.onopen = null; try { w.close(); } catch (e) {} } for (const q of this.gast.values()) q.weg(); this.gast.clear(); this.post = []; this.an = this.drin = this.laeuft = false; this.ich = 0; this.link = ''; this.hinweis(); this.trupp(); },
   schluss(grund, behalte) { const d = this.drin; this.trenne(behalte); if (d) { MAIN.raeumen(); P1.neu(); P1.modell.setWaffe(P1.waffe); W.zeit = 17.1; G.art = 'story'; $('b-raus').textContent = 'Speichern und zum Hauptmenü'; MAIN.modus('menu'); MAIN.menuNeu(); } this.zeig(grund); },
   platzOk: p => Number.isInteger(p) && p >= 1 && p <= NETZFARBEN.length,
   dazu(m) { if (!this.platzOk(m.p) || m.p === this.ich) return; const alt = this.gast.get(m.p); if (alt) alt.weg(); this.gast.set(m.p, new Mitspieler(m.p, this.name(m.n) || 'Spieler ' + m.p, m.s === 'indianer' ? 'indianer' : 'cowboy', m.l && typeof m.l === 'object' ? m.l : {})); },
@@ -140,14 +143,14 @@ const NETZ = {
   },
   wer(p) { const q = this.gast.get(p); return q ? q.name : 'Ein Mitspieler'; },
   /* Anderes Gerät, andere Uhr */
-  uhrNeu() { this.weltOff = null; if (!this.host) this.weltNr = 0; for (const g of G.gegner) if (g instanceof Nachbild) g.L.length = 0; },
+  uhrNeu() { this.weltOff = null; if (!this.host) this.weltNr = 0; for (const g of G.gegner) if (g instanceof Nachbild) g.L.length = 0; for (const t of G.tiere) if (t instanceof Nachtier) t.L.length = 0; },
   /* Ab jetzt rechne ich: aus Nachbildern werden Gegner mit derselben Nummer, Welle und Pause gelten weiter */
   uebernimm() {
-    _gegnerNr = Math.max(_gegnerNr, ...G.gegner.map(g => g.nid)) + 100; this.kistenNr = Math.max(this.kistenNr, ...KISTEN.map(k => k.id || 0)); this.weltNr += 1000; this.weltT = this.ausT = 0; this.post = []; const alt = G.gegner.filter(g => g instanceof Nachbild && !g.tot), s = this.anzahl();
+    _gegnerNr = Math.max(_gegnerNr, ...G.gegner.map(g => g.nid)) + 100; this.kistenNr = Math.max(this.kistenNr, ...KISTEN.map(k => k.id || 0)); this.weltNr += 1000; this.weltT = this.ausT = 0; this.post = []; if (this.tal) return TAL.uebernimm(); const alt = G.gegner.filter(g => g instanceof Nachbild && !g.tot), s = this.anzahl();
     for (const g of alt) { const h = g.pferd, n = new Gegner(g.typ, g.pos.x, g.pos.z, { pal: g.pal, pferd: !!h, fi: g.fi, y: g.pos.y, jagd: 1, gruppe: 'welle', hpF: Wellen.hpF(Wellen.w, g.typ, s) }); n.nid = g.nid; n.hp = Math.max(1, n.maxHp * g.hp / g.maxHp); n.pos.copy(g.pos); n.yaw = g.yaw; n.markiert = g.markiert; if (h) { n.pferd.pos.copy(h.pos); n.pferd.yaw = h.yaw; n.pferd.v = h.v; h.weg = true; } g.weg = true; } aufraeumen();
   },
   /* Ein anderer rechnet weiter: eigene Gegner und Kisten weg, sein Stand gilt */
-  zumGast() { this.post = []; entferne(() => true); kistenWeg(); this.weltNr = 0; Wellen.rest = 0; if (this.gast.get(this.wirt)) this.sende({ a: 'e', an: this.wirt, e: [[this.wirt, 'N']] }); },
+  zumGast() { this.post = []; entferne(() => true); TAL.zumGast(); kistenWeg(); this.weltNr = 0; Wellen.rest = 0; if (this.gast.get(this.wirt)) this.sende({ a: 'e', an: this.wirt, e: [[this.wirt, 'N']] }); },
   nimm(m) {
     if (m.a === 'nein' || m.a === 'ende') { this.vergiss(); this.an = false; }
     if (m.a === 'nein' || m.a === 'ende') return this.schluss(typeof m.grund === 'string' ? m.grund.slice(0, 120) : 'Die Runde ist zu Ende.');
@@ -163,24 +166,27 @@ const NETZ = {
     else if (m.a === 'weg') { if (q) { q.weg(); this.gast.delete(m.p); this.drin ? UI.meldung(q.name + ' ist gegangen') : this.zeig(); } }
     else if (m.a === 'los' && !this.drin) { this.laeuft = true; this.dorf = !!m.d; this.los(); }
   },
-  pruefe(z) { if (!Array.isArray(z) || z.length !== NETZGRENZEN.length || !z.every(v => typeof v === 'number' && isFinite(v))) return null; return z.map((v, i) => clamp(v, ...NETZGRENZEN[i])); },
+  pruefe(z) { if (!Array.isArray(z) || (z.length !== NETZLAGE && z.length !== NETZGRENZEN.length) || !z.every(v => typeof v === 'number' && isFinite(v))) return null; return NETZGRENZEN.map((g, i) => clamp(z[i] || 0, ...g)); },
 
   /* ---------- Spielen ---------- */
   /* Verteidigt wird der Ort dessen, der die Runde startet, auch wenn später ein anderer rechnet */
-  losreiten() { this.sende({ a: 'los', d: OPT.seite === 'indianer' ? 1 : 0 }); },
+  losreiten(tal = false) { this.tal = tal; this.sende({ a: 'los', d: OPT.seite === 'indianer' ? 1 : 0 }); },
   los() { this.drin = true; MAIN.los('netz'); },
   /* Aufruf aus MAIN.los: Ausrüstung und Platz in der Stadt */
   start() {
     const V = this.vorrat; this.vorrat = null; this.vorbei = false; this.liegT = this.ausT = this.schonT = this.merkT = 0; if (this.host) this.rnr = Math.floor(Date.now() / 1000) % 1e6; else this.rnr = V ? V.rnr : 0;
-    P1.neu(); Wellen.ruest(); Wellen.w = Wellen.rest = 0; Wellen.t = 20; if (V && V.p) { P1.uebernimm(V.p); P1.reset(); if (this.host) Wellen.w = clamp(V.w | 0, 0, 9999); /* Seite des Gastgebers neu geladen, sonst niemand da */ } this.post = []; this.weltT = this.kistenNr = 0; if (!this.host) this.weltNr = 0; /* der Gastgeber zählt weiter, sonst überhören ihn die Gäste */ this.weltOff = null; for (const k of ['kojote', 'geier', 'fluss', 'mine']) ORTE[k].reset(); for (const b of G.pulver) { b.weg = false; b.mesh.visible = true; b.col.off = false; } ORTE.mine.torZu(true); W.zeit = 10; this.stelle(); $('b-raus').textContent = 'Runde verlassen'; UI.gross('Gemeinsamer Überlebenskampf', this.imDorf() ? 'Haltet das Dorf, so lange ihr könnt' : 'Haltet Rotfels, so lange ihr könnt');
+    if (V && V.p) this.tal = !!V.tal; P1.neu(); Wellen.ruest(); Wellen.w = Wellen.rest = 0; Wellen.t = this.tal ? 0 : 20; if (V && V.p) { P1.uebernimm(V.p); P1.reset(); if (this.host) Wellen.w = clamp(V.w | 0, 0, 9999); /* Seite des Gastgebers neu geladen, sonst niemand da */ } this.post = []; this.weltT = this.kistenNr = 0; if (!this.host) this.weltNr = 0; /* der Gastgeber zählt weiter, sonst überhören ihn die Gäste */ this.weltOff = null; for (const k of ['kojote', 'geier', 'fluss', 'mine']) ORTE[k].reset(); for (const b of G.pulver) { b.weg = false; b.mesh.visible = true; b.col.off = false; } ORTE.mine.torZu(true); W.zeit = 10; this.stelle(); $('b-raus').textContent = 'Runde verlassen'; if (this.tal) { TAL.start(); return UI.gross('Freies Tal', 'Reitet, wohin ihr wollt'); } UI.gross('Gemeinsamer Überlebenskampf', this.imDorf() ? 'Haltet das Dorf, so lange ihr könnt' : 'Haltet Rotfels, so lange ihr könnt');
   },
   imDorf() { return this.dorf; },
-  stelle() { const i = (this.ich || 1) - 1, d = this.imDorf(), x = d ? ORTE.dorf.x + NETZDORF[i][0] : NETZPLATZ[i][0], z = d ? ORTE.dorf.z + NETZDORF[i][1] : NETZPLATZ[i][1]; P1.pos.set(x, W.hoehe(x, z), z); W.schieben(P1.pos, 0.4); P1.pos.y = W.boden(P1.pos.x, P1.pos.z, W.hoehe(P1.pos.x, P1.pos.z)); P1.yaw = Math.PI / 2; P1.pitch = 0; },
+  stelle(d = this.imDorf()) { const i = (this.ich || 1) - 1, x = d ? ORTE.dorf.x + NETZDORF[i][0] : NETZPLATZ[i][0], z = d ? ORTE.dorf.z + NETZDORF[i][1] : NETZPLATZ[i][1]; P1.pos.set(x, W.hoehe(x, z), z); W.schieben(P1.pos, 0.4); P1.pos.y = W.boden(P1.pos.x, P1.pos.z, W.hoehe(P1.pos.x, P1.pos.z)); P1.yaw = Math.PI / 2; P1.pitch = 0; },
   /* ---------- Gefallen ----------
      Wer keine Leben mehr hat, liegt am Boden. Freunde können ihm LIEGZEIT Sekunden lang aufhelfen, sonst kommt er zurück, wenn die Welle geschafft ist
      oder die nächste beginnt. Liegen alle, ist die Runde vorbei; das entscheidet der Gastgeber. */
   faellt() { this.liegT = LIEGZEIT; this.fallW = Wellen.w; this.fallP = Wellen.t > 0; G.nah = G.aktion = null; },
-  liegen(dt) { if (P1.hp > 0 || this.vorbei) return; this.liegT -= dt; if (Wellen.w > this.fallW || (!this.fallP && Wellen.t > 0)) this.wieder(); },
+  liegen(dt) { if (P1.hp > 0 || this.vorbei) return; this.liegT -= dt; if (this.tal) { if (this.liegT <= 0 || (E.neu.KeyE && this.darfHeim())) this.wieder(); } else if (Wellen.w > this.fallW || (!this.fallP && Wellen.t > 0)) this.wieder(); },
+  /* Freies Tal: Ist kein Freund in der Nähe, der helfen könnte, muss man nicht warten */
+  darfHeim() { return this.tal && this.drin && P1.hp <= 0 && this.liegT <= LIEGZEIT - 5 && ![...this.gast.values()].some(q => q.da && !q.fort && q.hp > 0 && q.pos.distanceTo(P1.pos) < 150); },
+  heimTipp(x, y) { if (!this.darfHeim()) return false; const r = $('netzhinweis').getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top || y > r.bottom) return false; this.wieder(); return true; },
   auf(hp) { P1.reset(); P1.hp = hp; const m = P1.modell; m.fall = 0; m.tr = null; m.leib.rotation.set(0, 0, 0); m.leib.position.set(0, 0, 0); m.kopf.rotation.set(0, 0, 0); this.schonT = performance.now() + 2500; if (G.modus === 'tot') G.modus = 'spiel'; },
   /* gleich nach dem Aufstehen trifft noch nichts */
   schont() { return this.drin && performance.now() < this.schonT; },
@@ -196,36 +202,36 @@ const NETZ = {
   zuschauen(cam) {
     if (!this.drin || this.liegT > 0 || this.vorbei) return false; const q = [...this.gast.values()].find(q => q.da && !q.fort && q.hp > 0); if (!q) return false; const o = q.auge().add(V3(0, 0.4, 0)), d = V3(Math.sin(q.yaw), 0.3, Math.cos(q.yaw)).normalize(); cam.position.copy(o).addScaledVector(d, Math.max(0.4, W.strahl(o, d, 4.5).t - 0.25)); cam.lookAt(o); cam.fov = 72; cam.updateProjectionMatrix(); return true;
   },
-  wieder() { this.auf(100); this.stelle(); pferdHer(); UI.meldung(this.imDorf() ? 'Du bist wieder im Dorf' : 'Du bist wieder in der Stadt'); },
+  wieder() { const o = P1.pos, D = ORTE.dorf, S = ORTE.stadt, d = this.tal ? dist2d(o.x, o.z, D.x, D.z) < dist2d(o.x, o.z, S.x, S.z) : this.imDorf(); this.auf(100); this.stelle(d); pferdHer(); UI.meldung(d ? 'Du bist wieder im Dorf' : 'Du bist wieder in der Stadt'); },
   /* In einer Runde läuft die Welt weiter, auch wenn man ein Fenster offen hat */
   offen() { return this.drin && ['pause', 'inventar', 'karte', 'rad', 'ende'].includes(G.modus); },
   /* Ein Schritt ohne eigene Eingaben; gehaltene Tasten gelten danach weiter */
   still(fn) { const { t, neu, links, rechts, linksNeu, rad, mx, my } = E; Object.assign(E, { t: {}, neu: {}, links: false, rechts: false, linksNeu: false, rad: 0, mx: 0, my: 0 }); try { fn(); } finally { Object.assign(E, { t, neu, links, rechts, linksNeu, rad, mx, my }); } },
   meine() {
     const p = P1, h = p.pferd || p.eigen || { pos: p.pos, yaw: 0, v: 0 }, s = Math.sin(p.yaw), c = Math.cos(p.yaw), r = v => Math.round(v * 1000) / 1000, ak = p.ziel > 0.3 || p.schussT < 1.6;
-    return [Math.round(performance.now()), r(p.pos.x), r(p.pos.y), r(p.pos.z), r(p.yaw), r(p.pitch), r(-(p.vel.x * s + p.vel.z * c)), r(p.vel.x * c - p.vel.z * s), (p.duck ? NB.duck : 0) | (ak && p.ladenT <= 0 ? NB.ziel : 0) | (p.ladenT > 0 ? NB.lade : 0) | (p.pferd ? NB.sitz : 0) | (p.schwimmt ? NB.nass : 0) | (p.getaucht ? NB.tauch : 0) | (p.werte(p.waffe).leise ? NB.leise : 0) | (p.hp <= 0 && this.liegT > 0 && !this.vorbei ? NB.liegt : 0) | (TOUCH.an ? NB.handy : 0), Math.round(clamp(p.hp, 0, 100)) || (p.hp > 0 ? 1 : 0), Object.keys(WAFFEN).indexOf(p.waffe), p.schuesse || 0, r(h.pos.x), r(h.pos.y), r(h.pos.z), r(h.yaw), r(h.v), r(W.zeit)];
+    const zug = this.tal && !p.pferd && Zug.drauf(p.pos); return [Math.round(performance.now()), r(p.pos.x - (zug ? Zug.x : 0)), r(p.pos.y), r(p.pos.z), r(p.yaw), r(p.pitch), r(-(p.vel.x * s + p.vel.z * c)), r(p.vel.x * c - p.vel.z * s), (p.duck ? NB.duck : 0) | (ak && p.ladenT <= 0 ? NB.ziel : 0) | (p.ladenT > 0 ? NB.lade : 0) | (p.pferd ? NB.sitz : 0) | (p.schwimmt ? NB.nass : 0) | (p.getaucht ? NB.tauch : 0) | (p.werte(p.waffe).leise ? NB.leise : 0) | (p.hp <= 0 && this.liegT > 0 && !this.vorbei ? NB.liegt : 0) | (TOUCH.an ? NB.handy : 0) | (this.tal ? (zug ? NB.zug : 0) | (p.up.stiefel ? NB.stiefel : 0) | (p.koennen.leise ? NB.leisetritt : 0) | (p.koennen.tiefe ? NB.tief : 0) | (p.boot ? NB.boot : 0) : 0), Math.round(clamp(p.hp, 0, 100)) || (p.hp > 0 ? 1 : 0), Object.keys(WAFFEN).indexOf(p.waffe), p.schuesse || 0, r(h.pos.x), r(h.pos.y), r(h.pos.z), r(h.yaw), r(h.v), r(W.zeit), ...(this.tal && BOOT.akt ? [BOOT.akt.art === 'kajak' ? 2 : 1, r(BOOT.akt.pos.x), r(BOOT.akt.pos.z), r(BOOT.akt.yaw), r(BOOT.akt.v), r(BOOT.akt.ph)] : [])];
   },
   update(dt) {
     if (!this.drin) return; for (const q of this.gast.values()) q.update(dt); const n = performance.now(); if (n - this.letzt > 62) { this.letzt = n; this.sende({ a: 'z', z: this.meine() }); }
     this.liegen(dt); this.hinweis(); this.trupp(); if (!this.vorbei && (this.merkT -= dt) <= 0) { this.merkT = 5; this.merke(); }
-    if (this.host) { if (!this.vorbei) { Wellen.update(dt); this.alleUnten(dt); } if (n - this.weltT > 95) { this.weltT = n; this.sende({ a: 'w', w: this.weltBau() }); } } else if (E.neu.KeyN && Wellen.t > 0) this.melde(1, 'n'); this.schicke();
+    if (this.host) { if (this.tal) TAL.update(dt); else if (!this.vorbei) { Wellen.update(dt); this.alleUnten(dt); } if (n - this.weltT > 95) { this.weltT = n; this.sende({ a: 'w', w: this.weltBau() }); } } else if (this.tal) TAL.zug(dt); else if (E.neu.KeyN && Wellen.t > 0) this.melde(1, 'n'); this.schicke();
     /* Die Uhr des Gastgebers gilt */
     const g = this.gast.get(this.wirt); if (g && g.L.length) W.zeit = g.L.at(-1)[17] % 24; if (G.modus === 'karte' && (this.kT = (this.kT || 0) - dt) <= 0) { this.kT = 0.25; UI.karte(); }
   },
   zahl() { return `${this.gast.size + 1} von ${this.plaetze} Spielern`; },
-  text() { return Wellen.text(); },
+  text() { return this.tal ? TAL.text() : Wellen.text(); },
 
   /* ---------- Stand der Welt: Gastgeber an alle, darf bei Stau ausfallen, der nächste enthält wieder alles ---------- */
   weltBau() {
-    const r = Math.round, A = [r(performance.now()), ++this.weltNr, Wellen.w, r(Math.max(0, Wellen.t) * 10), lebt('welle'), Wellen.rest, this.rnr, this.vorbei ? 1 : 0], L = G.gegner.filter(g => !g.tot || g.tZeit < 2).sort((a, b) => !!a.tot - !!b.tot).slice(0, 40);
-    for (const g of L) { const s = Math.sin(g.yaw), c = Math.cos(g.yaw), h = g.pferd; A.push(g.nid, NETZTYP.indexOf(g.typ) * 10 + (g.pal || 0), r(g.pos.x * 100), r(g.pos.y * 100), r(g.pos.z * 100), r(wrapAngle(g.yaw) * 100), r(this.blickAuf(g) * 100), r(-(g.v.x * s + g.v.z * c) * 10), r((g.v.x * c - g.v.z * s) * 10), (g.duck ? NG.duck : 0) | (g.zust === 'kampf' ? NG.kampf : 0) | (h ? NG.pferd : 0) | (g.laden > 0 ? NG.lade : 0) | (g.vorn ? NG.vorn : 0), g.tot ? 0 : Math.max(1, r(g.hp / g.maxHp * 1000)), h ? r(wrapAngle(h.yaw) * 100) : 0, h ? r(h.v * 10) : 0, g.fi || 0); } return A;
+    const r = Math.round, A = [r(performance.now()), ++this.weltNr, Wellen.w, r(Math.max(0, Wellen.t) * 10), this.tal ? G.gegner.filter(g => !g.tot).length : lebt('welle'), Wellen.rest, this.rnr, (this.vorbei ? 1 : 0) | (this.tal ? 2 : 0)]; if (this.tal) TAL.bau(A); const L = G.gegner.filter(g => !g.tot || g.tZeit < 2).sort((a, b) => !!a.tot - !!b.tot).slice(0, 40);
+    for (const g of L) { const s = Math.sin(g.yaw), c = Math.cos(g.yaw), h = g.pferd; A.push(g.nid, NETZTYP.indexOf(g.typ) * 10 + (g.pal || 0), r(g.pos.x * 100), r(g.pos.y * 100), r(g.pos.z * 100), r(wrapAngle(g.yaw) * 100), r(this.blickAuf(g) * 100), r(-(g.v.x * s + g.v.z * c) * 10), r((g.v.x * c - g.v.z * s) * 10), (g.duck ? NG.duck : 0) | (g.zust === 'kampf' ? NG.kampf : 0) | (h ? NG.pferd : 0) | (g.laden > 0 ? NG.lade : 0) | (g.vorn ? NG.vorn : 0) | (this.tal && g.zust !== 'kampf' ? Math.round(clamp(g.wach, 0, 1) * 7) << NG.WACH | (g.wer && g.wer !== P1 ? g.wer.platz : this.ich) << NG.WEN : 0), g.tot ? 0 : Math.max(1, r(g.hp / g.maxHp * 1000)), h ? r(wrapAngle(h.yaw) * 100) : 0, h ? r(h.v * 10) : 0, (g.fi || 0) | (this.tal ? (TALLAGER.indexOf(g.camp) + 1) << 3 | (g.fest ? 32 : 0) : 0)); } return A;
   },
   blickAuf(g) { const p = g.wer || P1, a = g.auge(), z = p.auge(); return g.zust === 'kampf' ? Math.atan2(z.y - a.y - 0.07, Math.hypot(z.x - a.x, z.z - a.z)) : 0; },
   welt(A) {
-    if (!Array.isArray(A) || A.length < NGK || (A.length - NGK) % NGF || !A.every(v => typeof v === 'number' && isFinite(v)) || A[1] <= this.weltNr) return; /* neue Runde nach dem Ende der alten */ if (this.rnr && A[6] !== this.rnr) { this.rnr = 0; MAIN.los('netz'); } this.rnr = A[6]; const n = performance.now(), o = n - A[0]; this.weltOff = this.weltOff === null || o < this.weltOff ? o : this.weltOff + (o - this.weltOff) * 0.02; this.weltNr = A[1]; Wellen.w = clamp(A[2] | 0, 0, 9999); Wellen.t = clamp(A[3], 0, 600) / 10; Wellen.rest = clamp(A[5] | 0, 0, 999); if (A[7] && !this.vorbei) this.ende();
+    if (!Array.isArray(A) || A.length < NGK || !A.every(v => typeof v === 'number' && isFinite(v))) return; const tal = !!(A[7] & 2), ab = NGK + (tal ? TAL.laenge(A, NGK) : 0); if ((tal && ab === NGK) || (A.length - ab) % NGF || A[1] <= this.weltNr) return; /* welches Spiel es ist, sagt der Gastgeber */ if (tal !== this.tal) { this.tal = tal; MAIN.los('netz'); } /* neue Runde nach dem Ende der alten */ if (this.rnr && A[6] !== this.rnr) { this.rnr = 0; MAIN.los('netz'); } this.rnr = A[6]; const n = performance.now(), o = n - A[0]; this.weltOff = this.weltOff === null || o < this.weltOff ? o : this.weltOff + (o - this.weltOff) * 0.02; this.weltNr = A[1]; Wellen.w = clamp(A[2] | 0, 0, 9999); Wellen.t = clamp(A[3], 0, 600) / 10; Wellen.rest = clamp(A[5] | 0, 0, 999); if (A[7] & 1 && !this.vorbei) this.ende(); if (tal) TAL.lies(A, NGK);
     const da = new Map(G.gegner.map(g => [g.nid, g])), leben = new Set();
-    for (let i = NGK; i < A.length; i += NGF) { const q = A.slice(i, i + NGF); let g = da.get(q[0]); if (!g) { if (q[10] <= 0 || leben.size >= 40 || !NETZTYP[Math.floor(q[1] / 10)] || q[1] < 0 || q[1] % 10 > 3 || q[1] % 1 || Math.abs(q[2]) > 4e4 || Math.abs(q[4]) > 4e4) continue; q[13] = clamp(q[13] | 0, 0, 4); g = new Nachbild(q); da.set(q[0], g); } g.nimm(A[0], q); if (!g.tot) leben.add(q[0]); }
-    /* wer nicht mehr dabei ist, ist gefallen */ for (const g of G.gegner) if (!g.tot && !leben.has(g.nid)) g.stirb(false);
+    for (let i = ab; i < A.length; i += NGF) { const q = A.slice(i, i + NGF); let g = da.get(q[0]); if (!g) { if (q[10] <= 0 || leben.size >= 40 || !NETZTYP[Math.floor(q[1] / 10)] || q[1] < 0 || q[1] % 10 > 3 || q[1] % 1 || Math.abs(q[2]) > 4e4 || Math.abs(q[4]) > 4e4) continue; q[13] = clamp(q[13] | 0, 0, tal ? 63 : 4); if ((q[13] & 7) > 4) q[13] &= ~7; g = new Nachbild(q); da.set(q[0], g); } g.nimm(A[0], q); if (!g.tot) leben.add(q[0]); }
+    /* wer nicht mehr dabei ist, ist gefallen */ for (const g of G.gegner) if (!g.tot && !leben.has(g.nid)) { /* im Tal verschwinden Lager, wenn alle weit weg sind */ if (tal && g.pos.distanceTo(P1.pos) > 60) { g.weg = true; if (g.pferd) g.pferd.weg = true; } else g.stirb(false); }
   },
 
   /* ---------- Ereignisse: gehen nie verloren, werden kurz gesammelt ----------
@@ -250,6 +256,9 @@ const NETZ = {
     b(v, p) { this.zeigFeuer(v); this.melde(0, 'b', p, ...v.slice(0, 4)); },
     n() { if (Wellen.t > 0) Wellen.t = 0.01; },
     h([wem], p) { if (wem === this.ich || this.gast.has(wem)) this.hilf(wem, p); },
+    /* Freies Tal: Tier getroffen, gehäutet, Truhe geöffnet */
+    a([id, d], p) { const t = TAL.finde(id); if (!t || t.tot || !(d > 0)) return; t.schaden(Math.min(d, 1500), V3(), { wo: this.gast.get(p).pos }); if (t.tot) this.melde(p, 'A'); },
+    H([id], p) { TAL.fell(id, p); }, T([i]) { if (this.tal) TAL.truheFrei(i); },
     /* war gerade noch selbst Gastgeber und braucht alles neu */ N(v, p) { this.nachtrag(p); },
     d([id], p) { this.leiche(id, p); },
     o([id], p) { this.kiste(id, p); }
@@ -268,8 +277,10 @@ const NETZ = {
     d([id, p]) { const g = this.finde(id); if (!g) return; if (g.tot) { g.leer = true; g.tZeit = Math.max(g.tZeit, TOTZEIT - 60); } if (p === this.ich) beute([g.T]); },
     K([id, x, y, z, nid, ...T]) { const L = T.map(i => GTYP[NETZTYP[i]]).filter(Boolean); if (!L.length) return; const g = this.finde(nid); if (g && g.tot) { g.leer = true; g.tZeit = Math.max(g.tZeit, TOTZEIT - 2); } let k = KISTEN.find(k => k.id === id); if (!k) { k = beuteKiste(this.ort(x, y, z), L[0]); k.id = id; } k.T = L; },
     o([id, p]) { const k = KISTEN.find(k => k.id === id); if (!k) return; kisteWeg(k); if (p) FX.staub(k.pos, V3(0, 1, 0), 6); if (p === this.ich) beute(k.T); },
+    A() { UI.treffer(false, true); }, L([i]) { TAL.befreit(i); }, T([i]) { TAL.beute(i); },
+    H([id, p, art]) { const t = TAL.finde(id); if (t) t.leer = true; if (p === this.ich && TIERTYP[art]) fellBeute(TIERTYP[art]); },
     /* für Nachzügler: was schon gesprengt ist */
-    g([tor, ...F]) { kistenWeg(); if (tor) ORTE.mine.torZu(false); for (const i of F) { const b = G.pulver[i]; if (b) { b.weg = true; b.mesh.visible = false; b.col.off = true; } } }
+    g([tor, ...F]) { kistenWeg(); if (this.tal) { ORTE.mine.torZu(!tor); for (const b of G.pulver) { b.weg = false; b.mesh.visible = true; b.col.off = false; } } if (tor) ORTE.mine.torZu(false); for (const i of F) { const b = G.pulver[i]; if (b) { b.weg = true; b.mesh.visible = false; b.col.off = true; } } }
   },
   nachtrag(p) { this.melde(p, 'g', ORTE.mine.torMesh.visible ? 0 : 1, ...G.pulver.map((b, i) => (b.weg ? i : -1)).filter(i => i >= 0).slice(0, 80)); for (const k of KISTEN) if (k.id) this.kisteMelde(p, k, 0); },
 
@@ -308,6 +319,7 @@ const NETZ = {
     if (this.drin && !this.vorbei) {
       if (this.getrennt) { t = 'Verbindung verloren'; u = 'Ich versuche es wieder. Dein Platz bleibt eine Minute frei.'; }
       else if (this.wartet && this.folgt) { const r = s(this.wartet.bis), n = this.wer(this.wirt); t = this.wartet.g === 'zu' ? n + ' hat das Fenster verdeckt' : 'Verbindung zu ' + n + ' verloren'; u = 'Die Welt steht so lange. ' + (r ? `In ${r} s macht jemand anders als Gastgeber weiter.` : 'Gleich macht jemand anders weiter.'); }
+      else if (P1.hp <= 0 && this.tal) { const o = this.darfHeim(); t = 'Du liegst am Boden'; u = o ? (TOUCH.an ? 'Hier tippen' : 'Drück E') + ', um in Sicherheit aufzustehen.' : `In ${Math.ceil(Math.max(0, this.liegT))} s stehst du in Sicherheit wieder auf, vorher kann dir jemand aufhelfen.`; }
       else if (P1.hp <= 0) { t = this.liegT > 0 ? 'Du liegst am Boden' : 'Du bist gefallen'; u = this.liegT > 0 ? `Noch ${Math.ceil(this.liegT)} s kann dir jemand aufhelfen.` : 'Zur nächsten Welle bist du wieder dabei.'; }
     }
     if (e.firstChild.textContent !== t) { e.firstChild.textContent = t; e.style.display = t ? 'block' : 'none'; e.className = t && P1.hp <= 0 && !this.steht() ? 'unten' : ''; } if (e.lastChild.textContent !== u) e.lastChild.textContent = u;
@@ -327,15 +339,15 @@ const NETZ = {
     const an = (id, f) => $(id).addEventListener('click', () => { Ton.init(); f(); }), merk = () => { OPT.netzName = this.name($('n-name').value); Ablage.setItem('rotfels_opt', JSON.stringify(OPT)); }; $('n-name').value = this.name(OPT.netzName); $('n-server').value = OPT.netzServer || (['localhost', '127.0.0.1'].includes(location.hostname) || location.hostname.endsWith('.localhost') ? 'localhost:8124' : '');
     an('b-netz', () => this.zeig()); an('n-rein', () => { merk(); this.verbinde(this.ein.url, { a: 'rein', c: this.ein.c }); });
     an('n-auf', () => { merk(); const u = this.adresse($('n-server').value), pw = $('n-pw').value; if (!u) return this.zeig('Trag die Adresse des Servers ein.'); OPT.netzServer = $('n-server').value.trim(); Ablage.setItem('rotfels_opt', JSON.stringify(OPT)); $('n-pw').value = ''; this.verbinde(u, { a: 'auf', pw }); });
-    an('n-selbst', () => { this.ein = null; this.zeig(); }); an('n-los', () => this.losreiten()); an('n-teil', () => this.teile()); an('n-zu', () => { if (this.ws || this.an) { this.trenne(); this.zeig('Du hast die Runde verlassen.'); } else MAIN.menuFenster(); });
+    an('n-selbst', () => { this.ein = null; this.zeig(); }); an('n-los', () => this.losreiten()); an('n-tal', () => this.losreiten(true)); an('n-teil', () => this.teile()); an('n-zu', () => { if (this.ws || this.an) { this.trenne(); this.zeig('Du hast die Runde verlassen.'); } else MAIN.menuFenster(); });
     addEventListener('hashchange', () => this.ausLink()); this.ausLink(); document.addEventListener('visibilitychange', () => this.sicht());
     /* Der Server meldet sich alle 10 Sekunden. Bleibt er still, ist die Leitung tot, auch wenn der Browser es noch nicht merkt */
     setInterval(() => { if (this.an && this.ws && !this.getrennt && !this.verdeckt() && Date.now() - this.hoert > 25e3) this.abbruch(); }, 5000);
   },
   zeig(t) {
     if (this.drin) return; UI.zeige('gemeinsam'); const alt = this.merk(); if (!this.ein && !this.an && alt) this.ein = { url: alt.url, c: alt.c }; const an = this.an, warte = !!this.ws && !an, e = this.ein, zurueck = !!(e && alt && alt.c === e.c), host = this.ich === this.wirt; if (an && this.getrennt) t = 'Verbindung verloren. Ich versuche es wieder …'; const z = (id, b) => ($(id).style.display = b ? '' : 'none');
-    $('n-info').textContent = t || (an ? (host ? 'Deine Runde ist offen. Schick den Link an deine Freunde und reite los, wenn alle da sind.' : 'Du bist dabei. Gleich geht es los, der Gastgeber startet.') : zurueck ? 'Du warst gerade in dieser Runde. Wenn sie noch läuft, bekommst du deinen Platz zurück.' : e ? `Du bist zu einer Runde auf ${new URL(e.url).host} eingeladen. Du reitest als ${STAND.wer(OPT.seite)}, das kannst du im Hauptmenü ändern.` : `Bis zu vier Freunde halten zusammen den Banditen stand. Du reitest als ${STAND.wer(OPT.seite)}, das kannst du im Hauptmenü ändern.`);
-    z('n-wer', !an && !warte); z('n-gast', !an && !warte && !e); z('n-rein', !an && !warte && e); z('n-selbst', !an && !warte && e); z('n-liste', an); z('n-teil', an && host); z('n-los', an && host); z('n-link', false); $('n-rein').textContent = zurueck ? 'Zurück in die Runde' : 'Mitspielen'; $('n-zu').textContent = this.ws || an ? (an ? 'Runde verlassen' : 'Abbrechen') : 'Zurück';
+    $('n-info').textContent = t || (an ? (host ? 'Deine Runde ist offen. Schick den Link an deine Freunde. Wenn alle da sind, wählst du: gegen Wellen von Banditen kämpfen oder frei durchs Tal reiten.' : 'Du bist dabei. Gleich geht es los, der Gastgeber startet.') : zurueck ? 'Du warst gerade in dieser Runde. Wenn sie noch läuft, bekommst du deinen Platz zurück.' : e ? `Du bist zu einer Runde auf ${new URL(e.url).host} eingeladen. Du reitest als ${STAND.wer(OPT.seite)}, das kannst du im Hauptmenü ändern.` : `Bis zu vier Freunde kämpfen zusammen gegen Banditen oder reiten frei durchs Tal. Du reitest als ${STAND.wer(OPT.seite)}, das kannst du im Hauptmenü ändern.`);
+    z('n-wer', !an && !warte); z('n-gast', !an && !warte && !e); z('n-rein', !an && !warte && e); z('n-selbst', !an && !warte && e); z('n-liste', an); z('n-teil', an && host); z('n-los', an && host); z('n-tal', an && host); z('n-link', false); $('n-rein').textContent = zurueck ? 'Zurück in die Runde' : 'Mitspielen'; $('n-zu').textContent = this.ws || an ? (an ? 'Runde verlassen' : 'Abbrechen') : 'Zurück';
     const L = $('n-liste'); L.textContent = ''; if (an) for (const [p, n] of [[this.ich, (this.name(OPT.netzName) || 'Spieler ' + this.ich) + ' (du)'], ...[...this.gast].map(([p, q]) => [p, q.name])].sort((a, b) => a[0] - b[0])) { const li = document.createElement('li'); li.textContent = n + (p === this.wirt ? ', Gastgeber' : '') + ((this.gast.get(p) || {}).getrennt ? ' (Verbindung verloren)' : ''); li.style.color = NETZFARBEN[p - 1]; L.append(li); }
   }
 };

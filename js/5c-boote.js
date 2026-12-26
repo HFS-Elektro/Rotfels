@@ -46,7 +46,7 @@ const BOOT = {
   },
   /* Schulterblick: wird aus Mensch.folge gerufen, Maße im Körper der Figur */
   figur(H, leib, ph, sitz) {
-    if (!this.pf) this.pf = this.paddel(); if (this.pf.parent !== leib) leib.add(this.pf); const q = this.dreh(ph), c = V3(0, sitz ? 1.2 : 1.12, -0.42); this.pf.visible = true; this.pf.position.copy(c); this.pf.quaternion.copy(q); for (const i of [0, 1]) { const s = i ? -1 : 1; armLoesen(H, i, V3(s * 0.27, 0, 0).applyQuaternion(q).add(c), this.hand(i, q), V3(s * 0.8, -1, 0.3)); }
+    const pf = H.paddel || (H.paddel = this.paddel()); if (pf.parent !== leib) leib.add(pf); const q = this.dreh(ph), c = V3(0, sitz ? 1.2 : 1.12, -0.42); pf.visible = true; pf.position.copy(c); pf.quaternion.copy(q); for (const i of [0, 1]) { const s = i ? -1 : 1; armLoesen(H, i, V3(s * 0.27, 0, 0).applyQuaternion(q).add(c), this.hand(i, q), V3(s * 0.8, -1, 0.3)); }
   },
 
   /* ---------- Fahren ---------- */
@@ -83,9 +83,10 @@ const BOOT = {
     if (this.akt && !P1.getaucht) add(this.akt.pos, 7.6, this.ART[this.akt.art].auf, () => this.auf()); if (!art || P1.schwimmt || W.hoehe(p.x, p.z) > 1.6 || (this.akt && this.akt.art === art && dist2d(this.akt.pos.x, this.akt.pos.z, p.x, p.z) < 18)) return;
     if (!(this.wT > G.t && this.wT < G.t + 1)) { this.wT = G.t + 0.3; this.w = this.wasser(art); } const o = this.w; if (o) add(V3(p.x + 2.2, p.y, p.z), 3, this.ART[art].lass, () => this.lass(art, o), 1);
   },
-  stell() { const b = this.akt, t = G.t; b.m.position.set(b.pos.x, WASSER + Math.sin(t * 1.3) * 0.03 + 0.02, b.pos.z); b.m.rotation.set(Math.sin(t * 1.1) * 0.012 + clamp(b.v, 0, 9) * 0.004, b.yaw, Math.sin(t * 0.9) * 0.018, 'YXZ'); },
+  stell() { const b = this.akt; this.wiege(b.m, b.pos.x, b.pos.z, b.yaw, b.v); },
+  wiege(m, x, z, yaw, v) { const t = G.t; m.position.set(x, WASSER + Math.sin(t * 1.3) * 0.03 + 0.02, z); m.rotation.set(Math.sin(t * 1.1) * 0.012 + clamp(v, 0, 9) * 0.004, yaw, Math.sin(t * 0.9) * 0.018, 'YXZ'); },
   update(dt) {
-    if (this.pf && !(P1.boot && P1.paddelt > 0.5)) this.pf.visible = false; if (this.akt) { if (!P1.boot) this.akt.v = 0; this.stell(); }
+    if (this.akt) { if (!P1.boot) this.akt.v = 0; this.stell(); }
     if ((this.ht = (this.ht || 0) - dt) < 0) { this.ht = 2; this.holz.forEach((k, i) => { if (!k.da && (k.t -= 2) <= 0 && dist2d(k.x, k.z, P1.pos.x, P1.pos.z) > 40) { k.da = true; this.holzStell(i); } }); }
   }
 };
