@@ -5,7 +5,7 @@ const STAND = {
   seite: 'https://hfs-elektro.github.io/Rotfels/', neu: null,
   init() {
     const an = (id, f) => $(id).addEventListener('click', f); an('b-stand', () => this.zeig()); an('t-link', () => this.teilen()); an('t-datei', () => this.sichern()); an('t-laden', () => $('t-wahl').click()); an('t-alt', () => this.zurueck()); an('t-ja', () => this.nimm()); an('t-nein', () => { this.neu = null; this.zeig(); });
-    $('t-wahl').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 200000) return this.sag('Das ist kein Spielstand von Rotfels.'); this.frage(await f.text()); });
+    $('t-wahl').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 200000) return this.sag('Das ist kein Spielstand von Red Rock.'); this.frage(await f.text()); });
     addEventListener('hashchange', () => this.ausLink()); this.ausLink();
   },
   schluessel: s => (s === 'indianer' ? 'rotfels_spiel_indianer' : 'rotfels_spiel'),
@@ -28,15 +28,15 @@ const STAND = {
   },
   async link() { const web = location.protocol === 'https:' ? location.origin + location.pathname : this.seite; return web + '#stand=' + (await this.packe(this.paket())); },
   async teilen() {
-    const url = await this.link(); if (TOUCH.an && navigator.share) { try { await navigator.share({ title: 'Rotfels', text: 'Spiel ab meinem Spielstand weiter:', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const url = await this.link(); if (TOUCH.an && navigator.share) { try { await navigator.share({ title: 'Red Rock', text: 'Spiel ab meinem Spielstand weiter:', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(url); this.sag('Link kopiert. Schick ihn deinen Freunden: Wer ihn öffnet, spielt ab deinem Stand weiter.'); } catch (e) { const f = $('t-feld'); f.style.display = ''; f.value = url; f.select(); this.sag('Kopiere diesen Link und schick ihn deinen Freunden:'); }
   },
-  sichern() { const d = Mission.stand(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([this.paket()], { type: 'application/json' })); a.download = `Rotfels-${this.wer(OPT.seite)}-${d.nr < MISSIONEN.length ? 'Mission-' + (d.nr + 1) : 'Freies-Spiel'}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); this.sag('Die Datei liegt bei deinen Downloads.'); },
+  sichern() { const d = Mission.stand(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([this.paket()], { type: 'application/json' })); a.download = `Red-Rock-${this.wer(OPT.seite)}-${d.nr < MISSIONEN.length ? 'Mission-' + (d.nr + 1) : 'Freies-Spiel'}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); this.sag('Die Datei liegt bei deinen Downloads.'); },
   async ausLink() {
     const m = location.hash.match(/^#stand=([dj][\w-]+)$/); if (!m) return; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} let t = ''; try { t = await this.entpacke(m[1]); } catch (e) {}
     if (G.modus !== 'menu') return UI.meldung('Einen Spielstand kannst du nur im Hauptmenü laden'); this.frage(t);
   },
-  frage(t) { let n = null; try { n = this.pruefe(JSON.parse(t)); } catch (e) {} this.neu = n; this.zeig(n ? '' : 'Das ist kein Spielstand von Rotfels, oder er ist beschädigt.'); },
+  frage(t) { let n = null; try { n = this.pruefe(JSON.parse(t)); } catch (e) {} this.neu = n; this.zeig(n ? '' : 'Das ist kein Spielstand von Red Rock, oder er ist beschädigt.'); },
   nimm() { const n = this.neu, k = this.schluessel(n.seite), alt = Ablage.getItem(k); if (alt) Ablage.setItem(k + '_alt', alt); Ablage.setItem(k, JSON.stringify(n.stand)); this.neu = null; MAIN.seite(n.seite); this.zeig('Übernommen. Im Hauptmenü geht es mit „Weiterspielen“ los.'); },
   /* tauscht, damit nichts verloren geht */
   zurueck() { const k = this.schluessel(OPT.seite), alt = Ablage.getItem(k + '_alt'), jetzt = Ablage.getItem(k); if (!alt) return; Ablage.setItem(k, alt); if (jetzt) Ablage.setItem(k + '_alt', jetzt); MAIN.menuNeu(); this.zeig('Getauscht: ' + this.kurz(OPT.seite, Mission.stand())); },

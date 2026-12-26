@@ -29,7 +29,7 @@ const WRAD = {
   wurf(r) { const L = Object.keys(WURF); P1.wurf = L[(L.indexOf(P1.wurf) + (r > 0 ? 1 : L.length - 1)) % L.length]; Ton.play('klick'); this.zeig(); },
   zeig() {
     document.querySelectorAll('.r-feld').forEach((b, i) => b.classList.toggle('an', i === this.w)); const [k, z] = this.L[this.w], w = P1.werte(k), m = P1.mun[w.munition] || 0;
-    $('r-info').innerHTML = `<b>${w.name}${this.zwei(k, z) ? ' ×2' : ''}</b><span class="${P1.mag[k] + m ? '' : 'fehlt'}">${P1.mag[k]} geladen, ${m} dabei</span>` + (TOUCH.an ? '' : `<i>Taste ${w.taste}</i>`); $('r-wurf').innerHTML = `Werfen: ${WURF[P1.wurf].name} (${P1.inv[P1.wurf] || 0})<i>${TOUCH.an ? 'Antippen wechselt' : 'Mausrad wechselt'}</i>`;
+    $('r-info').innerHTML = `<b>${w.name}${this.zwei(k, z) ? ' ×2' : ''}</b><span class="${P1.mag[k] + m ? '' : 'fehlt'}">${w.nah ? 'Braucht keine Munition' : `${P1.mag[k]} geladen, ${m} dabei`}</span>` + (TOUCH.an ? '' : `<i>Taste ${w.taste}</i>`); $('r-wurf').innerHTML = `Werfen: ${WURF[P1.wurf].name} (${P1.inv[P1.wurf] || 0})<i>${TOUCH.an ? 'Antippen wechselt' : 'Mausrad wechselt'}</i>`;
   },
   /* Bilder einmal beim Öffnen zeichnen, unmittelbar vor dem Weltbild */
   bild() { if (!this.neu) return; this.neu = false; document.querySelectorAll('.r-feld canvas').forEach((c, i) => SCHAU.foto(c, this.L[i][0], this.zwei(...this.L[i]))); }

@@ -11,12 +11,15 @@ const WAFFEN = {
   gewehr: { name: 'Repetiergewehr', taste: 3, dmg: 58, takt: 0.72, mag: 12, laden: 2.7, streu: 0.005, ruck: 0.05, reichw: 260, munition: 'gew', sound: 'gewehr', max: 72, lang: true, hebel: true, zoom: 2.2, visier: 0.108 },
   flinte: { name: 'Doppelflinte', taste: 4, dmg: 19, kugeln: 10, takt: 0.42, mag: 2, laden: 2.1, streu: 0.048, ruck: 0.11, reichw: 60, munition: 'schrot', sound: 'flinte', max: 30, lang: true, zoom: 1.4, visier: 0.094 },
   sharps: { name: 'Sharps-Büffelgewehr', taste: 5, dmg: 190, takt: 0.5, mag: 1, laden: 1.9, streu: 0.0015, ruck: 0.13, reichw: 420, munition: 'sharps', sound: 'sharps', max: 24, lang: true, zoom: 2.6, visier: 0.11 },
-  bogen: { name: 'Bogen', taste: 6, dmg: 72, takt: 0.3, mag: 1, laden: 0.55, streu: 0.006, ruck: 0.006, reichw: 90, munition: 'pfeil', sound: 'sehne', max: 24, lang: true, zoom: 1.6, visier: 0.062, still: true }
+  bogen: { name: 'Bogen', taste: 6, dmg: 72, takt: 0.3, mag: 1, laden: 0.55, streu: 0.006, ruck: 0.006, reichw: 90, munition: 'pfeil', sound: 'sehne', max: 24, lang: true, zoom: 1.6, visier: 0.062, still: true },
+  /* Vom Raumschiff (6c-portale.js). strahl = Farbe des Schusses, auto = Taste halten, nah = Hiebwaffe ohne Munition */
+  blaster: { name: 'Blaster', taste: 7, dmg: 46, takt: 0.17, mag: 24, laden: 1.2, streu: 0.005, ruck: 0.012, reichw: 300, munition: 'zelle', sound: 'blaster', max: 96, zoom: 1.7, visier: 0.105, strahl: 0x46e6ff, auto: true },
+  schwert: { name: 'Laserschwert', taste: 8, dmg: 160, takt: 0.42, mag: 1, laden: 1, streu: 0.002, ruck: 0, reichw: 3, munition: 'keine', sound: 'schwung', max: 0, zoom: 1.02, visier: 0.1, nah: true }
 };
 const _waffenCache = {};
 function waffenModell(art) {
   if (!_waffenCache[art]) {
-    const s = new Batch(), w = new Batch(), h = new Batch(), C = (r, l, n = 14) => new THREE.CylinderGeometry(r, r, l, n), blau = 0x3b3835, dunkel = 0x1f1d1c, messing = 0xb98f4a, holz = 0x6e3d20, q = Math.PI / 2;
+    const s = new Batch(), w = new Batch(), h = new Batch(), l = new Batch(), C = (r, l, n = 14) => new THREE.CylinderGeometry(r, r, l, n), blau = 0x3b3835, dunkel = 0x1f1d1c, messing = 0xb98f4a, holz = 0x6e3d20, q = Math.PI / 2;
     const kolben = () => w.add(loft([[0, 0.035, 0.04, 0.017, 0.028], [0, 0.01, 0.12, 0.017, 0.024], [0, -0.018, 0.2, 0.019, 0.038], [0, -0.035, 0.32, 0.021, 0.058], [0, -0.04, 0.41, 0.021, 0.064]], 14), holz) && s.add(new THREE.BoxGeometry(0.04, 0.126, 0.008), dunkel, 0, -0.04, 0.415);
     if (art === 'revolver' || art === 'lightning') {
       const L = art === 'revolver' ? 0.19 : 0.125, blau = art === 'revolver' ? 0x3b3835 : 0xa9adb3, holz = art === 'revolver' ? 0x6e3d20 : 0x1c1613, vz = -0.085 - L + 0.012;
@@ -37,17 +40,28 @@ function waffenModell(art) {
       const arm = k => loft([[0, 0, -0.4, 0.015, 0.012], [0, k * 0.1, -0.405, 0.014, 0.009], [0, k * 0.25, -0.39, 0.0145, 0.007], [0, k * 0.4, -0.35, 0.012, 0.006], [0, k * 0.5, -0.3, 0.009, 0.005], [0, k * 0.56, -0.285, 0.006, 0.005], [0, k * 0.575, -0.29, 0.002, 0.002]], 12, UPV);
       w.add(arm(1), 0x8a5a32).add(arm(-1), 0x8a5a32); for (const [y, f, l] of [[0, 0x6a2a1c, 0.11], [0.3, 0xd8c8a0, 0.02], [-0.3, 0xd8c8a0, 0.02], [0.33, 0x2c6a72, 0.016], [-0.33, 0x2c6a72, 0.016]]) w.add(new THREE.CylinderGeometry(0.0165, 0.0165, l, 12), f, 0, y, y ? -0.373 : -0.401, y ? Math.sign(y) * 0.2 : 0);
       h.add(C(0.0042, 0.62, 8), 0xc8ac78, 0.016, 0.012, -0.31, q).add(new THREE.ConeGeometry(0.0085, 0.03, 4), 0x3a3a3c, 0.016, 0.012, -0.633, -q, 0, 0, 1, 1, 1); for (let i = 0; i < 3; i++) h.add(new THREE.BoxGeometry(0.0015, 0.017, 0.075), i ? 0x6a2a1c : 0xe8e0d0, 0.016 + Math.sin(i * 2.094) * 0.011, 0.012 + Math.cos(i * 2.094) * 0.011, -0.05, 0, 0, -i * 2.094);
+    } else if (art === 'blaster') {
+      const hell = 0xc9ced4, grau = 0x4c5158, L = (l.add.bind(l)), cy = 0x46e6ff;
+      s.add(new THREE.SphereGeometry(1, 20, 14), hell, 0, 0.048, 0.034, 0, 0, 0, 0.0222, 0.0343, 0.017).add(loft([[0, 0.048, 0.036, 0.0215, 0.0335], [0, 0.048, 0.03, 0.022, 0.034], [0, 0.048, -0.1, 0.023, 0.035], [0, 0.05, -0.15, 0.017, 0.024]], 16, { sub: 2 }), hell).add(C(0.0135, 0.15, 18), grau, 0, 0.052, -0.21, q).add(C(0.0185, 0.022, 18), hell, 0, 0.052, -0.282, q).add(C(0.018, 0.012, 18), hell, 0, 0.052, -0.19, q).add(C(0.018, 0.012, 18), hell, 0, 0.052, -0.225, q);
+      s.add(C(0.011, 0.13, 14), grau, 0, 0.0155, -0.12, q).add(new THREE.BoxGeometry(0.01, 0.014, 0.1), dunkel, 0, 0.0855, -0.05).add(new THREE.TorusGeometry(0.02, 0.0028, 6, 16), grau, 0, -0.004, -0.035, 0, q); for (const x of [-0.009, 0.009]) s.add(new THREE.BoxGeometry(0.003, 0.02, 0.006), dunkel, x, 0.1, 0.005); s.add(new THREE.BoxGeometry(0.003, 0.034, 0.006), dunkel, 0, 0.087, -0.282);
+      w.add(loft([[0, 0.03, 0.018, 0.013, 0.02], [0, -0.01, 0.035, 0.0145, 0.02], [0, -0.05, 0.05, 0.016, 0.022], [0, -0.085, 0.056, 0.018, 0.026], [0, -0.095, 0.056, 0.012, 0.02]], 14, UPV), 0x24272c);
+      for (const x of [-1, 1]) L(new THREE.BoxGeometry(0.002, 0.007, 0.1), cy, x * 0.0232, 0.052, -0.045); L(C(0.0145, 0.005, 18), cy, 0, 0.052, -0.207, q); L(C(0.0075, 0.004, 14), 0xe8ffff, 0, 0.052, -0.2935, q); L(new THREE.SphereGeometry(0.0024, 10, 8), 0xff5a3a, 0, 0.105, -0.279); L(C(0.0118, 0.03, 14), cy, 0, 0.0155, -0.12, q);
+    } else if (art === 'schwert') {
+      /* Griff und Klinge stehen auf der y-Achse, die Klinge zeigt nach oben */
+      s.add(new THREE.CylinderGeometry(0.0165, 0.0165, 0.2, 20), 0xb9bec4, 0, -0.03, 0).add(new THREE.CylinderGeometry(0.0205, 0.0175, 0.03, 20), 0x8a9098, 0, 0.078, 0).add(new THREE.CylinderGeometry(0.0205, 0.0205, 0.014, 20), 0x8a9098, 0, -0.132, 0).add(new THREE.BoxGeometry(0.012, 0.05, 0.012), 0xb98f4a, 0, 0.03, -0.018); for (let i = 0; i < 5; i++) w.add(new THREE.CylinderGeometry(0.0185, 0.0185, 0.009, 18), 0x1c1d20, 0, -0.115 + i * 0.02, 0);
+      l.add(new THREE.CylinderGeometry(0.0085, 0.0105, 0.95, 12), 0xf2fbff, 0, 0.57, 0).add(new THREE.SphereGeometry(0.0085, 12, 8), 0xf2fbff, 0, 1.045, 0).add(new THREE.SphereGeometry(0.0035, 8, 6), 0xff3a2a, 0, 0.03, -0.025);
     } else {
       s.add(C(0.0155, 0.78, 8), blau, 0, 0.056, -0.55, q).add(loft([[0, 0.032, 0.03, 0.0147, 0.033], [0, 0.032, 0.018, 0.021, 0.044], [0, 0.032, -0.143, 0.021, 0.044], [0, 0.032, -0.155, 0.016800000000000002, 0.0352]], 16, { sub: 2 }), 0x5a5048).add(loft([[0.023, 0.03, 0.0, 0.003, 0.008], [0.023, 0.05, 0.01, 0.003, 0.006], [0.022, 0.06, 0.024, 0.0035, 0.0035]], 8, UPV), 0x4a4038).add(new THREE.BoxGeometry(0.0034, 0.04, 0.012), dunkel, 0, 0.0895, -0.92).add(new THREE.SphereGeometry(0.0031, 10, 8), 0xfff0c0, 0, 0.1068, -0.915).add(new THREE.BoxGeometry(0.024, 0.01, 0.02), dunkel, 0, 0.0755, -0.24).add(new THREE.BoxGeometry(0.0024, 0.032, 0.004), dunkel, -0.0095, 0.0945, -0.24).add(new THREE.BoxGeometry(0.0024, 0.032, 0.004), dunkel, 0.0095, 0.0945, -0.24).add(new THREE.TorusGeometry(0.026, 0.0035, 6, 16), dunkel, 0, -0.018, -0.03, 0, q, 0, 1, 1, 1.4);
       w.add(loft([[0, 0.032, -0.15, 0.022, 0.026], [0, 0.034, -0.35, 0.022, 0.025], [0, 0.04, -0.52, 0.017, 0.02]], 14), holz); kolben();
     }
-    _waffenCache[art] = { s: s.p.length ? s.geometry() : null, w: w.geometry(), h: h.p.length ? h.geometry() : null };
+    _waffenCache[art] = { s: s.p.length ? s.geometry() : null, w: w.geometry(), h: h.p.length ? h.geometry() : null, l: l.p.length ? l.geometry() : null };
   }
   const c = _waffenCache[art], g = new THREE.Group(), m = (geo, mat) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; g.add(q); return q; };
   if (c.s) g.mS = m(c.s, M.stahl); g.mW = m(c.w, M.schaft); if (art === 'bogen') return bogenTeile(g, m, c); if (c.h) { g.teil = m(c.h, M.stahl); if (art === 'revolver' || art === 'lightning') g.teil.position.set(0, 0.04, -0.045); }
   if (art === 'sharps' || art === 'gewehr') { const z = new Batch(); z.add(new THREE.CylinderGeometry(0.0135, 0.0135, 0.42, 14), 0xa8803e, 0, 0.108, -0.15, Math.PI / 2); for (const k of [-0.32, 0.02]) z.add(new THREE.BoxGeometry(0.014, 0.035, 0.012), 0x2a2b30, 0, 0.088, k); g.rohr = m(z.geometry(), M.stahl); g.rohr.visible = false; }
-  g.art = art; g.muendung = V3(0, 0.055, { revolver: -0.29, lightning: -0.225, gewehr: -0.76, flinte: -0.75, sharps: -0.96 }[art]);
-  g.griffR = V3(0.005, -0.035, 0.04); g.griffL = art === 'revolver' || art === 'lightning' ? null : V3(-0.01, 0.005, art === 'sharps' ? -0.28 : -0.24);
+  if (c.l) { g.glut = m(c.l, M.licht); g.glut.castShadow = false; } if (art === 'schwert') { g.schein = [[0.019, 0.5], [0.036, 0.2]].map(([r, a]) => { const k = m(new THREE.CapsuleGeometry(r, 0.95, 6, 14), M['schein' + a] || (M['schein' + a] = new THREE.MeshBasicMaterial({ color: 0x2f8cff, transparent: true, opacity: a, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }))); k.position.y = 0.57; k.castShadow = false; return k; }); g.art = art; g.muendung = V3(0, 0.6, 0); g.griffR = V3(0.004, -0.025, 0.004); g.griffL = null; return g; }
+  g.art = art; g.muendung = V3(0, 0.055, { blaster: -0.3, revolver: -0.29, lightning: -0.225, gewehr: -0.76, flinte: -0.75, sharps: -0.96 }[art]);
+  g.griffR = V3(0.005, -0.035, 0.04); g.griffL = art === 'revolver' || art === 'lightning' || art === 'blaster' ? null : V3(-0.01, 0.005, art === 'sharps' ? -0.28 : -0.24);
   return g;
 }
 
@@ -120,6 +134,13 @@ function menschTeile(id) {
   b = neu('wade'); b.add(vloft([[0.03, 0.03, 0.03], [0, 0.057, 0.06], [-0.1, 0.055, 0.062]], 12), p.hose).add(vloft([[-0.07, 0.07, 0.075], [-0.12, 0.066, 0.074], [-0.27, 0.047, 0.05], [-0.36, 0.045, 0.054], [-0.42, 0.042, 0.055]], 12), p.stiefel).add(loft([[0, -0.4, 0.062, 0.034, 0.04], [0, -0.405, 0, 0.043, 0.046], [0, -0.42, -0.1, 0.045, 0.034], [0, -0.43, -0.17, 0.034, 0.024], [0, -0.435, -0.2, 0.012, 0.012]], 12), p.stiefel).add(box(0.066, 0.05, 0.055), 0x1c120b, 0, -0.445, 0.05).add(new THREE.TorusGeometry(0.02, 0.004, 5, 10), 0xa09078, 0, -0.4, 0.09, 0, Math.PI / 2);
   for (const k in T) T[k] = T[k].geometry(); return (_menschCache[id] = T);
 }
+/* Laserschwert in der Hand der Figur: a = Abwehrhaltung 0..1, t = Fortschritt des Hiebs 0..1, R = Richtung */
+const _sb = V3(), _sp = V3();
+function schwertHalt(w, a, t, R) {
+  w.position.set(lerp(0.27, 0.12, a), lerp(-0.08, 0.2, a), lerp(-0.16, -0.38, a)); _sb.set(lerp(0.42, -0.45, a), lerp(0.84, 0.9, a), lerp(-0.4, -0.18, a)).normalize();
+  if (t > 0) { const e = smooth(0.05, 0.75, t), k = smooth(0, 0.12, t) * smooth(1, 0.78, t), g = lerp(1.35, -1.25, e) * R; w.position.lerp(_sp.set(0.1 + Math.sin(g) * 0.26, 0.24 + (R > 0 ? 0.12 : 0) * (1 - e), -0.4), k); _sb.lerp(_sp.set(Math.sin(g), lerp(0.75, -0.25, e) * (R > 0 ? 1 : 0.5), -Math.cos(g) - 0.15).normalize(), k).normalize(); }
+  w.quaternion.setFromUnitVectors(YA, _sb); w.updateMatrix();
+}
 const NEGY = V3(0, -1, 0);
 function armIK(ob, un, schulter, ziel, pol, L1 = 0.29, L2 = 0.3) {
   const d = V3().subVectors(ziel, schulter), len = clamp(d.length(), 0.12, L1 + L2 - 0.005); d.normalize();
@@ -160,7 +181,7 @@ class Mensch {
       const r = s.lade || 0, p = (s.pitch || 0) + rx, kick = (this.kick = damp(this.kick || 0, 0, 12, dt));
       const bg = w.spann; if (bg) w.spann(a, r < 0.1); const ruhe = bg ? [0.1, 0.1, -0.02, -0.3, 0.5] : lang ? [0.12, 0.13, -0.22, -0.55, 0.75] : [0.25, -0.13, -0.08, -1.25, 0], ziel = bg ? [0.0, 0.42 + Math.sin(p) * 0.2, -0.1, p, 0] : lang ? [0.1, 0.4 + Math.sin(p) * 0.2, -0.29, p, 0] : [0.09, 0.42 + Math.sin(p) * 0.42, -0.46 * Math.cos(p) - 0.03, p, 0];
       const q = ruhe.map((x, i) => lerp(x, ziel[i], a)); w.position.set(q[0], q[1] + Math.abs(sw) * 0.02 - r * 0.08, q[2] + kick * 0.09); w.rotation.set(q[3] + kick * 0.35 - r * (bg ? 0.1 : 0.5), q[4], bg ? lerp(-1.15, -0.3, a) : 0); w.updateMatrix(); w.visible = !s.ohneWaffe;
-      if (!s.ohneWaffe) { armIK(this.oa[0], this.ua[0], this.oa[0].position, w.griffR.clone().applyMatrix4(w.matrix), V3(0.6, -1, 0.35)); if (lang) armIK(this.oa[1], this.ua[1], this.oa[1].position, r > 0.1 ? V3(0.02, 0.2, -0.24 + Math.sin(this.lz = (this.lz || 0) + dt * 14) * 0.05) : w.griffL.clone().applyMatrix4(w.matrix), V3(-0.5, -1, 0.2)); }
+      if (w.art === 'schwert') schwertHalt(w, a, this.schwung || 0, this.schwR || 1); if (!s.ohneWaffe) { armIK(this.oa[0], this.ua[0], this.oa[0].position, w.griffR.clone().applyMatrix4(w.matrix), V3(0.6, -1, 0.35)); if (lang) armIK(this.oa[1], this.ua[1], this.oa[1].position, r > 0.1 ? V3(0.02, 0.2, -0.24 + Math.sin(this.lz = (this.lz || 0) + dt * 14) * 0.05) : w.griffL.clone().applyMatrix4(w.matrix), V3(-0.5, -1, 0.2)); }
       const w2 = this.waffe2; if (w2) { const k2 = (this.kick2 = damp(this.kick2 || 0, 0, 12, dt)); w2.visible = w.visible; w2.position.set(-q[0], q[1] + Math.abs(sw) * 0.02 - r * 0.08, q[2] + k2 * 0.09); w2.rotation.set(q[3] + k2 * 0.35 - r * 0.5, -q[4], 0); w2.updateMatrix(); }
     }
     const frei = i => { this.oa[i].rotation.set((i ? sw : -sw) * 0.85 + (s.sitz ? 0.6 : 0.05), 0, (i ? -1 : 1) * 0.12); this.ua[i].rotation.set(0.25 + A * 0.6 + (s.sitz ? 0.6 : 0), 0, 0); };

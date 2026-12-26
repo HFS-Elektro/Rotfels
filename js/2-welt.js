@@ -143,6 +143,7 @@ function baueMaterialien() {
   M.fell = std({ ...TEX.fur, vertexColors: true, roughness: 0.72, normalScale: N(0.35) });
   M.stahl = std({ color: 0xffffff, vertexColors: true, roughness: 0.32, metalness: 0.92 });
   M.schaft = std({ ...TEX.wood, vertexColors: true, roughness: 0.42, normalScale: N(0.25) });
+  M.licht = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false });
   M.schwarz = new THREE.MeshBasicMaterial({ color: 0x050403 });
 }
 const wind = { value: 0 };

@@ -302,8 +302,8 @@ const Ton = {
   },
   play(name, pos) {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const far = { schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25, platsch: 22, falke: 45, knurr: 14 }[name] || 9;
-    const wet = { schuss: 0.5, leicht: 0.45, gewehr: 0.6, flinte: 0.6, sharps: 0.8, bumm: 0.9, heulen: 0.9, falke: 0.6, wiehern: 0.4, pfiff: 0.4, pfeife: 0.7 }[name] || 0;
+    const far = { blaster: 45, abwehr: 25, robo: 30, robotod: 35, schwung: 12, tor: 20, schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25, platsch: 22, falke: 45, knurr: 14 }[name] || 9;
+    const wet = { blaster: 0.3, portal: 0.8, robotod: 0.3, schuss: 0.5, leicht: 0.45, gewehr: 0.6, flinte: 0.6, sharps: 0.8, bumm: 0.9, heulen: 0.9, falke: 0.6, wiehern: 0.4, pfiff: 0.4, pfeife: 0.7 }[name] || 0;
     const o = this.out(pos, far, wet); if (!o) return;
     switch (name) {
       case 'schuss': this.rausch(o, 0.05, 'highpass', 1800, 900, 0.9); this.rausch(o, 0.22, 'lowpass', 3200, 180, 1.1); this.ton(o, 'sine', 170, 42, 0.16, 0.9); break;
@@ -313,6 +313,15 @@ const Ton = {
       case 'flinte': this.rausch(o, 0.08, 'highpass', 900, 500, 1); this.rausch(o, 0.42, 'lowpass', 2000, 90, 1.6); this.ton(o, 'sine', 110, 28, 0.28, 1.4); break;
       case 'sharps': this.rausch(o, 0.07, 'highpass', 1400, 600, 1.1); this.rausch(o, 0.55, 'lowpass', 2400, 70, 1.7); this.ton(o, 'sine', 120, 26, 0.35, 1.5); break;
       case 'bumm': this.rausch(o, 1.5, 'lowpass', 1500, 40, 2.4); this.ton(o, 'sine', 90, 20, 0.9, 2); this.rausch(o, 0.2, 'highpass', 800, 300, 0.7); break;
+      case 'blaster': { const f = rand(0.92, 1.08); this.ton(o, 'sawtooth', 1900 * f, 190, 0.17, 0.3); this.ton(o, 'square', 1250 * f, 130, 0.12, 0.14); this.rausch(o, 0.05, 'highpass', 3000, 1500, 0.35); break; }
+      case 'schwung': { const f = rand(0.9, 1.12); this.ton(o, 'sawtooth', 95 * f, 210 * f, 0.16, 0.26); this.ton(o, 'sawtooth', 205 * f, 88 * f, 0.24, 0.24, 0.13); this.rausch(o, 0.3, 'bandpass', 500, 1300, 0.3, 0, 1.5); break; }
+      case 'schwertan': this.ton(o, 'sawtooth', 60, 125, 0.4, 0.3); this.ton(o, 'sine', 300, 1400, 0.22, 0.12); this.rausch(o, 0.35, 'bandpass', 900, 3200, 0.3, 0, 1.4); break;
+      case 'abwehr': this.rausch(o, 0.14, 'bandpass', 3400, 1300, 0.8, 0, 1.5); this.ton(o, 'square', 420, 120, 0.12, 0.2); this.ton(o, 'sine', 2300, 1500, 0.18, 0.1); break;
+      case 'robo': for (let i = 0; i < 3; i++) this.ton(o, 'square', pick([620, 780, 930, 1240]), pick([620, 780, 930]), 0.07, 0.09, i * 0.09); break;
+      case 'robotod': this.ton(o, 'square', 700, 60, 0.6, 0.18); this.rausch(o, 0.5, 'bandpass', 2600, 300, 0.6, 0, 1.2); break;
+      case 'portal': this.ton(o, 'sine', 60, 420, 1.4, 0.5); this.ton(o, 'triangle', 240, 1300, 1.3, 0.16, 0.1); this.rausch(o, 1.5, 'bandpass', 300, 3600, 0.6, 0, 1); break;
+      case 'tor': this.rausch(o, 0.5, 'bandpass', 500, 1500, 0.6, 0, 1); this.ton(o, 'sine', 90, 60, 0.4, 0.4); this.rausch(o, 0.08, 'lowpass', 900, 200, 0.7, 0.42); break;
+      case 'summ': this.ton(o, 'sine', 82, 80, 1.3, 0.3); this.ton(o, 'triangle', 164, 167, 1.3, 0.09); break;
       case 'klick': this.rausch(o, 0.03, 'bandpass', 3800, 2500, 0.5, 0, 3); break;
       case 'laden': this.rausch(o, 0.04, 'bandpass', 2600, 1800, 0.5, 0, 4); this.ton(o, 'triangle', 1900, 1200, 0.05, 0.12, 0.03); break;
       case 'hebel': this.rausch(o, 0.05, 'bandpass', 1900, 1400, 0.6, 0, 3); this.rausch(o, 0.05, 'bandpass', 2700, 2000, 0.7, 0.14, 3); break;
@@ -361,6 +370,7 @@ const Ton = {
     if (!this.ctx || !this.musicOn || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime; if (t < this.nextNote) return;
     const A = 110, moll = [0, 3, 5, 7, 10, 12, 15, 17], hz = k => A * 2 ** (k / 12);
+    if (PORTAL.innen && this.combat <= 0.3) { const k = pick([0, 3, 7, 10, 14]); this.ton(this.music, 'sine', hz(k + 12), hz(k + 12), 2.6, 0.3); this.ton(this.music, 'triangle', hz(k - 12) * 1.004, hz(k - 12), 3.4, 0.22); this.nextNote = t + rand(1.4, 3); return; }
     if (this.combat > 0.3) {
       const step = this.step = ((this.step || 0) + 1) % 16, bass = [0, 0, -2, -4][Math.floor((this.bar || 0) / 2) % 4];
       if (step === 0) this.bar = (this.bar || 0) + 1;
