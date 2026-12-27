@@ -34,10 +34,12 @@ const BORD = {
 
   /* ---------- Betreten und Verlassen (aus NETZ.start und MAIN.raeumen) ---------- */
   start(V) {
-    const P = PORTALE.raumschiff; this.weg(); this.an = true; this.da = false; this.unten = 0; this.S = this.leer(); this.v = { sch: null, lauf: 0, kern: 0, ph: 0 }; this.cover = W.cover; PORTAL.innen = P; PORTAL.hin(P.welt(), P); for (const t of SCHIFF.tueren) { t.k = 0; t.c.off = false; SCHIFF.stell(t); }
+    this.rein(); this.da = false; this.unten = 0; this.S = this.leer(); this.v = { sch: null, lauf: 0, kern: 0, ph: 0 };
     /* Seite des Gastgebers neu geladen, sonst niemand da: am selben Schritt weiter */
     if (NETZ.host) { if (V) this.S.sch = clamp(V.sch | 0, 0, BORDSCHRITTE.length - 1); this.beginne(); this.da = true; } this.stand(); this.platz(); UI.gross('Das fremde Schiff', 'Kommt gemeinsam wieder nach Hause');
   },
+  /* nur an Bord gehen, ohne die Schritte; so nutzt es auch das Gefecht (7j-gefecht.js) */
+  rein() { const P = PORTALE.raumschiff; this.weg(); this.an = true; this.cover = W.cover; PORTAL.innen = P; PORTAL.hin(P.welt(), P); for (const t of SCHIFF.tueren) { t.k = 0; t.c.off = false; SCHIFF.stell(t); } },
   weg() { if (!this.an) return; this.an = this.da = false; SCHIFF.aus(); PORTAL.innen = null; W.cover = this.cover; PORTAL.heim(); },
   /* Jeder steht neben den anderen am Anfang des Schritts */
   platz() { const [x, z, yaw] = SCHIFFSCHRITTE[this.S.sch].cp, q = [0, 1.2, -1.2, 2.4, -2.4][(NETZ.ich || 1) - 1], p = SCHIFF.p(x + Math.cos(yaw) * q, 0, z - Math.sin(yaw) * q); W.schieben(p, 0.4); P1.pos.copy(p); P1.vel.set(0, 0, 0); P1.vy = 0; P1.luft = P1.duck = false; P1.yaw = yaw; P1.pitch = 0; P1.schwimmt = P1.getaucht = false; },

@@ -51,7 +51,7 @@ const AUTO = {
   /* Modell und Zylinder an die aktuelle Stelle setzen */
   stelle(a) {
     a.m.position.copy(a.pos); a.m.rotation.set(a.neig, a.yaw, a.roll, 'YXZ'); const s = Math.sin(a.yaw), c = Math.cos(a.yaw);
-    for (const k of a.cols) { k.x = a.pos.x - s * k.k; k.z = a.pos.z - c * k.k; k.y0 = a.pos.y - 0.2; k.y1 = a.pos.y + a.A.dach - 0.06; const L = [], i1 = Math.floor((k.x + k.r) / 16), j1 = Math.floor((k.z + k.r) / 16); for (let i = Math.floor((k.x - k.r) / 16); i <= i1; i++) for (let j = Math.floor((k.z - k.r) / 16); j <= j1; j++) L.push(i * 1000 + j); if (L.length !== k.zellen.length || L.some((q, i) => q !== k.zellen[i])) this.umtragen(k, L); }
+    for (const k of a.cols) { k.x = a.pos.x - s * k.k; k.z = a.pos.z - c * k.k; k.y0 = a.pos.y - 0.2; k.y1 = a.pos.y + (a.voll ? a.A.gurt + 0.05 : a.A.dach - 0.06); /* voll: in der Runde sitzt jemand darin, dann gehen Schüsse durch die Fenster */ const L = [], i1 = Math.floor((k.x + k.r) / 16), j1 = Math.floor((k.z + k.r) / 16); for (let i = Math.floor((k.x - k.r) / 16); i <= i1; i++) for (let j = Math.floor((k.z - k.r) / 16); j <= j1; j++) L.push(i * 1000 + j); if (L.length !== k.zellen.length || L.some((q, i) => q !== k.zellen[i])) this.umtragen(k, L); }
     for (const r of a.raeder) r.rotation.set(-a.dreh, r.vorn ? -a.lenk : 0, 0);
   },
   tempo(a) { return Math.hypot(a.vx, a.vz); },
@@ -76,24 +76,26 @@ const AUTO = {
   ramme(a, o) {
     let best = 0, bx = 0, bz = 0, ka = 0, ko = 0; const pk = (q, k) => [q.pos.x - Math.sin(q.yaw) * k, q.pos.z - Math.cos(q.yaw) * k];
     for (const c of a.cols) for (const e of o.cols) { const [x, z] = pk(a, c.k), [u, w] = pk(o, e.k), d = dist2d(x, z, u, w), t = c.r + e.r - d; if (t > best && d > 0.01) { best = t; bx = (x - u) / d; bz = (z - w) / d; ka = c.k; ko = e.k; } } if (!best) return 0;
-    const fest = o.pf && !o.tot, m = fest ? 1 : 0.5; a.pos.x += bx * best * m; a.pos.z += bz * best * m; if (!fest) { o.pos.x -= bx * best * 0.5; o.pos.z -= bz * best * 0.5; } const vn = (a.vx - o.vx) * bx + (a.vz - o.vz) * bz; if (vn >= 0) return 0;
-    const j = -vn * (fest ? 1.1 : 0.62), dreh = (q, k, r) => (-Math.sin(q.yaw) * k * bz + Math.cos(q.yaw) * k * bx) * r; a.vx += bx * j; a.vz += bz * j; if (!fest) { o.vx -= bx * j; o.vz -= bz * j; o.w += clamp(dreh(o, ko, j) * 0.1, -2, 2); }
-    if (-vn > 3) { const s = -vn * -vn * 0.55, P = V3(a.pos.x - bx * 1, a.pos.y + 0.6, a.pos.z - bz * 1); FX.funken(P, V3(bx, 0.6, bz), 0xffc060, 10); this.schaden(o, s * (a === P1.auto ? 1.5 : 1)); this.schaden(a, s * 0.45); if (o.pf && !o.frech) this.ausgebremst(o, bx, bz, j); } return -vn;
+    /* fern: das andere Auto rechnet in der Runde ein Mitspieler selbst */ const fern = STADT.fern(o), fest = (o.pf || o.faehrt) && !o.tot, m = fest ? 1 : 0.5; a.pos.x += bx * best * m; a.pos.z += bz * best * m; if (!fest && !fern) { o.pos.x -= bx * best * 0.5; o.pos.z -= bz * best * 0.5; STADT.stoss(a, o); } const vn = (a.vx - o.vx) * bx + (a.vz - o.vz) * bz; if (vn >= 0) return 0;
+    const j = -vn * (fest ? 1.1 : 0.62), dreh = (q, k, r) => (-Math.sin(q.yaw) * k * bz + Math.cos(q.yaw) * k * bx) * r; a.vx += bx * j; a.vz += bz * j; if (!fest && !fern) { o.vx -= bx * j; o.vz -= bz * j; o.w += clamp(dreh(o, ko, j) * 0.1, -2, 2); }
+    if (-vn > 3) { const s = -vn * -vn * 0.55, P = V3(a.pos.x - bx * 1, a.pos.y + 0.6, a.pos.z - bz * 1); FX.funken(P, V3(bx, 0.6, bz), 0xffc060, 10); if (fern) { /* jeder rechnet den Schaden an seinem Auto */ if (a === P1.auto) this.schaden(a, s * (this.tempo(a) < this.tempo(o) ? 1.2 : 0.45), STADT.lenker(o)); } else { this.schaden(o, s * (a === P1.auto ? 1.5 : 1), a === P1.auto ? -1 : 0); this.schaden(a, s * 0.45); if ((o.pf || o.faehrt) && !o.frech) { this.ausgebremst(o, bx, bz, j); STADT.stoss(a, o); } } } return -vn;
   },
   /* Verkehr, der gerammt wurde, bleibt als freies Auto stehen */
-  ausgebremst(o, bx = 0, bz = 0, j = 0) { o.pf = null; o.vx -= bx * j * 0.6; o.vz -= bz * j * 0.6; },
+  ausgebremst(o, bx = 0, bz = 0, j = 0) { o.pf = null; o.faehrt = false; o.vx -= bx * j * 0.6; o.vz -= bz * j * 0.6; },
   knall(a, v) { if (v < 2.5 || a.knallT > 0) return; a.knallT = 0.25; Ton.play('crash', a.pos); if (a === P1.auto) { G.wackel = Math.max(G.wackel, clamp(v / 26, 0.08, 0.5)); if (v > 13) P1.schaden((v - 13) * 1.6); } if (v > 5) this.schaden(a, (v - 4) ** 2 * 0.6); },
 
   /* ---------- Schaden ---------- */
-  getroffen(a, d, p, n, von) { FX.funken(p, n || V3(0, 1, 0), 0xffd080, 5); if (p.distanceTo(P1.pos) < 45) Ton.play('einschlag', p); this.schaden(a, d * (von ? 0.5 : 1)); if (!von) UI.treffer(false, false); if (a.pf && !a.frech && !von) a.angst = 8; },
-  schutz(d) { this.schaden(P1.auto, d); return d * 0.4; },
-  schaden(a, d) {
-    if (a.tot || !(d > 0)) return; if (a === P1.auto && G.gott) return; a.hp -= d; if (a.hp > 0) return; a.hp = 0; if (a.ziel) { a.tot = true; return; }
+  getroffen(a, d, p, n, von) { FX.funken(p, n || V3(0, 1, 0), 0xffd080, 5); if (p.distanceTo(P1.pos) < 45) Ton.play('einschlag', p); this.schaden(a, d * (von ? 0.5 : 1), von ? (von.rivale ? von.code : 0) : -1); if (!von) UI.treffer(false, false); if (a.pf && !a.frech && !von) a.angst = 8; },
+  schutz(d, von = 0) { this.schaden(P1.auto, d, von); return d * 0.4; },
+  /* von zählt nur in der Runde: Nummer des Verursachers, 0 = niemand, -1 = ich */
+  schaden(a, d, von = 0) {
+    if (NETZ.heute) return STADT.schaden(a, d, von); if (a.tot || !(d > 0)) return; if (a === P1.auto && G.gott) return; a.hp -= d; if (a.hp > 0) return; a.hp = 0; if (a.ziel) { a.tot = true; return; }
     if (!a.brennt) { a.brennt = 3.4; a.pf = null; if (a === P1.auto) { UI.gross('Raus hier!', 'Das Auto brennt und explodiert gleich'); } }
   },
-  sprengen(a) { a.tot = true; a.brennt = 0; const p = a.pos.clone().add(V3(0, 0.7, 0)); if (P1.auto === a) this.aus(true); /* den Fahrer trifft die Explosion selbst */ for (const m of [...a.teile, ...a.raeder]) m.material = M.wrack; a.teile[2].visible = false; a.vy = 3.4; a.pos.y += 0.1; a.w = rand(-1.4, 1.4); explosion(p, 6.5, 170); a.rauch = 14; },
+  sprengen(a) { const p = a.pos.clone().add(V3(0, 0.7, 0)); if (P1.auto === a) this.aus(true); /* den Fahrer trifft die Explosion selbst */ this.ausbrennen(a); a.vy = 3.4; a.pos.y += 0.1; a.w = rand(-1.4, 1.4); NETZ.heute ? STADT.knallt(a, p) : explosion(p, 6.5, 170); a.rauch = 14; },
+  ausbrennen(a) { a.tot = true; a.brennt = 0; a.hp = 0; a.pf = null; for (const m of [...a.teile, ...a.raeder]) m.material = M.wrack; a.teile[2].visible = false; },
   /* Explosionen treffen auch Autos */
-  welle(pos, r) { for (const a of this.L) { const d = a.pos.distanceTo(pos); if (!a.tot && d < r + 1.5) this.schaden(a, 520 * (1 - d / (r + 2.5))); } },
+  welle(pos, r, von) { for (const a of this.L) { const d = a.pos.distanceTo(pos); if (!a.tot && d < r + 1.5) this.schaden(a, 520 * (1 - d / (r + 2.5)), von); } },
 
   /* ---------- Wegfahren von selbst ---------- */
   punkte(L, a, b) { const n = Math.max(1, Math.round(dist2d(...a, ...b))); for (let i = 1; i <= n; i++) L.push([lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)]); },
@@ -108,37 +110,44 @@ const AUTO = {
   verkehr(typ, farbe, i, k, d, t = 0.3, o = {}) { const X = q => (q - 1) * 110, [dx, dz] = d, a0 = [X(i) + dx * 13 - dz * 2.4, X(k) + dz * 13 + dx * 2.4], a1 = [X(i + dx) - dx * 13 - dz * 2.4, X(k + dz) - dz * 13 + dx * 2.4], a = this.neu(typ, farbe, a0[0], a0[1], Math.atan2(-dx, -dz), o); a.pf = [a0]; a.ampeln = []; a.netz = { i: i + dx, k: k + dz, d }; this.punkte(a.pf, a0, a1); a.s = t * (a.pf.length - 1); a.soll = o.soll || rand(9, 12); a.v = a.soll; this.weiter(a, a.wahl); return a; },
   /* Auto fährt eine feste Strecke [[x,z],…] ab und ruft am Ende fertig() */
   strecke(typ, farbe, P, o = {}) { const a = this.neu(typ, farbe, ...P[0], Math.atan2(-(P[1][0] - P[0][0]), -(P[1][1] - P[0][1])), o); a.pf = [P[0]]; let p = P[0]; for (let i = 1; i < P.length; i++) { const q = P[i], r = P[i + 1]; if (r) { const k = V3(q[0] - p[0], 0, q[1] - p[1]), e = V3(r[0] - q[0], 0, r[1] - q[1]), u = Math.min(8, k.length() / 2), w = Math.min(8, e.length() / 2); k.normalize(); e.normalize(); const v = [q[0] - k.x * u, q[1] - k.z * u], n = [q[0] + e.x * w, q[1] + e.z * w]; this.punkte(a.pf, p, v); this.bogen(a.pf, v, q, n); p = n; } else this.punkte(a.pf, p, q); } a.s = 0; a.soll = o.soll || 17; a.v = a.soll; a.ampeln = []; a.frech = true; return a; },
-  ampel(quer) { const t = G.t % 22; return quer ? (t < 9 ? 2 : t < 11 ? 1 : 0) : t >= 11 && t < 20 ? 2 : t >= 20 ? 1 : 0; },
+  ampel(quer) { const t = (NETZ.heute ? STADT.uhr() : G.t) % 22; return quer ? (t < 9 ? 2 : t < 11 ? 1 : 0) : t >= 11 && t < 20 ? 2 : t >= 20 ? 1 : 0; },
   selbst(a, dt) {
     const P = a.pf; if (a.netz && a.s > P.length - 45) { this.weiter(a, a.wahl); if (a.s > 160) { const n = 120; P.splice(0, n); a.s -= n; for (const q of a.ampeln) q[0] -= n; a.ampeln = a.ampeln.filter(q => q[0] > -5); } }
     const an = s => { const i = clamp(Math.floor(s), 0, P.length - 2), t = clamp(s - i, 0, 1); return [lerp(P[i][0], P[i + 1][0], t), lerp(P[i][1], P[i + 1][1], t)]; }, p0 = an(a.s), kurve = (() => { const q = an(a.s + 7), r = an(a.s + 11); return Math.abs(wrapAngle(Math.atan2(-(r[0] - q[0]), -(r[1] - q[1])) - a.yaw)); })();
     let soll = a.soll * (a.angst > 0 ? 1.7 : 1) * lerp(1, a.frech ? 0.62 : 0.5, clamp(kurve / 0.8, 0, 1)); a.angst = (a.angst || 0) - dt; const rest = P.length - 1 - a.s; if (!a.netz) soll = Math.min(soll, Math.sqrt(2 * 8 * Math.max(0, rest)) + 0.4);
     if (!a.frech) {
       for (const [s, quer] of a.ampeln) { const d = s - a.s; if (d > -1 && d < 22 && this.ampel(quer) < 2 && !(a.angst > 0)) soll = Math.min(soll, Math.sqrt(Math.max(0, 2 * 5 * (d - 1.5)))); }
-      if ((a.denk = (a.denk || 0) - dt) <= 0) { a.denk = 0.12; const f = this.vor(a); let frei = 99; const seh = (x, z, r) => { const dx = x - a.pos.x, dz = z - a.pos.z, l = dx * f.x + dz * f.z; if (l > 1.5 && l < 7 + a.v && Math.abs(dx * f.z - dz * f.x) < r) frei = Math.min(frei, l); }; for (const o of this.L) if (o !== a) for (const c of o.cols) seh(c.x, c.z, 1.9); if (!P1.auto) seh(P1.pos.x, P1.pos.z, 1.7); for (const g of G.gegner) if (!g.tot) seh(g.pos.x, g.pos.z, 1.5); a.frei = frei; }
+      if ((a.denk = (a.denk || 0) - dt) <= 0) { a.denk = 0.12; const f = this.vor(a); let frei = 99; const seh = (x, z, r) => { const dx = x - a.pos.x, dz = z - a.pos.z, l = dx * f.x + dz * f.z; if (l > 1.5 && l < 7 + a.v && Math.abs(dx * f.z - dz * f.x) < r) frei = Math.min(frei, l); }; for (const o of this.L) if (o !== a) for (const c of o.cols) seh(c.x, c.z, 1.9); for (const q of NETZ.ziele()) if (!q.auto) seh(q.pos.x, q.pos.z, 1.7); for (const g of G.gegner) if (!g.tot) seh(g.pos.x, g.pos.z, 1.5); a.frei = frei; }
       if (a.frei < 99 && !(a.durch > 0)) { soll = Math.min(soll, Math.max(0, (a.frei - 5.2) * 0.9)); a.steh = a.v < 0.4 ? (a.steh || 0) + dt : 0; if (a.steh > 7) { a.durch = 1.6; a.steh = 0; } else if (a.steh > 2.5 && a.steh - dt <= 2.5 && a.pos.distanceTo(P1.pos) < 14) Ton.play('hupe', a.pos); } a.durch = (a.durch || 0) - dt;
     }
     a.v += clamp(soll - a.v, -14 * dt, (a.frech ? 8 : 4) * dt); a.s += a.v * dt; const p1 = an(a.s), vz = an(a.s + 1.3), rz = an(a.s - 1.3), y0 = a.yaw; if (dist2d(...vz, ...rz) > 0.2) a.yaw = dampAngle(a.yaw, Math.atan2(-(vz[0] - rz[0]), -(vz[1] - rz[1])), 14, dt); a.pos.x = p1[0]; a.pos.z = p1[1]; const f = this.vor(a); a.vx = f.x * a.v; a.vz = f.z * a.v; a.lenk = damp(a.lenk, clamp(-wrapAngle(a.yaw - y0) / Math.max(dt, 0.001) * 0.35, -0.5, 0.5), 8, dt); this.hoehe(a, dt); a.dreh += (a.v / a.A.r) * dt;
     /* Wer im Weg steht: freie Autos werden weggeschoben, Spieler zu Fuß springt zur Seite */
-    if (a.v > 1) for (const o of this.L) if (o !== a && !o.pf && o !== P1.auto && dist2d(o.pos.x, o.pos.z, a.pos.x, a.pos.z) < 5) { const v = this.ramme(o, a); if (v > 3) this.knall(o, v); }
-    if (!P1.auto && a.v > 3.5 && Math.abs(P1.pos.y - a.pos.y) < 1.2) for (const c of a.cols) if (dist2d(c.x, c.z, P1.pos.x, P1.pos.z) < c.r + 0.35 && !(this.umT > G.t && this.umT < G.t + 2)) { this.umT = G.t + 1.2; P1.schaden(a.v * 1.6, a.pos); P1.vel.set(a.vx * 0.8, 0, a.vz * 0.8); P1.vy = 3; P1.luft = true; Ton.play('crash', a.pos); break; }
-    if (!a.netz && rest < 1.2) { a.pf = null; a.vx = a.vz = 0; if (a.fertig) a.fertig(a); }
+    if (a.v > 1) for (const o of this.L) if (o !== a && !o.pf && o !== P1.auto && !STADT.fern(o) && dist2d(o.pos.x, o.pos.z, a.pos.x, a.pos.z) < 5) { const v = this.ramme(o, a); if (v > 3) this.knall(o, v); }
+    this.anfahren(a); if (!a.netz && rest < 1.2) { a.pf = null; a.vx = a.vz = 0; if (a.fertig) a.fertig(a); }
+  },
+  /* Verkehr fährt den Spieler zu Fuß an */
+  anfahren(a) {
+    if (!P1.auto && P1.hp > 0 && a.v > 3.5 && Math.abs(P1.pos.y - a.pos.y) < 1.2) for (const c of a.cols) if (dist2d(c.x, c.z, P1.pos.x, P1.pos.z) < c.r + 0.35 && !(this.umT > G.t && this.umT < G.t + 2)) { this.umT = G.t + 1.2; P1.schaden(a.v * 1.6, a.pos); P1.vel.set(a.vx * 0.8, 0, a.vz * 0.8); P1.vy = 3; P1.luft = true; Ton.play('crash', a.pos); break; }
   },
 
   /* ---------- Fahren ---------- */
-  sitz(a) { const s = Math.sin(a.yaw), c = Math.cos(a.yaw), x = -0.4, z = a.A.kasten ? -0.85 : -0.02; return V3(a.pos.x + c * x + s * z, a.pos.y + 0.02, a.pos.z - s * x + c * z); },
-  ein(a) {
-    if (a.tot || a.brennt) return; if (a.pf) this.ausgebremst(a); this.fussSicht = P1.sicht; P1.sicht = this.sicht; P1.auto = a; P1.pos.copy(this.sitz(a)); a.vx = a.vz = 0; a.w = 0; a.eigen = true; P1.duck = false; P1.luft = false; P1.vy = 0; P1.yaw = a.yaw; P1.pitch = -0.1; P1.trommelRest(); for (const c of a.cols) c.off = true; a.glas.material = M.scheibeIn; this.ruhig = 2; Ton.play('tor'); HEUTE.gefahren = true;
-    if (!this.erklaert) { this.erklaert = true; UI.meldung(TOUCH.an ? 'Knüppel: Gas und Lenken. Springen-Knopf: Handbremse. Hufeisen: aussteigen' : 'W Gas, S Bremse, A und D lenken, Leertaste Handbremse, H Hupe, V Sicht, E aussteigen'); }
+  /* s = 0 Steuer, 1 Beifahrer (nur in der Runde, siehe STADT) */
+  sitz(a, i = 0) { const s = Math.sin(a.yaw), c = Math.cos(a.yaw), x = i ? 0.4 : -0.4, z = a.A.kasten ? -0.85 : -0.02; return V3(a.pos.x + c * x + s * z, a.pos.y + 0.02, a.pos.z - s * x + c * z); },
+  ein(a, sitz = 0) {
+    if (a.tot || a.brennt) return; if (a.pf || a.faehrt) this.ausgebremst(a); P1.kSitz = sitz; this.fussSicht = P1.sicht; P1.sicht = this.sicht; P1.auto = a; P1.pos.copy(this.sitz(a, sitz)); if (!sitz) { a.vx = a.vz = 0; a.w = 0; } a.eigen = true; P1.duck = false; P1.luft = false; P1.vy = 0; P1.yaw = a.yaw; P1.pitch = -0.1; P1.trommelRest(); for (const c of a.cols) c.off = true; a.glas.material = M.scheibeIn; this.ruhig = 2; Ton.play('tor'); HEUTE.gefahren = true;
+    if (sitz) UI.meldung(TOUCH.an ? 'Du fährst mit und kannst schießen. Hufeisen: aussteigen' : 'Du fährst mit und kannst schießen. V Sicht, E aussteigen'); else if (!this.erklaert) { this.erklaert = true; UI.meldung(TOUCH.an ? 'Knüppel: Gas und Lenken. Springen-Knopf: Handbremse. Hufeisen: aussteigen' : 'W Gas, S Bremse, A und D lenken, Leertaste Handbremse, H Hupe, V Sicht, E aussteigen'); }
   },
   aus(egal) {
-    const a = P1.auto; if (!a) return; if (!egal && !a.brennt && this.tempo(a) > 7) { UI.meldung('Erst langsamer werden'); return; } P1.auto = null; P1.sicht = this.fussSicht || OPT.sicht; for (const c of a.cols) c.off = false; a.glas.material = a.tot ? M.wrack : M.scheibe; a.lenk = 0; this.stelle(a); const s = Math.sin(a.yaw), c = Math.cos(a.yaw), b = a.A.b / 2 + 0.55, l = a.A.l / 2 + 0.6;
+    const a = P1.auto; if (!a) return; if (!egal && !a.brennt && this.tempo(a) > 7) { UI.meldung('Erst langsamer werden'); return; } const sitz = P1.kSitz; P1.auto = null; P1.kSitz = 0; P1.sicht = this.fussSicht || OPT.sicht; for (const c of a.cols) c.off = false; a.glas.material = a.tot ? M.wrack : M.scheibe; if (!sitz) a.lenk = 0; this.stelle(a); STADT.ab(a, sitz); const s = Math.sin(a.yaw), c = Math.cos(a.yaw), b = (a.A.b / 2 + 0.55) * (sitz ? -1 : 1), l = a.A.l / 2 + 0.6;
     let ok = null; for (const [x, z] of [[-b, 0.1], [b, 0.1], [-b, 1.4], [b, 1.4], [0, l], [0, -l]]) { const q = V3(a.pos.x + c * x + s * z, a.pos.y + 0.1, a.pos.z - s * x + c * z), n = q.clone(); if (!W.schieben(n, 0.36)) { ok = q; break; } } if (!ok) ok = V3(a.pos.x, a.pos.y + a.A.dach, a.pos.z); P1.pos.copy(ok); P1.pos.y = W.boden(ok.x, ok.z, ok.y + 0.3); P1.vel.set(0, 0, 0); P1.vy = 0; P1.luft = false; P1.pitch = 0; Ton.play('tor');
   },
   hinweis() { return this.tempo(P1.auto) < 4 || P1.auto.brennt ? { d: 0, text: 'Aussteigen', dauer: 0, fn: () => this.aus() } : null; },
-  aktion(add) { for (const a of this.L) if (!a.tot && !a.brennt && !a.frech && !(a.pf && a.v > 6)) add(a.pos, 3, a.pf ? 'Auto anhalten und ausleihen' : `In ${a.A.name === 'Limousine' ? 'die' : 'den'} ${a.A.name} einsteigen`.replace('Sportwagen einsteigen', 'Sportwagen steigen').replace('In die Limousine einsteigen', 'In die Limousine steigen').replace('Geländewagen einsteigen', 'Geländewagen steigen').replace('Transporter einsteigen', 'Transporter steigen'), () => this.ein(a)); },
+  aktion(add) { for (const a of this.L) if (!a.tot && !a.brennt && !a.frech && !(a.pf && a.v > 6)) add(a.pos, 3, this.einText(a), () => this.ein(a)); },
+  einText(a) { return a.pf || a.faehrt ? 'Auto anhalten und ausleihen' : `In ${a.A.name === 'Limousine' ? 'die' : 'den'} ${a.A.name} einsteigen`.replace('Sportwagen einsteigen', 'Sportwagen steigen').replace('In die Limousine einsteigen', 'In die Limousine steigen').replace('Geländewagen einsteigen', 'Geländewagen steigen').replace('Transporter einsteigen', 'Transporter steigen'); },
+  /* Beifahrer: STADT.klebe hält ihn am Sitz */
+  mit(p) { p.vel.set(0, 0, 0); p.vy = 0; p.luft = p.duck = p.schwimmt = false; p.tempo = Math.min(4, this.tempo(p.auto)); if (E.neu.KeyE && !G.aktion) { E.neu.KeyE = false; this.aus(); } return true; },
   fahr(p, dt, vor, seit, lauf) {
-    const a = p.auto, A = a.A; { const q = this.sitz(a); if (dist2d(p.pos.x, p.pos.z, q.x, q.z) > 6 || Math.abs(p.pos.y - q.y) > 6) { p.auto = null; p.sicht = this.fussSicht || OPT.sicht; for (const c of a.cols) c.off = false; a.glas.material = M.scheibe; return false; } } /* jemand hat den Spieler versetzt */
+    if (p.kSitz) return this.mit(p); const a = p.auto, A = a.A; { const q = this.sitz(a); if (dist2d(p.pos.x, p.pos.z, q.x, q.z) > 6 || Math.abs(p.pos.y - q.y) > 6) { p.auto = null; p.sicht = this.fussSicht || OPT.sicht; for (const c of a.cols) c.off = false; a.glas.material = M.scheibe; return false; } } /* jemand hat den Spieler versetzt */
     const hand = E.t.Space, inLuft = a.vy < 0, y0 = a.yaw, f0 = this.vor(a), u0 = a.vx * f0.x + a.vz * f0.z; if (a.brennt) vor = 0;
     a.lenk = damp(a.lenk, seit * lerp(0.58, 0.1, clamp((Math.abs(u0) - 3) / 26, 0, 1)), 8, dt); if (!inLuft) { let w = (-u0 * Math.tan(a.lenk)) / (A.rad * 2) * (hand ? 1.7 : 1); const g = (A.halt * (hand ? 1.5 : 1)) / Math.max(4, Math.abs(u0)); w = clamp(w, -g, g); a.w = damp(a.w, w, 14, dt); }
     const st = (this.gleiteYaw(a, dt), this.vor(a)); let u = a.vx * st.x + a.vz * st.z, l = a.vx * -st.z + a.vz * st.x; if (!inLuft) {
@@ -148,14 +157,16 @@ const AUTO = {
     a.vx = st.x * u - st.z * l; a.vz = st.z * u + st.x * l; const w = a.w; a.w = 0; const stoss = this.gleite(a, dt); a.w = w; this.knall(a, stoss); a.roll = damp(a.roll, clamp(a.w * u * 0.0045, -0.06, 0.06), 6, dt); a.dreh += (u / A.r) * dt; this.umfahren(a); this.stelle(a);
     /* Blick dreht mit und kehrt nach einer Pause hinter das Auto zurück */
     p.yaw += wrapAngle(a.yaw - y0); this.ruhig = Math.abs(E.mx) + Math.abs(E.my) > 0.4 || E.rechts || E.links ? 0 : this.ruhig + dt; if (this.ruhig > 1.1 && Math.abs(u) > 2) { p.yaw = dampAngle(p.yaw, a.yaw, 2.4, dt); p.pitch = damp(p.pitch, p.sicht === 'ego' ? -0.05 : -0.14, 2, dt); }
-    p.pos.copy(this.sitz(a)); p.vel.set(0, 0, 0); p.vy = 0; p.luft = p.duck = p.schwimmt = false; p.tempo = Math.min(4, Math.abs(u)); a.u = u; this.motor(u / A.vmax, vor > 0 ? 1 : 0.4); if (E.neu.KeyH) { Ton.play(a.extra === 'polizei' ? 'sirene' : 'hupe'); HEUTE.weichen(a.pos, 12); }
+    p.pos.copy(this.sitz(a)); p.vel.set(0, 0, 0); p.vy = 0; p.luft = p.duck = p.schwimmt = false; p.tempo = Math.min(4, Math.abs(u)); a.u = u; this.motor(u / A.vmax, vor > 0 ? 1 : 0.4); if (E.neu.KeyH) { this.hupe(a); STADT.hupt(a); }
     if (E.neu.KeyE && !G.aktion) { E.neu.KeyE = false; this.aus(); } return true;
   },
+  hupe(a, pos) { Ton.play(a.extra === 'polizei' ? 'sirene' : 'hupe', pos); HEUTE.weichen(a.pos, 12); },
   gleiteYaw(a, dt) { a.yaw += a.w * dt; },
   /* Gegner und Laternen vor dem Kühler */
   umfahren(a) {
     const v = this.tempo(a); if (v < 3.5) return; const s = Math.sin(a.yaw), c = Math.cos(a.yaw), d = V3(a.vx / v, 0, a.vz / v);
     for (const g of [...G.gegner]) if (!g.tot && !(g.umT > G.t && g.umT < G.t + 2) && Math.abs(g.pos.y - a.pos.y) < 1.5) for (const k of a.cols) if (dist2d(a.pos.x - s * k.k, a.pos.z - c * k.k, g.pos.x, g.pos.z) < k.r + 0.45) { g.umT = G.t + 0.7; g.schaden(v * (g.boss ? 9 : 17), d, { laut: true }); g.pos.addScaledVector(d, 0.8); W.schieben(g.pos, 0.35); Ton.play('treffer', g.pos); a.vx *= 0.93; a.vz *= 0.93; UI.treffer(false, g.tot); break; }
+    /* gegeneinander: Mitspieler zu Fuß */ for (const Z of GEFECHT.leute()) { const q = Z.q; if (q.auto || (q.umT > G.t && q.umT < G.t + 2) || Math.abs(q.pos.y - a.pos.y) > 1.5) continue; for (const k of a.cols) if (dist2d(a.pos.x - s * k.k, a.pos.z - c * k.k, q.pos.x, q.pos.z) < k.r + 0.45) { q.umT = G.t + 0.9; Z.schaden(v * 14, d, { laut: true, auto: true }); Ton.play('treffer', q.pos); UI.treffer(false, false); break; } }
     HEUTE.umfahren(a, v, d);
   },
   /* Motor: läuft nur weiter, solange jedes Bild neu angestoßen wird; in der Pause verstummt er von selbst */
@@ -165,19 +176,26 @@ const AUTO = {
   },
   update(dt) {
     for (const a of [...this.L]) {
-      a.knallT = (a.knallT || 0) - dt; const d = a.pos.distanceTo(P1.pos); a.m.visible = d < 260; for (const r of a.raeder) r.visible = d < 90;
-      if (a.brennt > 0) { a.brennt -= dt; if (Math.random() < dt * 26) FX.p(a.pos.clone().addScaledVector(this.vor(a), 1.5).add(V3(rand(-0.5, 0.5), a.A.haube, rand(-0.5, 0.5))), V3(rand(-0.4, 0.4), rand(1.5, 3), rand(-0.4, 0.4)), pick([0xff8a2a, 0xffc860, 0x3a3430]), rand(0.3, 0.7), rand(0.4, 0.9), { w: 0.6, a: 0.8, z: 0.5 }); if (a.brennt <= 0) { this.sprengen(a); continue; } }
-      else if (a.hp < a.A.hp * 0.4 && d < 90 && Math.random() < dt * (a.tot ? (a.rauch > 0 ? 8 : 1.5) : 5)) FX.p(a.pos.clone().addScaledVector(this.vor(a), a.tot && !a.ziel ? 0 : 1.6).add(V3(0, a.A.haube, 0)), V3(rand(-0.2, 0.5), rand(1, 2), rand(-0.2, 0.2)), a.tot ? 0x242220 : 0x8a8a8c, 0.4, 2, { w: 0.9, a: 0.4, z: 0.3 }); a.rauch = (a.rauch || 0) - dt;
-      if (a === P1.auto) continue; if (a.pf) { if (a.tot) { a.pf = null; continue; } this.selbst(a, dt); this.stelle(a); if (a.v > 4 && a.frech) this.motorFern(a, dt); continue; }
-      const v = this.tempo(a); if (v > 0.05 || Math.abs(a.w) > 0.02 || a.vy || a.pos.y > HEUTE.o[1] + 0.3 && !a.ruht) { const f = this.vor(a), u = a.vx * f.x + a.vz * f.z, l = a.vx * -f.z + a.vz * f.x, u2 = u - Math.sign(u) * Math.min(Math.abs(u), 5 * dt), l2 = l * Math.exp(-5 * dt); a.vx = f.x * u2 - f.z * l2; a.vz = f.z * u2 + f.x * l2; a.w *= Math.exp(-3.5 * dt); this.knall(a, this.gleite(a, dt)); a.dreh += (u2 / a.A.r) * dt; a.ruht = this.tempo(a) < 0.05 && !a.vy; this.stelle(a); if (a.ruht) a.vx = a.vz = a.w = 0; }
+      if (this.qualm(a, dt) || a === P1.auto) continue; if (a.pf) this.vonSelbst(a, dt); else this.rolle(a, dt);
     }
+  },
+  vonSelbst(a, dt) { if (a.tot) { a.pf = null; return; } this.selbst(a, dt); this.stelle(a); if (a.v > 4 && a.frech) this.motorFern(a, dt); },
+  /* Rauch, Feuer, Sichtbarkeit; true = gerade explodiert */
+  qualm(a, dt) {
+      a.knallT = (a.knallT || 0) - dt; const d = a.pos.distanceTo(P1.pos); a.m.visible = d < 260; for (const r of a.raeder) r.visible = d < 90;
+      if (a.brennt > 0) { a.brennt -= dt; if (Math.random() < dt * 26) FX.p(a.pos.clone().addScaledVector(this.vor(a), 1.5).add(V3(rand(-0.5, 0.5), a.A.haube, rand(-0.5, 0.5))), V3(rand(-0.4, 0.4), rand(1.5, 3), rand(-0.4, 0.4)), pick([0xff8a2a, 0xffc860, 0x3a3430]), rand(0.3, 0.7), rand(0.4, 0.9), { w: 0.6, a: 0.8, z: 0.5 }); if (a.brennt <= 0) { /* wann es knallt, sagt in der Runde der Gastgeber */ if (NETZ.folgt) a.brennt = 0.01; else { this.sprengen(a); return true; } } }
+      else if (a.hp < a.A.hp * 0.4 && d < 90 && Math.random() < dt * (a.tot ? (a.rauch > 0 ? 8 : 1.5) : 5)) FX.p(a.pos.clone().addScaledVector(this.vor(a), a.tot && !a.ziel ? 0 : 1.6).add(V3(0, a.A.haube, 0)), V3(rand(-0.2, 0.5), rand(1, 2), rand(-0.2, 0.2)), a.tot ? 0x242220 : 0x8a8a8c, 0.4, 2, { w: 0.9, a: 0.4, z: 0.3 }); a.rauch = (a.rauch || 0) - dt; return false;
+  },
+  /* ein freies Auto rollt aus */
+  rolle(a, dt) {
+      const v = this.tempo(a); if (v > 0.05 || Math.abs(a.w) > 0.02 || a.vy || a.pos.y > HEUTE.o[1] + 0.3 && !a.ruht) { const f = this.vor(a), u = a.vx * f.x + a.vz * f.z, l = a.vx * -f.z + a.vz * f.x, u2 = u - Math.sign(u) * Math.min(Math.abs(u), 5 * dt), l2 = l * Math.exp(-5 * dt); a.vx = f.x * u2 - f.z * l2; a.vz = f.z * u2 + f.x * l2; a.w *= Math.exp(-3.5 * dt); this.knall(a, this.gleite(a, dt)); a.dreh += (u2 / a.A.r) * dt; a.ruht = this.tempo(a) < 0.05 && !a.vy; this.stelle(a); if (a.ruht) a.vx = a.vz = a.w = 0; }
   },
   motorFern(a, dt) { if ((a.mT = (a.mT || 0) - dt) > 0) return; a.mT = 0.3; if (!Ton.ctx || Ton.ctx.state !== 'running') return; const o = Ton.out(a.pos, 12); if (o) Ton.ton(o, 'sawtooth', 78, 84, 0.36, 0.13); },
 
   /* ---------- Hände am Lenkrad ---------- */
   figur(H, lenk) { const c = V3(0, 1.17, -0.44), n = V3(0, 0.4, 1).normalize(), q = QT().setFromUnitVectors(V3(0, 0, 1), n); for (const i of [0, 1]) { const w = (i ? Math.PI : 0) + lenk * 2.4 * -1, p = V3(Math.cos(w) * 0.17, Math.sin(w) * 0.17, 0).applyQuaternion(q).add(c); armLoesen(H, i, p, QT().multiply(i ? spiegelQ(griffDreh.pistole) : griffDreh.pistole), V3(i ? -0.8 : 0.8, -1, 0.3)); } },
   arme(EA, A, V, V2, haende) {
-    const a = P1.auto; if (!this.lv) { const b = new Batch(); b.add(new THREE.TorusGeometry(0.175, 0.0145, 10, 36), 0x1a1b1d).add(new THREE.CylinderGeometry(0.05, 0.055, 0.03, 20), 0x232528, 0, 0, -0.012, Math.PI / 2); for (const w of [0, Math.PI, -Math.PI / 2]) b.add(new THREE.BoxGeometry(0.14, 0.028, 0.012), 0x2a2c30, Math.cos(w) * 0.1, Math.sin(w) * 0.1, -0.008, 0, 0, w); this.lv = b.mesh(M.gummi || M.robo, false); this.lv.frustumCulled = false; MAIN.vmScene.add(this.lv); } this.lv.visible = !!a; if (!a) return;
+    const a = P1.auto; if (!this.lv) { const b = new Batch(); b.add(new THREE.TorusGeometry(0.175, 0.0145, 10, 36), 0x1a1b1d).add(new THREE.CylinderGeometry(0.05, 0.055, 0.03, 20), 0x232528, 0, 0, -0.012, Math.PI / 2); for (const w of [0, Math.PI, -Math.PI / 2]) b.add(new THREE.BoxGeometry(0.14, 0.028, 0.012), 0x2a2c30, Math.cos(w) * 0.1, Math.sin(w) * 0.1, -0.008, 0, 0, w); this.lv = b.mesh(M.gummi || M.robo, false); this.lv.frustumCulled = false; MAIN.vmScene.add(this.lv); } this.lv.visible = !!a && !P1.kSitz; if (!a || P1.kSitz) return;
     const k = MAIN.cam.quaternion.clone().invert().multiply(QT().setFromEuler(new THREE.Euler(0, a.yaw, 0))), q = k.clone().multiply(QT().setFromAxisAngle(XA, -0.42)), c = V3(0, -0.27, -0.5).applyQuaternion(k), l = q.clone().multiply(QT().setFromAxisAngle(V3(0, 0, 1), -a.lenk * 2.6)); this.lv.position.copy(c); this.lv.quaternion.copy(l); if (!haende) return; V.visible = V2.visible = false;
     for (const i of [0, 1]) { const w = (i ? Math.PI - 0.25 : 0.25) - clamp(a.lenk * 2.6, -1.1, 1.1); EA.setze(i, A[i].o.position, V3(Math.cos(w) * 0.175, Math.sin(w) * 0.175, 0).applyQuaternion(q).add(c), q.clone().multiply(i ? griffDreh.pistoleL || (griffDreh.pistoleL = spiegelQ(griffDreh.pistole)) : griffDreh.pistole), V3(i ? -0.9 : 0.9, -0.8, 0.3)); }
   }
@@ -272,9 +290,13 @@ const HEUTE = {
     W.ebene = this.o[1]; if (!this.g) this.baue(); this.g.visible = true; for (const c of this.cols) c.off = false; W.cover = this.cover; W.zeit = 14.4; Himmel.lastEl = 9; this.gefahren = false; this.angst = 0; for (const q of [...this.lampen, ...this.hydranten]) { q.k = 0; q.um = 0; q.c.off = false; this.stellDing(q); } for (const s of this.station) { s.voll = true; s.q.visible = true; } this.fundU.visible = this.fundS.visible = this.stein.visible = this.karteM.visible = false; this.tor.visible = true; this.autos(); this.passanten();
   },
   aus() { AUTO.aus(true); P1.auto = null; AUTO.leer(); this.leuteWeg(); this.g.visible = false; for (const c of this.cols) c.off = true; W.ebene = null; },
+  /* geparkte Autos: Art, Farbe, x, z, Blick, Höhe */
+  get PARK() { const h = Math.PI / 2; return [['flitzer', 0xc01c18, -49, -5.6, h], ['limousine', 0x8a9298, -30, -5.6, h], ['limousine', 0x24406a, -75, 5.6, -h], ['gelaende', 0x3a4a34, 30, 5.6, -h], ['limousine', 0xc8c4b8, 5.6, -40, 0], ['taxi', 0, 72, -5.6, h], ['limousine', 0x7a1c1c, 5.6, 60, 0], ['transporter', 0xe4e4e0, -104.4, 60, 0], ['flitzer', 0xe0b020, 30, -40, 0], ['limousine', 0x2a2c30, 40, -50, 0], ['polizei', 0, 85, 5.6, -h], ['limousine', 0xb8bcc0, 46, -30, Math.PI], ['flitzer', 0x1c5aa8, 40, -45, 0, 6.8], ['gelaende', 0xd8d8d4, 104.4, 30, Math.PI]]; },
+  /* Verkehr: Art, Farbe, Kreuzung, Richtung, Stelle */
+  VERKEHR: [['taxi', 0, 0, 1, [1, 0], 0.7], ['limousine', 0x4a6a8a, 1, 0, [0, 1], 0.3], ['limousine', 0x8a3a2c, 2, 1, [0, 1], 0.4], ['polizei', 0, 1, 2, [1, 0], 0.5], ['transporter', 0xb8c4cc, 2, 2, [-1, 0], 0.2], ['limousine', 0xd8d4c8, 0, 0, [1, 0], 0.5], ['gelaende', 0x6a6e74, 0, 2, [0, -1], 0.6]],
   autos() {
-    AUTO.leer(); const h = Math.PI / 2, w = TOUCH.an; for (const [t, f, x, z, y, e] of [['flitzer', 0xc01c18, -49, -5.6, h], ['limousine', 0x8a9298, -30, -5.6, h], ['limousine', 0x24406a, -75, 5.6, -h], ['gelaende', 0x3a4a34, 30, 5.6, -h], ['limousine', 0xc8c4b8, 5.6, -40, 0], ['taxi', 0, 72, -5.6, h], ['limousine', 0x7a1c1c, 5.6, 60, 0], ['transporter', 0xe4e4e0, -104.4, 60, 0], ['flitzer', 0xe0b020, 30, -40, 0], ['limousine', 0x2a2c30, 40, -50, 0], ['polizei', 0, 85, 5.6, -h], ['limousine', 0xb8bcc0, 46, -30, Math.PI], ['flitzer', 0x1c5aa8, 40, -45, 0, 6.8], ['gelaende', 0xd8d8d4, 104.4, 30, Math.PI]].slice(0, w ? 11 : 99)) this.parke(t, f, x, z, y, e);
-    const V = [['taxi', 0, 0, 1, [1, 0], 0.7], ['limousine', 0x4a6a8a, 1, 0, [0, 1], 0.3], ['limousine', 0x8a3a2c, 2, 1, [0, 1], 0.4], ['polizei', 0, 1, 2, [1, 0], 0.5], ['transporter', 0xb8c4cc, 2, 2, [-1, 0], 0.2], ['limousine', 0xd8d4c8, 0, 0, [1, 0], 0.5], ['gelaende', 0x6a6e74, 0, 2, [0, -1], 0.6]]; for (const [t, f, i, k, d, s] of V.slice(0, w ? 4 : 9)) { const [T, F, o] = this.typ(t, f); AUTO.verkehr(T, F, i, k, d, s, o); }
+    AUTO.leer(); if (NETZ.heute) return STADT.autosNeu(); const w = TOUCH.an; for (const [t, f, x, z, y, e] of this.PARK.slice(0, w ? 11 : 99)) this.parke(t, f, x, z, y, e);
+    for (const [t, f, i, k, d, s] of this.VERKEHR.slice(0, w ? 4 : 9)) { const [T, F, o] = this.typ(t, f); AUTO.verkehr(T, F, i, k, d, s, o); }
   },
   typ(t, f) { return t === 'taxi' ? ['limousine', 0xe8b018, { extra: 'taxi' }] : t === 'polizei' ? ['limousine', 0xf0f0f0, { extra: 'polizei' }] : [t, f, {}]; },
   parke(t, f, x, z, yaw, y = 0, mit) { const [T, F, o] = this.typ(t, f), a = AUTO.neu(T, F, x, z, yaw, { ...o, y, mit }); a.pos.y = AUTO.nurWelt(() => W.boden(a.pos.x, a.pos.z, a.pos.y + 0.3)); AUTO.stelle(a); return a; },
@@ -297,23 +319,26 @@ const HEUTE = {
   lautGenug() { for (const q of this.leute) if (q.pos.distanceTo(P1.pos) < 45 && !(q.lauf > 0)) this.flieh(q); },
   /* ---------- Umfahrbare Dinge ---------- */
   stellDing(q) { const N = q.art === 'lampe' ? this.lampenNetz : this.hydrantNetz, i = (q.art === 'lampe' ? this.lampen : this.hydranten).indexOf(q), m = new THREE.Matrix4(), d = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, q.w, 0)); if (q.k > 0 && q.d) d.premultiply(new THREE.Quaternion().setFromAxisAngle(V3(q.d.z, 0, -q.d.x), q.k * 1.5)); m.compose(V3(q.x, q.y + (q.k > 0 ? 0.05 : 0), q.z), d, V3(1, 1, 1)); N.setMatrixAt(i, m); N.instanceMatrix.needsUpdate = true; },
-  umfahren(a, v, d) {
-    this.weichen(a.pos, 7); const s = Math.sin(a.yaw), c = Math.cos(a.yaw); if (v < 6) return; for (const L of [this.lampen, this.hydranten]) for (const q of L) { if (q.um) continue; const P = this.p(q.x, 0, q.z); if (Math.abs(P.x - a.pos.x) + Math.abs(P.z - a.pos.z) > 6 || Math.abs(a.pos.y - this.o[1]) > 1.2) continue; for (const k of a.cols) if (dist2d(a.pos.x - s * k.k, a.pos.z - c * k.k, P.x, P.z) < k.r + 0.55) { q.um = 1; q.d = d.clone(); q.c.off = true; a.vx *= 0.8; a.vz *= 0.8; Ton.play('crash', P); FX.funken(P.clone().add(V3(0, 0.4, 0)), V3(0, 1, 0), 0xffc060, 12); AUTO.schaden(a, 25); G.wackel = Math.max(G.wackel, 0.12); q.t = 0; break; } }
+  /* bild: ein Mitspieler fährt, hier fällt die Laterne nur um */
+  umfahren(a, v, d, bild) {
+    this.weichen(a.pos, 7); const s = Math.sin(a.yaw), c = Math.cos(a.yaw); if (v < 6) return; for (const L of [this.lampen, this.hydranten]) for (const q of L) { if (q.um) continue; const P = this.p(q.x, 0, q.z); if (Math.abs(P.x - a.pos.x) + Math.abs(P.z - a.pos.z) > 6 || Math.abs(a.pos.y - this.o[1]) > 1.2) continue; for (const k of a.cols) if (dist2d(a.pos.x - s * k.k, a.pos.z - c * k.k, P.x, P.z) < k.r + 0.55) { q.um = 1; q.d = d.clone(); q.c.off = true; if (!bild) { a.vx *= 0.8; a.vz *= 0.8; } Ton.play('crash', P); FX.funken(P.clone().add(V3(0, 0.4, 0)), V3(0, 1, 0), 0xffc060, 12); if (!bild) { AUTO.schaden(a, 25); G.wackel = Math.max(G.wackel, 0.12); } q.t = 0; break; } }
   },
   /* Kameradrohne auf der Werkbank bei Cole */
   drZeig(dt) { if (!this.fundD) { this.fundD = GERAET.drohneBau(); this.fundD.scale.setScalar(1.6); this.fundD.position.set(-76.7, 1.3, 86); this.g.add(this.fundD); } this.fundD.visible = !P1.up.drohne; for (const r of this.fundD.rotor) r.rotation.y += dt * 5; },
   tick(dt) {
-    AUTO.update(dt); this.leuteTick(dt); for (const L of [this.lampen, this.hydranten]) for (const q of L) if (q.um) { if (q.k < 1) { q.k = Math.min(1, q.k + dt * (0.6 + q.k * 4)); this.stellDing(q); } if (q.art === 'hydrant' && (q.t += dt) < 25) for (let i = 0; i < 2; i++) FX.p(this.p(q.x, 0.2, q.z), V3(rand(-0.7, 0.7), rand(6, 8.5), rand(-0.7, 0.7)), 0xd8ecf4, rand(0.12, 0.3), 1.2, { w: 0.5, a: 0.6, g: 12, z: 0.3 }); }
+    if (!NETZ.heute) AUTO.update(dt); /* in der Runde STADT.autos */ this.leuteTick(dt); for (const L of [this.lampen, this.hydranten]) for (const q of L) if (q.um) { if (q.k < 1) { q.k = Math.min(1, q.k + dt * (0.6 + q.k * 4)); this.stellDing(q); } if (q.art === 'hydrant' && (q.t += dt) < 25) for (let i = 0; i < 2; i++) FX.p(this.p(q.x, 0.2, q.z), V3(rand(-0.7, 0.7), rand(6, 8.5), rand(-0.7, 0.7)), 0xd8ecf4, rand(0.12, 0.3), 1.2, { w: 0.5, a: 0.6, g: 12, z: 0.3 }); }
     for (const [i, m] of this.ampelM.entries()) { const z = AUTO.ampel(i === 1); m.forEach((q, k) => q.color.set(k === z ? [0xff3020, 0xffb020, 0x40e070][k] : 0x14100c)); } this.fundU.rotation.y += dt * 0.9; this.fundS.rotation.y += dt * 0.7; this.stein.rotation.y += dt * 1.4; this.karteM.rotation.y += dt * 1.2;
     if (Math.random() < dt * 20 && dist2d(P1.pos.x, P1.pos.z, this.o[0] - 55, this.o[2] + 35.5) < 80) FX.p(this.p(-55, 2.8, 35.5), V3(rand(-1.2, 1.2), rand(2.5, 4), rand(-1.2, 1.2)), 0xd8ecf4, 0.14, 1.2, { a: 0.7, g: 9 });
     if (P1.schussT > 1.5) { if (!this.schoss) { this.schoss = true; this.lautGenug(); } } else this.schoss = false; if ((this.hT = (this.hT || 9) - dt) < 0) { this.hT = rand(9, 22); Ton.play('hupe', this.p(rand(-160, 160), 2, rand(-160, 160))); }
   },
   blick() { Himmel.hemi.intensity = 0.62; Himmel.hemi.color.set(0xdfe6ee); const f = W.scene.fog; f.color.lerp(new THREE.Color(0xb8c4d0), 0.6); }, lampe(l) { l.intensity = 0; },
+  /* Verbandskästen und Munition */
+  stationen(add) { const M_ = [['neun', 'uzi', 64], ['nato', 'sniper', 10], ['rev', 'revolver', 18]], arm = () => M_.filter(([m, w]) => P1.waffen[w] && P1.mun[m] < P1.maxMun(m)); for (const q of this.station) if (q.voll && (q.art === 'heil' ? P1.hp < P1.maxHp : arm().length)) add(q.p, 2.1, q.art === 'heil' ? 'Verbandskasten benutzen' : 'Munition nehmen', () => { q.voll = false; q.q.visible = false; if (q.art === 'heil') { P1.hp = P1.maxHp; Ton.play('heil'); UI.meldung('Du bist geheilt'); } else { for (const [m, , n] of arm()) P1.gibMun(m, n); Ton.play('laden'); UI.meldung('Munition aufgefüllt'); } }, 0.4); },
   /* ---------- Karten ---------- */
   plan(g, f, s, klein) {
     const R = (x0, x1, z0, z1, c) => { const P = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(q => f(...q)); g.fillStyle = c; g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fill(); }, P = (x, z, c, r) => { const [a, b] = f(x, z); g.fillStyle = c; g.beginPath(); g.arc(a, b, r, 0, 7); g.fill(); }, o = this.o;
-    R(-143, 143, -143, 143, '#4a4e54'); for (const x of [-55, 55]) for (const z of [-55, 55]) R(x - 48, x + 48, z - 48, z + 48, '#8c8a84'); R(-99, -11, 11, 60, '#4e7a3a'); for (const [a, b, c, d, r] of this.haeuser) R(a, b, c, d, r ? '#a89a7c' : '#2e3238'); for (const q of this.station) if (q.voll) P(q.p.x - o[0], q.p.z - o[2], q.art === 'heil' ? '#60e080' : '#f0b030', s * 0.5); for (const a of AUTO.L) if (!a.tot && a !== P1.auto) P(a.pos.x - o[0], a.pos.z - o[2], a.frech ? '#e2492e' : a.pf ? '#c8ccd2' : '#6ab0f0', s * 0.6);
-    for (const e of G.gegner) if (!e.tot && (e.markiert || e.zust === 'kampf')) P(e.pos.x - o[0], e.pos.z - o[2], '#e2492e', s * 0.8); if (HEUTE.tor.visible) P(-55, -45, '#ffa23c', s * 0.8); const z = Auftrag.akt && Auftrag.ziel(); if (z) { const [a, b] = f(z.x - o[0], z.z - o[2]); let x = a, y = b; if (klein) { const l = Math.hypot(a, b), m = 80; if (l > m) { x = (a / l) * m; y = (b / l) * m; } } g.fillStyle = '#f3c14b'; g.strokeStyle = '#1a1208'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); g.stroke(); }
+    R(-143, 143, -143, 143, '#4a4e54'); for (const x of [-55, 55]) for (const z of [-55, 55]) R(x - 48, x + 48, z - 48, z + 48, '#8c8a84'); R(-99, -11, 11, 60, '#4e7a3a'); for (const [a, b, c, d, r] of this.haeuser) R(a, b, c, d, r ? '#a89a7c' : '#2e3238'); for (const q of this.station) if (q.voll) P(q.p.x - o[0], q.p.z - o[2], q.art === 'heil' ? '#60e080' : '#f0b030', s * 0.5); for (const a of AUTO.L) if (!a.tot && a !== P1.auto && !(NETZ.gegen && a.voll)) P(a.pos.x - o[0], a.pos.z - o[2], a.frech ? '#e2492e' : a.pf || a.faehrt ? '#c8ccd2' : '#6ab0f0', s * 0.6);
+    if (!NETZ.gegen) for (const e of G.gegner) if (!e.tot && (e.markiert || e.zust === 'kampf')) P(e.pos.x - o[0], e.pos.z - o[2], '#e2492e', s * 0.8); NETZ.punkte((q, c, r) => P(q.x - o[0], q.z - o[2], c, r), s * 0.8); if (HEUTE.tor.visible) P(-55, -45, '#ffa23c', s * 0.8); const z = Mission.ziel(); if (z) { const [a, b] = f(z.x - o[0], z.z - o[2]); let x = a, y = b; if (klein) { const l = Math.hypot(a, b), m = 80; if (l > m) { x = (a / l) * m; y = (b / l) * m; } } g.fillStyle = '#f3c14b'; g.strokeStyle = '#1a1208'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); g.stroke(); }
   },
   mini(g) { const S = 180, k = 1.5, x = P1.pos.x - this.o[0], z = P1.pos.z - this.o[2], c = Math.cos(P1.yaw), q = Math.sin(P1.yaw); g.save(); g.clearRect(0, 0, S, S); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, 7); g.clip(); g.fillStyle = '#33373c'; g.fillRect(0, 0, S, S); g.translate(S / 2, S / 2); this.plan(g, (a, b) => { const u = (a - x) * k, v = (b - z) * k; return [u * c - v * q, u * q + v * c]; }, 5, true); g.restore(); },
   karte(g, S) { const k = S / 290, f = (a, b) => [S / 2 + a * k, S / 2 + b * k]; g.fillStyle = '#33373c'; g.fillRect(0, 0, S, S); this.plan(g, f, 9); g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#14161a'; g.fillStyle = '#fff'; g.font = 'bold 22px Georgia,serif'; for (const [n, x, z] of [['Stadtpark', -55, 26], ['Coles Werkstatt', -80, 104], ['Parkhaus', 37, -42], ['Baustelle', 32, 80], ['Harlan-Turm', 80, 80], ['Platz', 79, 52]]) { const [a, b] = f(x, z); g.strokeText(n, a, b); g.fillText(n, a, b); } const [x, y] = f(P1.pos.x - this.o[0], P1.pos.z - this.o[2]); g.save(); g.translate(x, y); g.rotate(-P1.yaw); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -15); g.lineTo(10, 11); g.lineTo(0, 6); g.lineTo(-10, 11); g.closePath(); g.fill(); g.restore(); }
@@ -366,7 +391,7 @@ NEBEN.portal_gegenwart = {
   aktion(a, add) {
     const s = this.s(a); if (s.aktion) s.aktion(a, add); AUTO.aktion(add); if (!P1.up.drohne) add(HEUTE.p(-77.9, 0, 86), 2.2, 'Kameradrohne nehmen', () => { GERAET.gib('drohne'); if (!a.frei) UI.dialog([[BEN, 'Die Drohne? Behalt sie. Damit siehst du jeden von oben, bevor er dich sieht.']]); }, 0.4);
     for (const g of G.gegner) if (g.tot && !g.leer) add(g.pos, 2.1, 'Durchsuchen', () => { g.leer = true; g.tZeit = Math.max(g.tZeit, TOTZEIT - 60); beute([g.T]); }, 0.35); for (const k of [...KISTEN]) add(k.pos, 2.1, 'Beutekiste öffnen', () => { kisteWeg(k); beute(k.T); }, 0.35);
-    const M_ = [['neun', 'uzi', 64], ['nato', 'sniper', 10], ['rev', 'revolver', 18]], arm = () => M_.filter(([m, w]) => P1.waffen[w] && P1.mun[m] < P1.maxMun(m)); for (const q of HEUTE.station) if (q.voll && (q.art === 'heil' ? P1.hp < P1.maxHp : arm().length)) add(q.p, 2.1, q.art === 'heil' ? 'Verbandskasten benutzen' : 'Munition nehmen', () => { q.voll = false; q.q.visible = false; if (q.art === 'heil') { P1.hp = P1.maxHp; Ton.play('heil'); UI.meldung('Du bist geheilt'); } else { for (const [m, , n] of arm()) P1.gibMun(m, n); Ton.play('laden'); UI.meldung('Munition aufgefüllt'); } }, 0.4);
+    HEUTE.stationen(add);
   },
   weg(a, sieg) { PORTAL.raus(a, sieg); }
 };

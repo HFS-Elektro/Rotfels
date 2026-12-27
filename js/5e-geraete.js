@@ -26,7 +26,7 @@ const GERAET = {
 
   /* ---------- jedes Bild, auch beim Reiten ---------- */
   update(p, dt) {
-    const sitzt = p.pferd || p.auto || p.boot || p.schwimmt || p.mg; if (!p.luft || sitzt) p.jetAn = false; if (!p.jetAn && (!p.luft || sitzt)) p.schub = Math.min(1, p.schub + dt / 4); if (!p.drohne) p.akku = Math.min(1, p.akku + dt / 40);
+    const sitzt = p.pferd || p.auto || p.boot || p.kutsche || p.schwimmt || p.mg; if (!p.luft || sitzt) p.jetAn = false; if (!p.jetAn && (!p.luft || sitzt)) p.schub = Math.min(1, p.schub + dt / 4); if (!p.drohne) p.akku = Math.min(1, p.akku + dt / 40);
     if (E.neu.KeyJ && p.up.drohne) { E.neu.KeyJ = false; p.drohne ? this.holen() : this.starte(p); }
   },
 
@@ -46,7 +46,7 @@ const GERAET = {
 
   /* ---------- Drohne ---------- */
   starte(p) {
-    const nein = p.pferd || p.auto || p.boot ? 'Dafür musst du absteigen' : p.luft || p.schwimmt || p.getaucht || p.mg || p.griff || G.aktion || Auftrag.warte || this.fest() ? 'Das geht hier gerade nicht' : PORTAL.innen && PORTAL.innen.welt() === SCHIFF ? 'Hier drin ist zu wenig Platz' : p.akku < 0.2 ? `Der Akku lädt noch (${Math.round(p.akku * 100)} %)` : ''; if (nein) return UI.meldung(nein);
+    const nein = p.pferd || p.auto || p.boot || p.kutsche ? 'Dafür musst du absteigen' : p.luft || p.schwimmt || p.getaucht || p.mg || p.griff || G.aktion || Auftrag.warte || this.fest() ? 'Das geht hier gerade nicht' : PORTAL.innen && PORTAL.innen.welt() === SCHIFF ? 'Hier drin ist zu wenig Platz' : p.akku < 0.2 ? `Der Akku lädt noch (${Math.round(p.akku * 100)} %)` : ''; if (nein) return UI.meldung(nein);
     const o = p.auge(), d = V3(-Math.sin(p.yaw), 0.35, -Math.cos(p.yaw)).normalize(), l = Math.min(1.2, W.strahl(o, d, 1.6).t - 0.35); p.drohne = { pos: o.addScaledVector(d, Math.max(0, l)), v: V3(), yaw: p.yaw, pitch: 0, roll: 0, t: 0, st: 0, piep: 0, neu: 0 }; p.duck = false; p.ziel = 0; p.vel.set(0, 0, 0); E.rechts = false; Ton.play('drohne');
     if (!this.erklaert) { this.erklaert = true; UI.meldung(TOUCH.an ? 'Springen steigt, Ducken sinkt, Schießen lockt Gegner an' : 'Leertaste steigt, C sinkt, Klick lockt Gegner an, J holt sie zurück'); }
   },
