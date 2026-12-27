@@ -35,7 +35,7 @@ const TALA = {
   kampf() { return G.gegner.some(g => !g.tot && g.zust === 'kampf' && g.pos.distanceTo(P1.pos) < 90); },
   info(id) {
     const s = STRECKEN[(Auftrag.nah() || BRETTER[0]).strecke], w = this.gesucht();
-    return { kopfgeld: `Gesucht: ${w.name} wegen ${w.tat}. Schaltet die Bande aus und holt das Kopfgeld hier am Brett ab.`, tauchen: 'Eine Fähre ist mit der Lohnkasse im Stillen See gesunken, südlich vom Fluss. Banditen bewachen das Ufer. Einer taucht zum Wrack, abliefern kann jeder hier am Brett.',
+    return { kopfgeld: `Gesucht: ${w.name} wegen ${w.tat}. Schaltet die Bande aus und holt das Kopfgeld hier am Brett ab.`, tauchen: 'Eine Fähre ist mit der Lohnkasse im Stillen See gesunken, südlich vom Fluss. Banditen bewachen das Ufer. Einer taucht zum Wrack und bringt sie hierher ans Brett. Fällt er, kann sie jeder abliefern.',
       zugraub: 'Harlans Leute bringen gestohlenes Geld mit dem Zug aus dem Tal. Steigt am Bahnhof zu oder springt vom Pferd auf. Schaltet die Wachen aus, knackt den Tresor im Güterwagen oder nehmt Dynamit. Danach kommen Verfolger.', rennen: `${s.name}${s.runden ? ', zwei Runden' : ''}: Ihr reitet gegeneinander durch alle Tore. Die anderen werden gefragt, ob sie mitreiten. Der Erste bekommt ${RENNLOHN[1]} $, der Zweite ${RENNLOHN[2]} $. Einsatz ${RENNEINSATZ} $ für jeden.` }[id];
   },
   karten() {
@@ -81,10 +81,13 @@ const TALA = {
   jaeger: p => G.gegner.filter(g => g.gruppe === 'zugraub' && !g.bord && !g.tot && g.pos.distanceTo(p) < 70).length,
   /* wer lebend am Brett steht */
   amBrett(ok) { const b = this.brett; return NETZ.ziele().find(q => q.hp > 0 && dist2d(q.pos.x, q.pos.z, b.x, b.z) < 6 && (!ok || ok(q))); },
+  /* Kasse und Zuggeld liefert ab, wer sie trägt. Fällt er oder ist er weg, darf es jeder (S.x = 0) */
+  traeger(q) { const S = this.S, p = q === P1 ? NETZ.ich : q.platz; return !S.x || S.x === p; },
+  verlor() { const S = this.S; if (S.x && !NETZ.ziele().some(q => q.hp > 0 && (q === P1 ? NETZ.ich : q.platz) === S.x)) S.x = 0; },
   rechne(dt) {
     const S = this.S; if (!S.art) return; if (S.wer !== NETZ.ich && !NETZ.gast.has(S.wer)) S.wer = NETZ.ich;
     if (S.art === 1) { if (S.ph === 1 && !this.leben().length) S.ph = 2; else if (S.ph === 2 && this.amBrett()) this.ende(TE.sieg, 0, this.lohn(1)); }
-    else if (S.art === 2) { if (S.ph === 2 && this.amBrett()) this.ende(TE.sieg, 0, this.lohn(2)); }
+    else if (S.art === 2) { if (S.ph !== 2) return; this.verlor(); if (this.amBrett(q => this.traeger(q))) this.ende(TE.sieg, 0, this.lohn(2)); }
     else if (S.art === 3) this.zug(); else this.rennen(dt);
   },
   zug() {
@@ -96,7 +99,7 @@ const TALA = {
       /* die Verfolger kommen, sobald der mit dem Geld den Zug verlässt; ist er weg oder gefallen, sobald keiner mehr mitfährt */
       const er = da.find(q => (q === P1 ? NETZ.ich : q.platz) === S.x), wo = er || da[0]; if (!wo || (er ? Zug.drauf(er.pos) : da.some(q => Zug.drauf(q.pos)))) return; S.ph = 4; const b = this.brett, w = Math.atan2(wo.pos.z - b.z, wo.pos.x - b.x), k = 1 + Math.min(2, Math.floor(S.siege[3] / 2)) + Z.length;
       trupp(['r:revolver', 'r:gewehr', 'r:revolver', 'r:revolver', 'r:gewehr', 'r:revolver', 'r:revolver'].slice(0, k), wo.pos.x + Math.cos(w) * 80, wo.pos.z + Math.sin(w) * 80, { jagd: 1, gruppe: 'zugraub' });
-    } else if (this.amBrett(q => !this.jaeger(q.pos))) this.ende(TE.sieg, 0, this.lohn(3));
+    } else { this.verlor(); if (this.amBrett(q => this.traeger(q) && !this.jaeger(q.pos))) this.ende(TE.sieg, 0, this.lohn(3)); }
   },
   rennen(dt) {
     const S = this.S, da = NETZ.ziele().filter(q => q.hp > 0).map(q => (q === P1 ? NETZ.ich : q.platz)), P = this.plaetze(); for (let p = 1; p <= 5; p++) if (S.lauf[p] && !P.includes(p)) S.lauf[p] = 0;
@@ -140,10 +143,10 @@ const TALA = {
   phase(erst) {
     const S = this.S, wer = this.name(S.wer), nahm = S.wer === NETZ.ich ? 'Du hast den Auftrag angenommen' : wer + ' hat den Auftrag angenommen';
     if (S.art === 1) { if (S.ph === 1) UI.gross('Gesucht: ' + this.gesucht().name, nahm); else { Ton.play('erfolg'); UI.meldung('Die Bande ist erledigt. Holt das Kopfgeld am Anschlagbrett ab'); } }
-    else if (S.art === 2) { if (S.ph === 1) UI.gross('Die versunkene Lohnkasse', nahm); else { this.g.visible = false; Ton.play('geld'); UI.meldung((S.x === NETZ.ich ? 'Du hast' : this.name(S.x) + ' hat') + ' die Lohnkasse. Bringt sie zum Anschlagbrett'); } }
+    else if (S.art === 2) { if (S.ph === 1) UI.gross('Die versunkene Lohnkasse', nahm); else { this.g.visible = false; Ton.play('geld'); UI.meldung((S.x === NETZ.ich ? 'Du hast' : this.name(S.x) + ' hat') + ' die Lohnkasse' + (S.x === NETZ.ich ? '. Bring sie zum Anschlagbrett' : ' und bringt sie zum Anschlagbrett')); } }
     else if (S.art === 3) {
       if (S.ph === 1) return UI.gross('Zugüberfall', nahm); if (S.ph === 2 || S.ph === 3) { this.tresor = true; Zug.tresorAn(true); Zug.tresorGeld.visible = S.ph === 2; if (S.flag || S.ph === 3) this.tuer = this.tuer || 0; } else if (this.tresor) Zug.tresorGeld.visible = false;
-      if (S.ph === 2 && !erst) UI.meldung('Der Tresor ist aufgesprengt. Holt das Geld'); if (S.ph === 3 && erst) { Ton.play('geld'); Ton.play('erfolg'); UI.meldung((S.x === NETZ.ich ? 'Du hast' : this.name(S.x) + ' hat') + ' das Geld aus dem Tresor'); } if (S.ph === 4) UI.gross('Harlans Reiter kommen', 'Bringt das Geld zum Anschlagbrett');
+      if (S.ph === 2 && !erst) UI.meldung('Der Tresor ist aufgesprengt. Holt das Geld'); if (S.ph === 3 && erst) { Ton.play('geld'); Ton.play('erfolg'); UI.meldung((S.x === NETZ.ich ? 'Du hast' : this.name(S.x) + ' hat') + ' das Geld aus dem Tresor'); } if (S.ph === 4) UI.gross('Harlans Reiter kommen', this.bring('das Geld'));
     } else if (S.ph === 1) { UI.gross(STRECKEN[this.brett.strecke].name, S.wer === NETZ.ich ? 'Die anderen werden gefragt' : wer + ' sucht Gegner für ein Rennen'); Ton.play('alarm'); }
   },
 
@@ -168,11 +171,12 @@ const TALA = {
   rang() { const S = this.S, i = NETZ.ich, wo = p => (S.lauf[p] > 100 ? S.lauf[p] - 1000 : NEBEN.rennen.weit(this.t, p === i ? this.r.tor : S.lauf[p] - 1, p === i ? P1.pos : NETZ.gast.get(p).pos)), L = this.plaetze().filter(p => S.lauf[p]), m = wo(i); return [1 + L.filter(p => p !== i && wo(p) < m).length, L.length]; },
 
   /* ---------- Anzeige; leer = kein Auftrag, dann gilt die des freien Tals ---------- */
+  bring(was) { const S = this.S; return !S.x ? `Bringt ${was} zum Anschlagbrett` : S.x === NETZ.ich ? `Bring ${was} zum Anschlagbrett` : `${this.name(S.x)} bringt ${was} zum Anschlagbrett. Gebt Deckung`; },
   text() {
     const S = this.S, n = this.leben().length, L = n === 1 ? 'ein Bandit' : n + ' Banditen'; if (!S.art || (!this.da && !NETZ.host)) return '';
     if (S.art === 1) return S.ph === 2 ? 'Holt euch das Kopfgeld am Anschlagbrett ab' : (G.gegner.some(g => g.chef && !g.tot) ? `Findet und stellt ${this.gesucht().name}` : 'Schaltet die übrige Bande aus') + `, noch ${L}`;
-    if (S.art === 2) return S.ph === 2 ? 'Bringt die Lohnkasse zum Anschlagbrett' : P1.schwimmt ? 'Tauch zum Wrack und hol die Lohnkasse' : dist2d(P1.pos.x, P1.pos.z, SEE.x, SEE.z) > 75 ? 'Reitet zum Stillen See' : `Holt die Lohnkasse aus dem Wrack, am Ufer ${n === 1 ? 'wacht' : 'wachen'} ${L}`;
-    if (S.art === 3) { if (S.ph === 4) { const r = this.jaeger(P1.pos); return 'Bringt das Geld zum Anschlagbrett' + (r ? `, Verfolger: ${r}` : ''); } if (S.ph === 3) return S.x === NETZ.ich ? 'Du hast das Geld. Spring ab oder fahr noch ein Stück mit' : this.name(S.x) + ' hat das Geld. Gleich kommen Verfolger'; const w = this.wachen().length; if (S.ph === 2 && Zug.x < 285) return w ? `Schaltet die Wachen auf dem Zug aus, noch ${w}` : S.flag ? 'Holt das Geld aus dem Tresor' : 'Öffnet den Tresor im Güterwagen'; return Zug.abfahrtFrei() ? 'Der Geldzug kommt bald. Reitet zum Verladebahnhof' : 'Am Verladebahnhof sind Banditen. Solange bleibt der Zug im Tunnel'; }
+    if (S.art === 2) return S.ph === 2 ? this.bring('die Lohnkasse') : P1.schwimmt ? 'Tauch zum Wrack und hol die Lohnkasse' : dist2d(P1.pos.x, P1.pos.z, SEE.x, SEE.z) > 75 ? 'Reitet zum Stillen See' : `Holt die Lohnkasse aus dem Wrack, am Ufer ${n === 1 ? 'wacht' : 'wachen'} ${L}`;
+    if (S.art === 3) { if (S.ph === 4) { const r = this.jaeger(P1.pos); return this.bring('das Geld') + (r ? `, Verfolger: ${r}` : ''); } if (S.ph === 3) return S.x === NETZ.ich ? 'Du hast das Geld. Spring ab oder fahr noch ein Stück mit' : this.name(S.x) + ' hat das Geld. Gleich kommen Verfolger'; const w = this.wachen().length; if (S.ph === 2 && Zug.x < 285) return w ? `Schaltet die Wachen auf dem Zug aus, noch ${w}` : S.flag ? 'Holt das Geld aus dem Tresor' : 'Öffnet den Tresor im Güterwagen'; return Zug.abfahrtFrei() ? 'Der Geldzug kommt bald. Reitet zum Verladebahnhof' : 'Am Verladebahnhof sind Banditen. Solange bleibt der Zug im Tunnel'; }
     const m = S.lauf[NETZ.ich]; if (S.ph === 1) { const s = `noch ${Math.ceil(S.uhr)} s`; return m ? `Gleich geht das Rennen los, ${(n => (n === 1 ? 'bisher nur du' : n + ' reiten mit'))(S.lauf.filter(v => v).length)}, ${s}` : `${this.name(S.wer)} startet ein Rennen, ${s}. ${TOUCH.an ? 'Tipp unten auf Mitreiten' : 'Drück N zum Mitreiten'} (${RENNEINSATZ} $)`; }
     if (!m || !this.r || !this.t) return ''; if (S.ph === 2) return 'Gleich geht es los. Durch die gelben Fahnen reiten'; if (m > 100) return `Im Ziel auf Platz ${m - 100}. Die anderen reiten noch`; if (!P1.pferd) return 'Steig wieder auf dein Pferd (E)'; const [a, b] = this.rang(); return `Rennen: Platz ${a} von ${b}, Tor ${Math.min(this.r.tor + 1, this.t.S.tore.length)} von ${this.t.S.tore.length}, ${zeitText(S.uhr)}`;
   },

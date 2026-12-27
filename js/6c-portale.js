@@ -40,10 +40,13 @@ const PORTAL = {
     Auftrag.warte = true; Ton.play('portal'); UI.blende(() => {
       Auftrag.warte = false; if (P1.hp <= 0 || G.modus === 'menu' || Auftrag.akt) return; this.vor = [P.davor.x, P.davor.z, P.yaw + Math.PI]; this.innen = P; BOOT.weg();
       const A = (this.aussen = { eigen: P1.eigen, cover: W.cover, tier: BEGL.da, zeit: W.zeit }); for (const k of ['gegner', 'tiere', 'pferde', 'freunde', 'wuerfe', 'braende', 'pulver', 'scheiben']) { A[k] = G[k]; G[k] = []; } this.sicht(false); P1.eigen = null;
-      const S = P.welt(); W.cover = []; S.an(P); MAIN.cam.far = S.weit || 260; MAIN.cam.updateProjectionMatrix(); Himmel.dom.visible = !!S.weit; const f = W.scene.fog; [f.near, f.far] = S.nebel || [45, 250];
+      this.hin(P.welt(), P);
       const a = { id: P.auftrag, t: 0, P, sch: 0, hatte: { ...P1.waffen }, waffe: P1.waffe }; Auftrag.akt = a; NEBEN[P.auftrag].start(a);
     });
   },
+  /* Bild und Ton der anderen Welt an und wieder aus, auch für die gemeinsame Runde (7i-bord.js) */
+  hin(S, P) { W.cover = []; S.an(P); MAIN.cam.far = S.weit || 260; MAIN.cam.updateProjectionMatrix(); Himmel.dom.visible = !!S.weit; const f = W.scene.fog; [f.near, f.far] = S.nebel || [45, 250]; },
+  heim() { MAIN.cam.far = 1400; MAIN.cam.updateProjectionMatrix(); Himmel.dom.visible = true; const f = W.scene.fog; f.near = 90; f.far = 640; Himmel.lastEl = 9; W.grasX = 1e9; },
   sicht(an) { const A = this.aussen; for (const k of ['gegner', 'tiere', 'pferde', 'freunde']) for (const e of A[k]) (e.mensch || e.modell).root.visible = an; for (const w of A.wuerfe) w.m.visible = an; for (const b of A.braende) for (const m of b.m) m.visible = an; if (A.tier) A.tier.m.root.visible = an; },
   /* Zurück vor das Portal; ohne Sieg bleiben die Fundstücke drüben */
   raus(a, sieg) {
@@ -51,7 +54,7 @@ const PORTAL = {
     for (const k of ['gegner', 'tiere', 'pferde', 'freunde', 'wuerfe', 'braende', 'pulver', 'scheiben']) G[k] = A[k]; W.cover = A.cover; P1.eigen = A.eigen; W.zeit = A.zeit; this.sicht(true); this.aussen = null;
     if (!sieg) { for (const k of P.waffen) if (!a.hatte[k]) delete P1.waffen[k]; if (!P1.waffen[P1.waffe]) { P1.waffe = a.waffe; P1.modell.setWaffe(a.waffe); } }
     P1.griff = null; P1.pos.set(this.vor[0], 0, this.vor[1]); P1.pos.y = W.boden(this.vor[0], this.vor[1], W.hoehe(this.vor[0], this.vor[1]) + 0.5); P1.vel.set(0, 0, 0); P1.vy = 0; P1.luft = false; P1.yaw = P.yaw + Math.PI; P1.pitch = 0;
-    MAIN.cam.far = 1400; MAIN.cam.updateProjectionMatrix(); Himmel.dom.visible = true; const f = W.scene.fog; f.near = 90; f.far = 640; Himmel.lastEl = 9; W.grasX = 1e9;
+    this.heim();
   },
   /* Nach dem Tod drüben: am letzten Kontrollpunkt der anderen Welt weiter */
   nochmal() { const a = Auftrag.akt; entferne(() => true); for (const w of G.wuerfe) W.scene.remove(w.m); G.wuerfe = []; for (const b of G.braende) b.t = 0; P1.reset(); P1.hp = 100; const m = P1.modell; m.fall = 0; m.tr = null; m.leib.rotation.set(0, 0, 0); m.leib.position.set(0, 0, 0); m.kopf.rotation.set(0, 0, 0); m.setWaffe(P1.waffe); P1.verband = Math.max(2, P1.verband); NEBEN[a.id].nochmal(a); },
@@ -189,15 +192,17 @@ const SCHIFF = {
   lampe(l, i) { if (!i) { this.nahL = this.lampen.map(p => [p, p.distanceToSquared(P1.pos)]).sort((a, b) => a[1] - b[1]); } l.position.copy(this.nahL[i][0]); l.color.set(this.alarm > 0 && Math.sin(G.t * 5) > 0 ? 0xff6a50 : 0xe4f0ff); l.intensity = 26; },
   /* Jetpack: im Archiv neben dem Schwert; wer das Schiff schon befreit hat, findet es gleich im Frachtraum */
   jetPlatz() { return Auftrag.siege('portal_raumschiff') ? [-5.5, 9] : [18, -21.5]; },
-  jetZeig(dt) { const [x, z] = this.jetPlatz(); if (!this.fundJ) { this.fundJ = GERAET.jetBau(); this.fundJ.scale.setScalar(1.7); this.g.add(this.fundJ); } this.fundJ.visible = !P1.up.jetpack; this.fundJ.position.set(x, 1.3 + Math.sin(G.t * 2) * 0.06, z); this.fundJ.rotation.y += dt * 0.9; },
+  jetZeig(dt) { const [x, z] = this.jetPlatz(); if (!this.fundJ) { this.fundJ = GERAET.jetBau(); this.fundJ.scale.setScalar(1.7); this.g.add(this.fundJ); } this.fundJ.visible = !P1.up.jetpack && !NETZ.drin; this.fundJ.position.set(x, 1.3 + Math.sin(G.t * 2) * 0.06, z); this.fundJ.rotation.y += dt * 0.9; },
   tick(dt) { this.jetZeig(dt);
     this.alarm = Math.max(0, this.alarm - dt); this.fundB.rotation.y += dt * 0.9; this.fundS.rotation.y += dt * 0.7; this.reaktor.material.opacity = 0.3 + Math.sin(G.t * 3) * 0.1; for (const k of this.kerne) k.rotation.y += dt * 1.3; this.feld.material.opacity = 0.28 + Math.sin(G.t * 6) * 0.07; if ((this.st = (this.st || 0) - dt) <= 0) { this.st = 1.25; Ton.play('summ', this.p(P1.pos.x - this.o[0] + 14, 0, P1.pos.z - this.o[2])); }
-    for (const t of this.tueren) { const nah = !t.zu && (dist2d(t.p.x, t.p.z, P1.pos.x, P1.pos.z) < 3.8 || G.gegner.some(g => !g.tot && dist2d(t.p.x, t.p.z, g.pos.x, g.pos.z) < 2.6)), v = t.k; t.k = clamp(t.k + (nah ? dt : -dt) * 2.6, 0, 1); if (v === 0 && t.k > 0) Ton.play('tor', t.p); if (v !== t.k) { this.stell(t); t.c.off = t.k > 0.45; } }
+    for (const t of this.tueren) { const nah = !t.zu && (dist2d(t.p.x, t.p.z, P1.pos.x, P1.pos.z) < 3.8 || (NETZ.drin && [...NETZ.gast.values()].some(q => q.da && dist2d(t.p.x, t.p.z, q.pos.x, q.pos.z) < 3.8)) || G.gegner.some(g => !g.tot && dist2d(t.p.x, t.p.z, g.pos.x, g.pos.z) < 2.6)), v = t.k; t.k = clamp(t.k + (nah ? dt : -dt) * 2.6, 0, 1); if (v === 0 && t.k > 0) Ton.play('tor', t.p); if (v !== t.k) { this.stell(t); t.c.off = t.k > 0.45; } }
   },
+  /* Medizin und Energie an der Wand; in der Runde hat jeder seine eigenen */
+  stationen(add) { for (const q of this.station) if (q.voll && (q.art === 'heil' ? P1.hp < P1.maxHp : P1.waffen.blaster && P1.mun.zelle < P1.maxMun('zelle'))) add(q.p, 2.1, q.art === 'heil' ? 'Medizinstation benutzen' : 'Energiezellen nehmen', () => { q.voll = false; q.q.visible = false; if (q.art === 'heil') { P1.hp = P1.maxHp; Ton.play('heil'); UI.meldung('Du bist geheilt'); } else { P1.gibMun('zelle', 96); Ton.play('laden'); UI.meldung('Energiezellen aufgefüllt'); } }, 0.4); },
   wo() { const x = P1.pos.x - this.o[0], z = P1.pos.z - this.o[2]; return Object.keys(this.R).find(k => { const r = this.R[k]; return x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]; }) || ''; },
   robo(typ, x, z, o = {}) { const p = this.p(x, 0, z), g = new Gegner(typ, p.x, p.z, { y: p.y + 0.5, gruppe: 'schiff', ...o }); g.leer = true; g.yaw = rand(6.28); if (o.jagd) { FX.funken(p.clone().add(V3(0, 1, 0)), V3(0, 1, 0), 0x46c8ff, 24); Ton.play('robo', p); } return g; },
   /* Plan des Schiffs für Minikarte und Karte: f rechnet Schiffsmeter in Bildpunkte um */
-  plan(g, f, s) { g.fillStyle = '#0c141c'; for (const k in this.R) { const [x0, x1, z0, z1] = this.R[k], a = f(x0, z0), b = f(x1, z0), c = f(x1, z1), d = f(x0, z1); g.fillStyle = '#2c4254'; g.strokeStyle = '#7fdcff'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.lineTo(...d); g.closePath(); g.fill(); g.stroke(); } const P = (x, z, c, r) => { const [a, b] = f(x, z); g.fillStyle = c; g.beginPath(); g.arc(a, b, r, 0, 7); g.fill(); }; for (const t of this.tueren) P(t.x, t.z, t.zu ? '#ff4a38' : '#4fe08a', s * 0.6); for (const q of this.station) if (q.voll) P(q.p.x - this.o[0], q.p.z - this.o[2], q.art === 'heil' ? '#60e080' : '#46e6ff', s * 0.55); for (const e of G.gegner) if (!e.tot && (e.markiert || e.zust === 'kampf')) P(e.pos.x - this.o[0], e.pos.z - this.o[2], '#e2492e', s * 0.8); const z = Auftrag.akt && Auftrag.ziel(); if (z) P(z.x - this.o[0], z.z - this.o[2], '#f3c14b', s); },
+  plan(g, f, s) { g.fillStyle = '#0c141c'; for (const k in this.R) { const [x0, x1, z0, z1] = this.R[k], a = f(x0, z0), b = f(x1, z0), c = f(x1, z1), d = f(x0, z1); g.fillStyle = '#2c4254'; g.strokeStyle = '#7fdcff'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.lineTo(...d); g.closePath(); g.fill(); g.stroke(); } const P = (x, z, c, r) => { const [a, b] = f(x, z); g.fillStyle = c; g.beginPath(); g.arc(a, b, r, 0, 7); g.fill(); }; for (const t of this.tueren) P(t.x, t.z, t.zu ? '#ff4a38' : '#4fe08a', s * 0.6); for (const q of this.station) if (q.voll) P(q.p.x - this.o[0], q.p.z - this.o[2], q.art === 'heil' ? '#60e080' : '#46e6ff', s * 0.55); for (const e of G.gegner) if (!e.tot && (e.markiert || e.zust === 'kampf')) P(e.pos.x - this.o[0], e.pos.z - this.o[2], '#e2492e', s * 0.8); NETZ.punkte((q, c, r) => P(q.x - this.o[0], q.z - this.o[2], c, r), s * 0.8); const z = Mission.ziel(); if (z) P(z.x - this.o[0], z.z - this.o[2], '#f3c14b', s); },
   mini(g) { const S = 180, k = 3.2, x = P1.pos.x - this.o[0], z = P1.pos.z - this.o[2]; g.save(); g.clearRect(0, 0, S, S); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, 7); g.clip(); g.fillStyle = '#0c141c'; g.fillRect(0, 0, S, S); g.translate(S / 2, S / 2); g.rotate(P1.yaw); this.plan(g, (a, b) => [(a - x) * k, (b - z) * k], 5); g.restore(); },
   karte(g, S) { const k = S / 92, f = (a, b) => [S / 2 + (a + 2) * k, S / 2 + (b + 22) * k]; g.fillStyle = '#0c141c'; g.fillRect(0, 0, S, S); this.plan(g, f, 9); g.textAlign = 'center'; g.font = 'bold 24px Georgia,serif'; g.fillStyle = '#d8f2ff'; for (const n in this.NAME) { const r = this.R[n]; g.fillText(this.NAME[n], ...f((r[0] + r[1]) / 2, r[2] + 4)); } const [x, y] = f(P1.pos.x - this.o[0], P1.pos.z - this.o[2]); g.save(); g.translate(x, y); g.rotate(-P1.yaw); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -15); g.lineTo(10, 11); g.lineTo(0, 6); g.lineTo(-10, 11); g.closePath(); g.fill(); g.restore(); }
 };
@@ -237,7 +242,7 @@ NEBEN.portal_raumschiff = {
   },
   text(a) { const t = SCHIFFSCHRITTE[a.sch].text; return typeof t === 'function' ? t(a) : t; }, ziel(a) { return SCHIFFSCHRITTE[a.sch].ziel(a); },
   aktion(a, add) {
-    const s = SCHIFFSCHRITTE[a.sch]; if (s.aktion) s.aktion(a, add); if (!P1.up.jetpack) { const [x, z] = SCHIFF.jetPlatz(); add(SCHIFF.p(x, 0, z), 2.2, 'Jetpack nehmen', () => GERAET.gib('jetpack'), 0.4); } for (const q of SCHIFF.station) if (q.voll && (q.art === 'heil' ? P1.hp < P1.maxHp : P1.waffen.blaster && P1.mun.zelle < P1.maxMun('zelle'))) add(q.p, 2.1, q.art === 'heil' ? 'Medizinstation benutzen' : 'Energiezellen nehmen', () => { q.voll = false; q.q.visible = false; if (q.art === 'heil') { P1.hp = P1.maxHp; Ton.play('heil'); UI.meldung('Du bist geheilt'); } else { P1.gibMun('zelle', 96); Ton.play('laden'); UI.meldung('Energiezellen aufgefüllt'); } }, 0.4);
+    const s = SCHIFFSCHRITTE[a.sch]; if (s.aktion) s.aktion(a, add); if (!P1.up.jetpack) { const [x, z] = SCHIFF.jetPlatz(); add(SCHIFF.p(x, 0, z), 2.2, 'Jetpack nehmen', () => GERAET.gib('jetpack'), 0.4); } SCHIFF.stationen(add);
   },
   weg(a, sieg) { PORTAL.raus(a, sieg); }
 };
