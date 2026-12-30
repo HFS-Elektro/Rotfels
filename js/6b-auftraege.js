@@ -58,14 +58,14 @@ const Auftrag = {
   },
   ende(sieg, text, lohn = 0) { const a = this.akt; if (!a) return; if (sieg) { const S = P1.stat.auf || (P1.stat.auf = {}); S[a.id] = (S[a.id] || 0) + 1; P1.punkt(); Ton.play('erfolg'); } if (lohn) { P1.geld += lohn; Ton.play('geld'); } this.weg(sieg); UI.gross(sieg ? NEBEN[a.id].sieg : lohn ? 'Knapp dahinter' : 'Verloren', text + (lohn ? ` · +${lohn} $` : '')); Mission.speichern(Mission.pause > 0); },
   /* Alles wieder abbauen, auch bei Abbruch, Tod oder Hauptmenü */
-  weg(sieg) { const a = this.akt; this.akt = null; this.warte = false; if (!a) return; if (NEBEN[a.id].weg) NEBEN[a.id].weg(a, sieg); if (a.g) W.scene.remove(a.g); },
+  weg(sieg) { const a = this.akt; this.akt = null; this.warte = false; if (!a) return; if (!sieg) Mission.verloren(a.id); if (NEBEN[a.id].weg) NEBEN[a.id].weg(a, sieg); if (a.g) W.scene.remove(a.g); },
   abbruch() { if (!this.akt) return; this.weg(); UI.meldung('Auftrag abgebrochen'); },
   update(dt) {
     const a = this.akt; if (!a) { if (!this.hinweis && G.art !== 'wellen' && this.nah(12)) { this.hinweis = true; UI.meldung('Am Anschlagbrett gibt es Nebenaufträge'); } return false; } a.t += dt; NEBEN[a.id].update(a, dt); return true;
   },
   text() { return NEBEN[this.akt.id].text(this.akt); }, ziel() { return NEBEN[this.akt.id].ziel(this.akt); },
   /* Karten im Inventarfenster */
-  karten() { if (NETZ.tal) return TALA.karten(); const s = this.sperre(), b = this.nah(); return (s ? `<div class="breit whinweis">${s}.</div>` : '') + Object.entries(NEBEN).filter(([, N]) => !N.portal && !N.fort).map(([id, N]) => { const ok = !s && P1.geld >= N.einsatz, n = this.siege(id); return `<div class="karte ${ok ? 'geht' : ''}"><h3>${N.name}${n ? ` <small>${n}× geschafft</small>` : ''}</h3><p>${N.info(b)}</p>${N.einsatz ? `<div class="kosten"><span class="${P1.geld >= N.einsatz ? 'da' : 'fehlt'}">Einsatz ${N.einsatz} $</span></div>` : ''}<button data-auftrag="${id}" ${ok ? '' : 'disabled'}>Annehmen</button></div>`; }).join(''); },
+  karten() { if (NETZ.tal) return TALA.karten(); const s = this.sperre(), b = this.nah(); return (s ? `<div class="breit whinweis">${s}.</div>` : '') + Object.entries(NEBEN).filter(([, N]) => !N.portal && !N.fort).map(([id, N]) => { const ok = !s && P1.geld >= N.einsatz, n = this.siege(id); return `<div class="karte ${ok ? 'geht' : ''}"><h3>${N.name}${Mission.s && Mission.s.neben === id ? ' <small>Teil der Geschichte</small>' : n ? ` <small>${n}× geschafft</small>` : ''}</h3><p>${N.info(b)}</p>${N.einsatz ? `<div class="kosten"><span class="${P1.geld >= N.einsatz ? 'da' : 'fehlt'}">Einsatz ${N.einsatz} $</span></div>` : ''}<button data-auftrag="${id}" ${ok ? '' : 'disabled'}>Annehmen</button></div>`; }).join(''); },
   /* Spieler zu Fuß an einen Platz stellen, Pferd aus der Schusslinie */
   stelle(x, z, yaw) { if (P1.pferd) P1.absitzen(); P1.pos.set(x, W.boden(x, z, W.hoehe(x, z) + 1), z); P1.vel.set(0, 0, 0); P1.yaw = yaw; P1.pitch = 0; P1.duck = false; const h = P1.eigen; if (h && !h.tot) { h.ruf = false; h.v = 0; const p = freiePos(x + Math.sin(yaw) * 14, z + Math.cos(yaw) * 14, 4); h.pos.copy(p); } },
   revolver() { const k = PISTOLEN.includes(P1.waffe) ? P1.waffe : PISTOLEN.find(q => P1.waffen[q]); P1.nimm(k); return k; }

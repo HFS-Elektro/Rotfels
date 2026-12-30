@@ -52,7 +52,7 @@ class Mitspieler {
 /* ---------- Gegner beim Gast ----------
    Der Gastgeber rechnet die Gegner und schickt zehnmal je Sekunde ihre Lagen. Hier stehen sie als Nachbild in G.gegner, damit Schüsse,
    Anzeigen und Karte sie finden. Ein Nachbild denkt nicht, es folgt den Lagen; Treffer gehen als Meldung an den Gastgeber. */
-const NETZTYP = ['revolver', 'gewehr', 'flinte', 'scharf', 'jack', 'harlan', 'robo', 'robostark', 'waechter', 'blasterer', 'gang', 'hecke', 'schlaeger', 'werfer'], NETZWURF = ['dynamit', 'brand', 'messer', 'koeder', 'pfeil'];
+const NETZTYP = ['revolver', 'gewehr', 'flinte', 'scharf', 'jack', 'harlan', 'robo', 'robostark', 'waechter', 'blasterer', 'gang', 'hecke', 'schlaeger', 'werfer', 'ezra', 'dorn'], NETZWURF = ['dynamit', 'brand', 'messer', 'koeder', 'pfeil'];
 /* Kopf der Weltnachricht (NGK Felder): Uhr, Nummer, Welle, Pause (zehntel s), lebende Gegner, Nachschub, Nummer der Runde, vorbei
    Felder je Gegner: Nummer, Art und Farbe, Ort (cm), Blick (hundertstel), Tempo vor/seit (zehntel), Schalter, Leben (tausendstel), Pferd (Richtung, Tempo, Farbe) */
 const NGF = 14, NGK = 8, NG = { duck: 1, kampf: 2, pferd: 4, lade: 8, vorn: 16, /* freies Tal: wie wach (3 Bit ab WACH) und auf wen (3 Bit ab WEN) */ WACH: 5, WEN: 8 };

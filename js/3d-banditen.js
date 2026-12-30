@@ -32,6 +32,7 @@ const BANDROH = [
 ];
 /* Besondere Gegnerarten mit festem Aussehen (GTYP in 4-kampf.js) */
 const BANDEXTRA = {
+  ezra: ['sakko', 0x9a90a0, 'zylinder', 0x121014, 0x5a1420, { platte: 1, mantel: 0x1c1a20 }, {}],
   schlaeger: ['bart', 0xffffff, 'melone', 0x16120f, 0x3a1410, { platte: 1 }, { hemd: 'schwarz', hose: 'braun' }],
   werfer: ['weste', 0xffffff, 'kappe', 0x7a2a1c, 0xb0862c, { dynamit: 1, rolle: 0x8a7a5a }, { hemd: 'sand', hose: 'gruen' }]
 };

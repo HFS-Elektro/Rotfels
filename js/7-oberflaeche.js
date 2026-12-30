@@ -78,7 +78,7 @@ const UI = {
     if (d.bau !== undefined) { const r = REZEPTE[d.bau]; for (const k in r.kosten) if ((P1.inv[k] || 0) < r.kosten[k]) return; for (const k in r.kosten) P1.inv[k] -= r.kosten[k]; if (r.up) P1.up[r.id] = 1; else if (r.wurf) { P1.gib(r.wurf, 1); P1.wurf = r.wurf; } else r.gibt(); Ton.play('bau'); this.inventar(); }
     if (d.kauf !== undefined) { const l = LADEN[d.kauf]; if (P1.geld >= l.preis) { P1.geld -= l.preis; l.tu(); Ton.play('geld'); this.inventar(); } } if (d.verkauf) { if (P1.inv[d.verkauf] > 0) { P1.inv[d.verkauf]--; P1.geld += VERKAUF[d.verkauf]; Ton.play('geld'); this.inventar(); } }
   },
-  levels() { const f = Math.max(Mission.frei, (Mission.stand() || {}).frei || 1); $('levelliste').innerHTML = MISSIONEN.map((m, i) => `<button data-level="${i}" ${i < f ? '' : 'disabled'}><b>${i + 1}. ${m.titel}</b><span>${i < f ? m.kurz : 'Noch gesperrt'}</span></button>`).join(''); this.zeige('levels'); }
+  levels() { const f = Math.max(Mission.frei, (Mission.stand() || {}).frei || 1); $('levelliste').innerHTML = MISSIONEN.map((m, i) => `<button data-level="${i}" ${i < f ? '' : 'disabled'}><b>${i + 1}. ${m.titel}</b><span>${i < f ? m.kurz + (m.treff ? ` Gemeinsam mit: ${m.treff}.` : '') : 'Noch gesperrt'}</span></button>`).join(''); this.zeige('levels'); }
 };
 /* Waffe zum Ansehen: vor dem Weltbild mit demselben Renderer gezeichnet und in die kleine Leinwand kopiert (kein zweiter WebGL-Kontext) */
 const SCHAU = {

@@ -209,6 +209,8 @@ const GTYP = {
   revolver: { hp: 90, w: 'revolver', dmg: 7, pause: [0.75, 1.5], nah: 11, mag: 6 }, gewehr: { hp: 105, w: 'gewehr', dmg: 11, pause: [1.3, 2.4], nah: 24, mag: 8 },
   flinte: { hp: 130, w: 'flinte', dmg: 6, pause: [1.4, 2.4], nah: 6, mag: 2, kugeln: 6 }, scharf: { hp: 80, w: 'sharps', dmg: 26, pause: [3, 4.4], nah: 60, mag: 1, weit: 110 }, jack: { hp: 1100, w: 'revolver', dmg: 13, pause: [0.35, 0.8], nah: 13, mag: 12, boss: true, pal: 'jack', name: 'Der Rote Jack' },
   harlan: { hp: 1250, w: 'gewehr', dmg: 15, pause: [0.6, 1.3], nah: 18, mag: 14, boss: true, pal: 'harlan', name: 'Colonel Harlan' },
+  /* dritter Teil der Geschichte. Schwarzer Dorn gibt auf, statt zu sterben (dornKampf in 6-missionen.js) */
+  ezra: { hp: 950, w: 'flinte', dmg: 7, pause: [0.8, 1.6], nah: 8, mag: 6, kugeln: 6, lauf: 3.6, platte: true, boss: true, gr: 1.1, pal: 'ezra', name: 'Ezra Harlan' }, dorn: { hp: 520, w: 'gewehr', dmg: 11, pause: [0.8, 1.6], nah: 16, mag: 10, boss: true, pal: 'krieger2', name: 'Schwarzer Dorn' },
   /* ab Level 4 und 5 (5g-stufe.js). platte = Eisen vor der Brust, hält Schüsse von vorn ab; lauf = Tempo; wirft = Dynamit aus der Ferne */
   schlaeger: { hp: 210, w: 'flinte', dmg: 6, pause: [1.2, 2], nah: 4, mag: 2, kugeln: 6, lauf: 4.1, platte: true, gr: 1.09, pal: 'schlaeger', name: 'Eisenbrust' }, werfer: { hp: 95, w: 'revolver', dmg: 7, pause: [1, 1.9], nah: 20, mag: 6, wirft: true, pal: 'werfer', name: 'Dynamitwerfer' }
 };

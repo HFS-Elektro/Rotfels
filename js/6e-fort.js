@@ -1,11 +1,14 @@
 'use strict';
 /* Eigenes Fort: Bauplatz wählen, stufenweise ausbauen, Vorräte, Wachen, Drehgeschütz und Überfälle.
-   P1.fort = { ort, teile: { id: 1 heil, 2 beschädigt }, wachen, vorrat (Stunden), ruhe (Stunden seit dem letzten Überfall), pferd (Farbe) } oder null.
+   P1.forts ist die Liste aller Forts, eins je Bauplatz. P1.fort ist immer das nächstgelegene davon (oder null); nur dieses lebt: Wachen, Tor, Geschütz.
+   Die übrigen stehen fertig gebaut im Tal, ihr Zustand liegt solange in FORT.bauten. Ein Fort = { ort, teile: { id: 1 heil, 2 beschädigt }, wachen, vorrat (Stunden), ruhe (Stunden seit dem letzten Überfall), pferd (Farbe) }.
    Örtliche Maße: Mitte 0/0, Tor bei z = +15, Mauern bei x = ±17 und z = ±15. rot nur in Vierteldrehungen, weil Kollisionskästen achsparallel sind. */
 const FORTE = [
   { k: 'fluss', name: 'Flussblick', x: 125, z: 102, h: 3, rot: -Math.PI / 2, info: 'Zwischen Rotfels und dem Verladebahnhof, mit Blick auf den Fluss.' },
   { k: 'west', name: 'Westweide', x: -265, z: -112, h: 4.5, rot: Math.PI / 2, info: 'Weites Land im Westen, hinter der Sullivan-Ranch.' },
-  { k: 'nord', name: 'Nordkuppe', x: 38, z: -162, h: 7.4, rot: 0, info: 'Auf der Anhöhe nördlich von Rotfels, nah am Geierfels.' }
+  { k: 'nord', name: 'Nordkuppe', x: 38, z: -162, h: 7.4, rot: 0, info: 'Auf der Anhöhe nördlich von Rotfels, nah am Geierfels.' },
+  { k: 'ost', name: 'Ostwacht', x: 200, z: -216, h: 4.1, rot: 0, info: 'Im Nordosten, zwischen Geierfels und Kojotenlager.' },
+  { k: 'furt', name: 'Falkenruh', x: -284, z: 84, h: 4.2, rot: Math.PI / 2, info: 'Im Westen am Fluss, nördlich vom Dorf am Adlerfels.' }
 ];
 /* braucht = Teil, das zuerst heil stehen muss */
 const FORTTEILE = {
@@ -16,14 +19,28 @@ const FORTTEILE = {
   geschuetz: { name: 'Drehgeschütz', text: 'Steht auf dem Wachturm und schießt, so lange du abdrückst, bis die Läufe zu heiß sind. Braucht keine eigene Munition.', geld: 180, kosten: { metall: 6, pulver: 4 }, braucht: 'turm' },
   truhe: { name: 'Vorratskiste', text: 'Deine Leute legen alle paar Stunden Patronen und Material hinein, auch wenn du unterwegs bist.', geld: 25, kosten: { holz: 2 }, braucht: 'lager' },
   garten: { name: 'Kräutergarten', text: 'Bringt Heilkraut und Verbände in die Vorratskiste.', geld: 20, kosten: { holz: 1, kraut: 2 }, braucht: 'truhe' },
-  haus: { name: 'Blockhaus', text: 'Dein Bett: bis zum Morgen oder bis zum Abend schlafen. Das heilt und speichert.', geld: 90, kosten: { holz: 8, stoff: 2 }, braucht: 'lager' },
+  haus: { get name() { return OPT.seite === 'indianer' ? 'Tipi' : 'Blockhaus'; }, text: 'Dein Bett: bis zum Morgen oder bis zum Abend schlafen. Das heilt und speichert.', geld: 90, kosten: { holz: 8, stoff: 2 }, braucht: 'lager' },
   werk: { name: 'Werkbank', text: 'Waffen umbauen und färben wie beim Waffenschmied.', geld: 70, kosten: { holz: 4, metall: 3 }, braucht: 'lager' },
   stall: { name: 'Stall', text: 'Fünf Pferde zur Auswahl. Dein Pferd wird überall langsamer müde.', geld: 60, kosten: { holz: 5 }, braucht: 'lager' }
 };
 const WACHPREIS = 45, UMZUG = 60, VORRATMAX = 48, FORTPLATZ = [[-7.5, 14.05], [7.5, 14.05], [-16.05, 1], [3, -14.05]];
 
 const FORT = {
-  g: null, sig: '', cols: [], listen: {}, tor: { hp: 1, auf: true, w: 1 }, gat: null, leute: [], zeit: null, warte: false,
+  g: null, sig: '', cols: [], listen: {}, tor: { hp: 1, auf: true, w: 1 }, gat: null, leute: [], zeit: null, warte: false, akt: null, bauten: new Map(),
+  /* ---------- Mehrere Forts: alles, was zu einem gebauten Fort gehört, wandert beim Wechsel in bauten und zurück ---------- */
+  leer: () => ({ g: null, sig: '', cols: [], listen: {}, tor: { hp: 1, auf: true, w: 1 }, gat: null, torCol: null, fluegel: null, fahne: null }),
+  wechsel(F) {
+    if (F === this.akt) return; this.leuteWeg(); P1.mg = false; if (this.akt) { const Z = {}; for (const k in this.leer()) Z[k] = this[k]; this.bauten.set(this.akt, Z); }
+    Object.assign(this, (F && this.bauten.get(F)) || this.leer()); this.akt = F; if (F && !this.bauten.has(F)) this.bauten.set(F, this.leer()); P1.fortNr = Math.max(0, P1.forts.indexOf(F));
+  },
+  platz: F => FORTE.find(S => S.k === F.ort),
+  besitzt: k => P1.forts.some(F => F.ort === k),
+  /* Abstand des Spielers zu einem Fort */
+  fern(F) { const S = this.platz(F); return dist2d(P1.pos.x, P1.pos.z, S.x, S.z); },
+  /* das nächste Fort, mit etwas Trägheit; im Überfall bleibt es beim angegriffenen */
+  naechstes(L) { if (this.akt && L.includes(this.akt) && Auftrag.akt && Auftrag.akt.id === 'fort') return this.akt; let b = null, d = 1e9; for (const F of L) { const e = this.fern(F) - (F === this.akt ? 12 : 0); if (e < d) { d = e; b = F; } } return b; },
+  /* irgendeins der Forts hat dieses Teil heil */
+  irgend: t => P1.forts.some(F => F.teile[t] === 1),
   /* ---------- Gelände: alle Bauplätze sind eben, damit sie jederzeit wählbar sind ---------- */
   form(x, z, h) { for (const S of FORTE) { const d = dist2d(x, z, S.x, S.z); if (d < 39) h = lerp(S.h, h, smooth(25, 39, d)); } return h; },
   nah(x, z, r) { return FORTE.some(S => dist2d(x, z, S.x, S.z) < 27 + r); },
@@ -38,7 +55,7 @@ const FORT = {
   /* Teil steht und ist heil */
   an(t) { return !!(P1.fort && P1.fort.teile[t] === 1); },
   hat(t) { return !!(P1.fort && P1.fort.teile[t]); },
-  futter() { return this.an('stall') ? 0.65 : 1; },
+  futter() { return this.irgend('stall') ? 0.65 : 1; },
   /* ---------- Bauen ---------- */
   init() {
     this.schild = FORTE.map(S => {
@@ -161,8 +178,7 @@ const FORT = {
   hinweis() { return TOUCH.an ? null /* am Handy läge der Hinweis mitten im Bild: Springen steigt ab */ : { d: 0, text: 'Geschütz verlassen', dauer: 0, fn: () => this.ab() }; },
   /* ---------- Benutzen (Taste E) ---------- */
   aktion(add) {
-    if (G.art === 'wellen') return; if (!P1.fort) { for (const S of FORTE) add(S.pos, 3, 'Bauplatz ansehen', () => UI.inventar('fort')); return; }
-    for (const S of FORTE) if (S !== this.S) add(S.pos, 3, 'Bauplatz ansehen', () => UI.inventar('fort')); if (!this.g || this.weit() > 32) return; const F = P1.fort, los = Auftrag.akt && Auftrag.akt.id === 'fort';
+    if (G.art === 'wellen') return; for (const S of FORTE) if (!this.besitzt(S.k)) add(S.pos, 3, 'Bauplatz ansehen', () => UI.inventar('fort')); if (!P1.fort || !this.g || this.weit() > 32) return; const F = P1.fort, los = Auftrag.akt && Auftrag.akt.id === 'fort';
     add(this.p(5, 0, 0.5), 2.4, 'Bauplan ansehen', () => UI.inventar('fort'));
     if (this.an('palisade')) {
       const T = this.tor, t = this.p(0, 0, 15); if (T.hp >= T.max || !los) add(t, 3.2, T.auf ? 'Tor schließen' : 'Tor öffnen', () => this.torSetz(!T.auf)); else add(t, 3.4, 'Tor ausbessern (1 Treibholz)', () => { if (!(P1.inv.holz > 0)) return UI.meldung('Dafür brauchst du Treibholz'); P1.inv.holz--; T.hp = Math.min(T.max, T.hp + 150); for (const f of this.fluegel) f.visible = true; this.torSetz(false, true); W.schieben(P1.pos, 0.35); Ton.play('bau'); }, 2);
@@ -180,7 +196,7 @@ const FORT = {
     Ton.play('geld'); UI.meldung('+ ' + Object.entries(S).map(([k, m]) => (m > 1 ? m + '× ' : '') + k).join(', ')); Mission.speichern();
   },
   schlaf(bis) { if (G.gegner.some(g => !g.tot && g.zust === 'kampf')) return UI.meldung('Nicht, solange Banditen in der Nähe sind'); UI.blende(() => { if (P1.hp <= 0 || G.modus === 'menu') return; W.zeit = bis; P1.hp = P1.maxHp; Mission.speichern(); UI.meldung('Ausgeruht und gespeichert'); }); },
-  pferd() { const h = P1.eigen, da = h && !h.tot && !h.weg && h.pos.distanceTo(P1.pos) < 25, F = P1.fort; if (da) { F.pferd = ((F.pferd || 0) + 1) % 5; h.weg = true; } const n = da || !h || h.tot || h.weg ? new Pferd(P1.pos.x, P1.pos.z, F.pferd || 0) : h, p = this.p(7.4, 0, -1.6); n.pos.copy(p); n.v = 0; n.ruf = false; n.scheu = 0; n.kraft = 100; n.yaw = this.S.rot + Math.PI; P1.eigen = n; for (let i = 0; i < 4 && W.schieben(n.pos, 0.8); i++); Ton.play('wiehern', n.pos); Mission.speichern(); },
+  pferd() { const h = P1.eigen, da = h && !h.tot && !h.weg && h.pos.distanceTo(P1.pos) < 25, F = P1.fort; if (da) { const f = ((F.pferd || 0) + 1) % 5; for (const q of P1.forts) q.pferd = f; h.weg = true; } const n = da || !h || h.tot || h.weg ? new Pferd(P1.pos.x, P1.pos.z, F.pferd || 0) : h, p = this.p(7.4, 0, -1.6); n.pos.copy(p); n.v = 0; n.ruf = false; n.scheu = 0; n.kraft = 100; n.yaw = this.S.rot + Math.PI; P1.eigen = n; for (let i = 0; i < 4 && W.schieben(n.pos, 0.8); i++); Ton.play('wiehern', n.pos); Mission.speichern(); },
   /* ---------- Wachen: nur da, wenn der Spieler in der Nähe ist ---------- */
   leuteWeg() { for (const f of this.leute) { W.scene.remove(f.mensch.root); const i = G.freunde.indexOf(f); if (i >= 0) G.freunde.splice(i, 1); } this.leute = []; },
   wachen() {
@@ -196,9 +212,13 @@ const FORT = {
   zurueck() { const q = this.neuBei; this.neuBei = null; return q; },
   /* ---------- Jeden Schritt, nur im Tal ---------- */
   update(dt) {
-    const F = P1.fort, sig = G.art === 'wellen' || !F ? '-' : F.ort + JSON.stringify(F.teile) + OPT.seite; if (sig !== this.sig) { this.sig = sig; this.bau(); W.grasX = 1e9; }
-    FORTE.forEach((S, i) => { this.schild[i].visible = G.art !== 'wellen' && !(F && F.ort === S.k) && dist2d(P1.pos.x, P1.pos.z, S.x, S.z) < 220; }); if (!this.g) { if (G.art !== 'wellen' && G.art !== 'netz' && !this.tipp && FORTE.some(S => dist2d(P1.pos.x, P1.pos.z, S.x, S.z) < 14)) { this.tipp = true; UI.meldung('Hier kannst du dein eigenes Fort bauen'); } this.zeit = W.zeit; return; }
-    if (this.zeit !== null) { const d = (W.zeit - this.zeit + 24) % 24; if (d < 16) { F.vorrat = this.an('truhe') ? Math.min(VORRATMAX, F.vorrat + d) : 0; F.ruhe = Math.min(999, F.ruhe + d); } } this.zeit = W.zeit;
+    const L = G.art === 'wellen' ? [] : P1.forts, zeichen = F => F.ort + JSON.stringify(F.teile) + OPT.seite;
+    /* abreißen, was es nicht mehr gibt (anderer Spielstand, Überlebenskampf); neu bauen, was sich geändert hat */
+    for (const F of [...this.bauten.keys()]) if (!L.includes(F)) { this.wechsel(F); this.abbau(); this.akt = null; this.bauten.delete(F); Object.assign(this, this.leer()); W.grasX = 1e9; }
+    for (const F of L) { const Z = F === this.akt ? this : this.bauten.get(F); if (!Z || Z.sig !== zeichen(F)) { this.wechsel(F); this.sig = zeichen(F); this.bau(); W.grasX = 1e9; } }
+    this.wechsel(this.naechstes(L)); const F = this.akt; for (const [q, Z] of this.bauten) if (q !== F && Z.g) Z.g.visible = this.fern(q) < 330;
+    FORTE.forEach((S, i) => { this.schild[i].visible = G.art !== 'wellen' && !L.some(q => q.ort === S.k) && dist2d(P1.pos.x, P1.pos.z, S.x, S.z) < 220; }); if (!this.g) { if (G.art !== 'wellen' && G.art !== 'netz' && !this.tipp && FORTE.some(S => dist2d(P1.pos.x, P1.pos.z, S.x, S.z) < 14)) { this.tipp = true; UI.meldung('Hier kannst du dein eigenes Fort bauen'); } this.zeit = W.zeit; return; }
+    if (this.zeit !== null) { const d = (W.zeit - this.zeit + 24) % 24; if (d < 16) for (const q of L) { q.vorrat = q.teile.truhe === 1 ? Math.min(VORRATMAX, q.vorrat + d) : 0; q.ruhe = Math.min(999, q.ruhe + d); } } this.zeit = W.zeit;
     const d = this.weit(); this.g.visible = d < 330; if (this.nachricht && P1.hp > 0 && d < 60) { UI.meldung(this.nachricht); this.nachricht = ''; } if (d > 120) { if (this.leute.length) this.leuteWeg(); return; } this.wachen();
     if (this.fluegel) { const T = this.tor; T.w = damp(T.w, T.auf ? 1 : 0, 5, dt); for (const f of this.fluegel) f.rotation.y = -f.userData.s * T.w * 1.75; } if (this.fahne) { const P = this.fahne.geometry.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, Math.sin(P.getX(i) * 3 - G.t * 5) * 0.12 * (P.getX(i) + 0.95)); P.needsUpdate = true; }
     if (this.gat && !P1.mg) this.gat.heiss = Math.max(0, this.gat.heiss - dt * 0.3);
@@ -206,31 +226,34 @@ const FORT = {
     if (d < 30 && F.ruhe > 24 && this.an('wehrgang') && Math.random() < dt / 70 && !this.sperre()) this.ueberfall(30);
   },
   /* ---------- Karte ---------- */
-  karte(P, s) { if (G.art === 'wellen') return; const F = P1.fort; for (const S of FORTE) if (F && F.ort === S.k) P(S, '#e8873a', s * 1.3, 1); else if (!F) P(S, '#a88a64', s * 0.9, 1); },
-  namen() { return G.art === 'wellen' || !P1.fort ? [] : [{ name: 'Fort ' + this.S.name, x: this.S.x, z: this.S.z }]; },
+  karte(P, s) { if (G.art === 'wellen') return; for (const S of FORTE) if (this.besitzt(S.k)) P(S, '#e8873a', s * 1.3, 1); else P(S, '#a88a64', s * 0.9, 1); },
+  namen() { return G.art === 'wellen' ? [] : P1.forts.map(F => this.platz(F)).map(S => ({ name: 'Fort ' + S.name, x: S.x, z: S.z })); },
   /* ---------- Bauplan im Inventar ---------- */
   nahePlatz() { return FORTE.find(S => dist2d(P1.pos.x, P1.pos.z, S.x, S.z) < 26); },
-  preis(t) { const T = FORTTEILE[t], halb = P1.fort && P1.fort.teile[t] === 2, k = {}; for (const d in T.kosten) k[d] = halb ? Math.ceil(T.kosten[d] / 3) : T.kosten[d]; return { geld: halb ? Math.ceil(T.geld / 3) : T.geld, kosten: k }; },
+  preis(t, F = P1.fort) { const T = FORTTEILE[t], halb = F && F.teile[t] === 2, k = {}; for (const d in T.kosten) k[d] = halb ? Math.ceil(T.kosten[d] / 3) : T.kosten[d]; return { geld: halb ? Math.ceil(T.geld / 3) : T.geld, kosten: k }; },
   reicht(p) { return P1.geld >= p.geld && Object.entries(p.kosten || {}).every(([d, n]) => (P1.inv[d] || 0) >= n); },
   karten() {
     if (G.art === 'wellen') return '<div class="breit whinweis">Im Überlebenskampf gibt es kein Fort.</div>'; const F = P1.fort, hier = this.nahePlatz(), sp = this.warte || Auftrag.akt || G.gegner.some(g => !g.tot && g.zust === 'kampf'), kost = p => `<div class="kosten"><span class="${P1.geld >= p.geld ? 'da' : 'fehlt'}">${p.geld} $</span>${Object.entries(p.kosten || {}).map(([d, n]) => `<span class="${(P1.inv[d] || 0) >= n ? 'da' : 'fehlt'}">${DING[d][1]} ${DING[d][0]} ${P1.inv[d] || 0}/${n}</span>`).join('')}</div>`;
     const karte = (id, n, t, p, ok, kn, hat) => `<div class="karte ${hat ? 'hat' : ok ? 'geht' : ''}"><h3>${n}</h3><p>${t}</p>${p ? kost(p) : ''}<button data-fort="${id}" ${ok ? '' : 'disabled'}>${kn}</button></div>`, m = S => Math.round(dist2d(P1.pos.x, P1.pos.z, S.x, S.z)) + ' m entfernt';
-    if (!F) { const p = this.preis('lager'); return `<div class="breit whinweis">Such dir einen von drei Bauplätzen aus. Vor Ort gründest du ein Lager und baust es Stück für Stück zum Fort aus. Treibholz liegt an den Ufern und im Laden.</div>` + FORTE.map(S => karte('neu:' + S.k, S.name, S.info, p, S === hier && !sp && this.reicht(p), S === hier ? 'Lager gründen' : m(S))).join(''); }
+    if (!F) { const p = this.preis('lager'); return `<div class="breit whinweis">Such dir einen von ${FORTE.length} Bauplätzen aus. Vor Ort gründest du ein Lager und baust es Stück für Stück zum Fort aus. Auf jedem Platz darf ein eigenes Fort stehen. Treibholz liegt an den Ufern und im Laden.</div>` + FORTE.map(S => karte('neu:' + S.k, S.name, S.info, p, S === hier && !sp && this.reicht(p), S === hier ? 'Lager gründen' : m(S))).join(''); }
+    const alle = P1.forts.map(q => `${this.platz(q).name} (${m(this.platz(q)).replace(' entfernt', '')})`).join(', '), frei = FORTE.filter(S => !this.besitzt(S.k));
+    /* Auf einem freien Platz geht es ums Gründen oder Umziehen, der Bauplan des nächsten Forts gehört nicht hierher */
+    if (hier && !this.besitzt(hier.k)) { const p = this.preis('lager', null); return `<div class="breit whinweis">Hier ist noch Platz für ein weiteres Fort. Deine Forts: ${alle}.</div>` + karte('neu:' + hier.k, hier.name, hier.info, p, !sp && this.reicht(p), 'Lager gründen') + karte('zug', this.S.name + ' hierher umziehen', `Alles, was dort steht, zieht nach ${hier.name} um.`, { geld: UMZUG }, !sp && P1.geld >= UMZUG, 'Umziehen'); }
     const da = hier === this.S, n = F.wachen || 0, w = { geld: WACHPREIS }, siege = Auftrag.siege('fort');
-    return `<div class="breit whinweis">Fort ${this.S.name}, ${da ? (sp ? 'im Kampf wird nicht gebaut.' : 'was soll als Nächstes entstehen?') : m(this.S) + '. Gebaut wird nur vor Ort.'} ${siege ? `Überfälle abgewehrt: ${siege}.` : ''}</div>` + Object.entries(FORTTEILE).map(([t, T]) => { const s = F.teile[t], p = this.preis(t), frei = !T.braucht || F.teile[T.braucht] === 1; return karte('bau:' + t, T.name + (s === 2 ? ' <small>beschädigt</small>' : ''), T.text, s === 1 ? null : p, s !== 1 && frei && da && !sp && this.reicht(p), s === 1 ? 'Steht' : !frei ? 'Erst: ' + FORTTEILE[T.braucht].name : s === 2 ? 'Ausbessern' : 'Bauen', s === 1); }).join('')
-      + karte('wache', `Wache <small>${n} von ${FORTPLATZ.length}</small>`, 'Steht auf dem Wehrgang und schießt bei Überfällen mit.', n < FORTPLATZ.length ? w : null, n < FORTPLATZ.length && this.an('wehrgang') && da && !sp && this.reicht(w), n >= FORTPLATZ.length ? 'Alle Plätze besetzt' : this.an('wehrgang') ? 'Anwerben' : 'Erst: Wehrgang', n >= FORTPLATZ.length)
-      + (hier && !da ? karte('zug', 'Hierher umziehen', `Alles, was steht, zieht nach ${hier.name} um.`, { geld: UMZUG }, !sp && P1.geld >= UMZUG, 'Umziehen') : '');
+    return `<div class="breit whinweis">Fort ${this.S.name}, ${da ? (sp ? 'im Kampf wird nicht gebaut.' : 'was soll als Nächstes entstehen?') : m(this.S) + '. Gebaut wird nur vor Ort.'} ${siege ? `Überfälle abgewehrt: ${siege}.` : ''}${P1.forts.length > 1 ? ` Deine Forts: ${alle}.` : ''}${frei.length ? ` Freie Bauplätze: ${frei.map(S => S.name).join(', ')}.` : ''}</div>` + Object.entries(FORTTEILE).map(([t, T]) => { const s = F.teile[t], p = this.preis(t), frei = !T.braucht || F.teile[T.braucht] === 1; return karte('bau:' + t, T.name + (s === 2 ? ' <small>beschädigt</small>' : ''), T.text, s === 1 ? null : p, s !== 1 && frei && da && !sp && this.reicht(p), s === 1 ? 'Steht' : !frei ? 'Erst: ' + FORTTEILE[T.braucht].name : s === 2 ? 'Ausbessern' : 'Bauen', s === 1); }).join('')
+      + karte('wache', `Wache <small>${n} von ${FORTPLATZ.length}</small>`, 'Steht auf dem Wehrgang und schießt bei Überfällen mit.', n < FORTPLATZ.length ? w : null, n < FORTPLATZ.length && this.an('wehrgang') && da && !sp && this.reicht(w), n >= FORTPLATZ.length ? 'Alle Plätze besetzt' : this.an('wehrgang') ? 'Anwerben' : 'Erst: Wehrgang', n >= FORTPLATZ.length);
   },
   klick(id) {
     if (this.warte || Auftrag.akt || G.art === 'wellen') return; const [a, b] = id.split(':'), hier = this.nahePlatz(), F = P1.fort; if (!hier) return; const zahl = p => { P1.geld -= p.geld; for (const d in p.kosten || {}) P1.inv[d] -= p.kosten[d]; };
     if (a === 'wache') { const p = { geld: WACHPREIS }; if (!F || hier !== this.S || !this.an('wehrgang') || F.wachen >= FORTPLATZ.length || !this.reicht(p)) return; zahl(p); F.wachen++; Ton.play('geld'); Mission.speichern(); return UI.inventar(); }
     let tu, name, p;
-    if (a === 'neu') { p = this.preis('lager'); if (F || hier.k !== b) return; name = 'Fort ' + hier.name; tu = () => { P1.fort = { ort: hier.k, teile: { lager: 1 }, wachen: 0, vorrat: 0, ruhe: 0, pferd: 0 }; }; }
-    else if (a === 'zug') { p = { geld: UMZUG }; if (!F || hier === this.S) return; name = 'Fort ' + hier.name; tu = () => { F.ort = hier.k; }; }
+    if (a === 'neu') { p = this.preis('lager', null); if (this.besitzt(b) || hier.k !== b) return; name = 'Fort ' + hier.name; tu = () => { P1.forts.push({ ort: hier.k, teile: { lager: 1 }, wachen: 0, vorrat: 0, ruhe: 0, pferd: F ? F.pferd : 0 }); }; }
+    else if (a === 'zug') { p = { geld: UMZUG }; if (!F || this.besitzt(hier.k)) return; name = 'Fort ' + hier.name; tu = () => { F.ort = hier.k; }; }
     else { const T = FORTTEILE[b]; if (!F || !T || hier !== this.S || F.teile[b] === 1 || (T.braucht && F.teile[T.braucht] !== 1)) return; p = this.preis(b); name = T.name; tu = () => { F.teile[b] = 1; }; }
     if (!this.reicht(p)) return; zahl(p); this.warte = true; MAIN.modus('spiel'); Ton.play('bau'); UI.blende(() => { this.warte = false; tu(); if (G.modus === 'menu') return; W.zeit = (W.zeit + 1) % 24; Ton.play('bau'); this.update(0); UI.gross(name, a === 'neu' ? 'Am Bautisch baust du weiter aus' : a === 'zug' ? 'Umgezogen' : 'Fertig gebaut'); Mission.speichern(); });
   },
-  /* fremde Spielstände: z = Zahl in Grenzen */
+  /* fremde Spielstände: z = Zahl in Grenzen. Stände bis v 2 kennen nur ein Fort (p.fort) */
+  pruefeAlle(p, z) { const da = new Set(); return (Array.isArray(p.forts) ? p.forts : [p.fort]).slice(0, 20).map(f => this.pruefe(f, z)).filter(f => f && !da.has(f.ort) && da.add(f.ort)); },
   pruefe(f, z) { if (!f || typeof f !== 'object' || !FORTE.some(S => S.k === f.ort)) return null; const teile = {}; for (const t in FORTTEILE) { const v = f.teile && Object.hasOwn(f.teile, t) ? f.teile[t] : 0, b = FORTTEILE[t].braucht; if ((v === 1 || v === 2) && (!b || teile[b])) teile[t] = v; } teile.lager = 1; return { ort: f.ort, teile, wachen: Math.floor(z(f.wachen, 0, FORTPLATZ.length)), vorrat: z(f.vorrat, 0, VORRATMAX), ruhe: z(f.ruhe, 0, 999), pferd: Math.floor(z(f.pferd, 0, 4)) }; }
 };
 
