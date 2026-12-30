@@ -1744,7 +1744,7 @@ const _zubehoer = {};
 function zubehoer(pal, modell) {
   const key = pal + modell; if (_zubehoer[key]) return _zubehoer[key]; const F = form(modell), p = PALETTEN[pal], teile = [], neu = (...w) => { const b = new Batch(); teile.push([b, w]); return b; }, box = (a, b, c) => new THREE.BoxGeometry(a, b, c);
   const top = F.top;
-  if (p.volk) indianerSchmuck(F, p, pal, neu, box); else if (p.heute) { if (p.muetze) { /* Schirmmütze */ const k = umriss(F, top - 0.095, top - 0.05, ['Head']), b = neu([F.id.Head, 1]), X = k.rx + 0.009, Z = k.rz + 0.009; b.add(vloft([[top - 0.105, X, Z, k.x, k.z], [top - 0.05, X, Z, k.x, k.z], [top - 0.005, X * 0.86, Z * 0.88, k.x, k.z], [top + 0.018, X * 0.5, Z * 0.52, k.x, k.z], [top + 0.022, 0.01, 0.01, k.x, k.z]], 22), p.hut).add(new THREE.CylinderGeometry(1, 1, 0.008, 22, 1, false, Math.PI / 2, Math.PI), p.hut, k.x, top - 0.1, k.z - Z * 0.62, 0.14, 0, 0, X * 0.92, 1, Z * 1.15); } } else { /* Hut */ const k = umriss(F, top - 0.095, top - 0.05, ['Head']), b = neu([F.id.Head, 1]), sx = (k.rx + 0.007) / 0.088, sz = (k.rz + 0.007) / 0.106, y = top - (modell === 'jeans' ? 0.292 : 0.262);
+  if (p.volk) indianerSchmuck(F, p, pal, neu, box); else if (p.heute) { if (p.muetze) { /* Schirmmütze */ const k = umriss(F, top - 0.095, top - 0.05, ['Head']), b = neu([F.id.Head, 1]), X = k.rx + 0.009, Z = k.rz + 0.009; b.add(vloft([[top - 0.105, X, Z, k.x, k.z], [top - 0.05, X, Z, k.x, k.z], [top - 0.005, X * 0.86, Z * 0.88, k.x, k.z], [top + 0.018, X * 0.5, Z * 0.52, k.x, k.z], [top + 0.022, 0.01, 0.01, k.x, k.z]], 22), p.hut).add(new THREE.CylinderGeometry(1, 1, 0.008, 22, 1, false, Math.PI / 2, Math.PI), p.hut, k.x, top - 0.1, k.z - Z * 0.62, 0.14, 0, 0, X * 0.92, 1, Z * 1.15); } } else if (p.hutart) hutBau(F, p, neu, modell); else { /* Hut */ const k = umriss(F, top - 0.095, top - 0.05, ['Head']), b = neu([F.id.Head, 1]), sx = (k.rx + 0.007) / 0.088, sz = (k.rz + 0.007) / 0.106, y = top - (modell === 'jeans' ? 0.292 : 0.262);
     const br = lathe([[0.07, 0.004], [0.13, 0], [0.19, 0.002], [0.215, 0.008], [0.19, 0.012], [0.13, 0.012], [0.07, 0.016]], 36), q = br.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i); q.setY(i, q.getY(i) + x * x * 1.7 - z * z * 0.55); q.setX(i, x * 0.92 * sx); q.setZ(i, z * 1.1 * sz); } br.computeVertexNormals();
     b.add(br, p.hut, k.x, y + 0.188, k.z, 0.05).add(vloft([[0.18, 0.088, 0.106], [0.25, 0.08, 0.1], [0.3, 0.07, 0.092], [0.315, 0.05, 0.08], [0.295, 0.012, 0.04]].map(r => [r[0] + y, r[1] * sx, r[2] * sz, k.x, k.z]), 22), p.hut).add(vloft([[0.196, 0.0895, 0.1085], [0.222, 0.0865, 0.1055]].map(r => [r[0] + y, r[1] * sx, r[2] * sz, k.x, k.z]), 22, 1), 0x1c1410); }
   if (!p.volk && !p.heute) { /* Halstuch */ const b = neu([F.id.Spine2, 0.5], [F.id.Neck, 0.5]), k = umriss(F, 1.555, 1.565, ['Neck', 'Head']), X = Math.min(k.rx, 0.075), Z = Math.min(k.rz, 0.085); b.add(vloft([[1.462, X + 0.026, Z + 0.024, k.x, k.z + 0.008], [1.49, X + 0.034, Z + 0.03, k.x, k.z + 0.004], [1.525, X + 0.024, Z + 0.018, k.x, k.z], [1.55, X + 0.008, Z + 0.006, k.x, k.z]], 22), p.tuch).add(new THREE.ConeGeometry(0.062, 0.13, 5), p.tuch, k.x, 1.435, k.z - Z - 0.032, Math.PI + 0.2, 0, 0, 1, 1, 0.3); }
@@ -1753,6 +1753,7 @@ function zubehoer(pal, modell) {
   for (const s of ['R', 'L']) { /* Stiefelschäfte */ const b = neu([F.id[s + '_Calf'], 1]), r = STIEFEL.map(q => [q[0], q[1], q[2], ...F.bein[s].mitte(q[0])]); b.add(vloft([...r, [0.392, r[3][1] + 0.002, r[3][2] + 0.002, r[3][3], r[3][4]]], 20), p.stiefel); const [fx, fz] = F.bein[s].mitte(0.12), w = s === 'R' ? -0.2 : 0.2, f = neu([F.id[s + '_Foot'], 1]), co = Math.cos(w), si = Math.sin(w), fuss = new Batch(); fuss.add(loft([[0, 0.066, 0.072, 0.03, 0.036], [0, 0.066, 0.05, 0.043, 0.05], [0, 0.066, 0, 0.05, 0.056], [0, 0.056, -0.07, 0.049, 0.045], [0, 0.045, -0.13, 0.048, 0.034], [0, 0.038, -0.18, 0.038, 0.026], [0, 0.034, -0.215, 0.02, 0.018], [0, 0.033, -0.225, 0.006, 0.008]], 18), p.stiefel).add(vloft([[0.06, 0.047, 0.06], [0.1, 0.05, 0.061], [0.14, 0.05, 0.059]], 18), p.stiefel).add(box(0.066, 0.034, 0.058), p.volk ? p.stiefel : 0x1c120b, 0, 0.017, 0.035).add(loft([[0, 0.014, 0.0, 0.043, 0.006], [0, 0.012, -0.1, 0.05, 0.007], [0, 0.012, -0.17, 0.042, 0.007], [0, 0.014, -0.22, 0.016, 0.006]], 12), p.volk ? 0x6a4c30 : 0x1c120b); f.addGeo(fuss.geometry(), new THREE.Matrix4().makeRotationY(w).setPosition(fx, 0, fz), 0xffffff); f.c.length = 0; f.c.push(...fuss.c); }
   if (p.stern) neu([F.id.Spine2, 1]).add(new THREE.CylinderGeometry(0.032, 0.032, 0.008, 5), 0xe0c050, -0.085, 1.33, -umriss(F, 1.31, 1.35, ['Spine2', 'Spine1']).rz * 0.94, Math.PI / 2 - 0.1);
   if (p.mantel) { const k = umriss(F, 0.95, 1.05, ['Pelvis', 'Spine']), h = [[1.06, k.rx + 0.018, k.rz + 0.018, k.x, k.z], [0.85, k.rx + 0.035, k.rz + 0.04, k.x, k.z], [0.5, k.rx + 0.09, k.rz + 0.11, k.x, k.z + 0.02]], b = neu('mantel'); b.add(vloft(h, 40), p.weste); /* vorn offen, innen gefüttert */ const v = { p: b.p.slice(), n: b.n.slice(), u: b.u.slice(), c: b.c.slice() }; for (const q of ['p', 'n', 'u', 'c']) b[q].length = 0; for (let i = 0; i < v.p.length / 9; i++) { const o = i * 9, cx = (v.p[o] + v.p[o + 3] + v.p[o + 6]) / 3 - k.x, cy = (v.p[o + 1] + v.p[o + 4] + v.p[o + 7]) / 3, cz = (v.p[o + 2] + v.p[o + 5] + v.p[o + 8]) / 3 - k.z; if ((cz < 0 && Math.abs(cx) < 0.05 + (1.06 - cy) * 0.14) || Math.abs(v.n[o + 1]) > 0.9) continue; for (const [d, f] of [[[0, 1, 2], 1], [[0, 2, 1], -1]]) for (const j of d) { for (let t = 0; t < 3; t++) { b.p.push(v.p[o + j * 3 + t] - (f < 0 ? v.n[o + j * 3 + t] * 0.006 : 0)); b.n.push(v.n[o + j * 3 + t] * f); b.c.push(v.c[o + j * 3 + t] * (f < 0 ? 0.7 : 1)); } b.u.push(v.u[i * 6 + j * 2], v.u[i * 6 + j * 2 + 1]); } } }
+  if (p.extra) banditenTeile(F, p, neu, box);
   const T = { p: [], n: [], u: [], c: [], si: [], sw: [] }; for (const [b, w] of teile) { const m = b.p.length / 3; for (let i = 0; i < m; i++) { if (w[0] === 'zopf') { const t = smooth(top - 0.17, 1.38, b.p[i * 3 + 1]); T.si.push(F.id.Head, F.id.Spine2, 0, 0); T.sw.push(1 - t, t, 0, 0); } else if (w[0] === 'mantel') { const x = b.p[i * 3], t = clamp((1.02 - b.p[i * 3 + 1]) / 0.4, 0, 0.75), r = smooth(-0.14, 0.14, x); T.si.push(F.id.Spine, F.id.R_Thigh, F.id.L_Thigh, 0); T.sw.push(1 - t, t * r, t * (1 - r), 0); } else { const a = w[0], c = w[1] || [0, 0]; T.si.push(a[0], c[0], 0, 0); T.sw.push(a[1], c[1], 0, 0); } } for (const k of ['p', 'n', 'u', 'c']) for (const x of b[k]) T[k].push(x); }
   const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', 'p', 3], ['normal', 'n', 3], ['uv', 'u', 2], ['color', 'c', 3], ['skinWeight', 'sw', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(T[a]), n)); g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(T.si), 4)); return (_zubehoer[key] = grob(g, p.volk ? 0.0032 : 0.009));
 }
@@ -1775,7 +1776,7 @@ const MenschAlt = Mensch; let _bNr = 0;
 Mensch = class extends MenschAlt {
   constructor(pal, waffe) {
     super(pal, waffe); for (const o of [this.huefte, this.rumpf, this.kopf, ...this.oa, ...this.ua, ...this.sk, ...this.wa]) _unsichtbar(o);
-    const nr = pal === 'buerger' ? _bNr++ % 3 : 0, [modell, ton, stil] = LOOK[pal + (nr || '')], F = form(modell); this.pal = pal; const H = (this.haut = new Haut(F, this.leib, [[F.g, menschMat(modell, ton, stil)], [zubehoer(pal, modell), M.mensch]])), r = k => F.K[F.id[k]].r;
+    const nr = pal === 'buerger' ? _bNr++ % 3 : 0, [modell, ton, stil] = LOOK[pal + (nr || '')], F = form(modell); this.pal = pal; const H = (this.haut = new Haut(F, this.leib, [[F.g, BANDLOOK.mat(pal, menschMat(modell, ton, stil))], [zubehoer(pal, modell), M.mensch]])), r = k => F.K[F.id[k]].r;
     this.R0 = SEITE.map(s => ({ th: QT().setFromUnitVectors(V3().subVectors(r(s + '_Calf'), r(s + '_Thigh')).normalize(), NEGY), ca: QT().setFromUnitVectors(V3().subVectors(r(s + '_Foot'), r(s + '_Calf')).normalize(), NEGY), oa: QT().setFromUnitVectors(V3().subVectors(r(s + '_Forearm'), r(s + '_UpperArm')).normalize(), NEGY), ua: QT().setFromUnitVectors(V3().subVectors(r(s + '_Hand'), r(s + '_Forearm')).normalize(), NEGY) }));
     this.takt = Math.random(); this.atem = Math.random(); this.hw = 0; this.pb = 0; H.D.forEach((d, i) => d.identity()); this.folge(0, {});
   }
@@ -1920,7 +1921,7 @@ function indianerSchmuck(F, p, pal, neu, box) {
     b.add(loft([[-0.12, 1.42, k.z + 0.04, 0.012, 0.004], [-0.1, 1.44, k.z - 0.05, 0.012, 0.004]], 8), 0x5a3a20); }
 }
 function modelleLaden() { hasenForm(); for (const k in LOOK) menschMat(...LOOK[k]); for (const a in TM) TM[a].modell.forEach((_, f) => tierMat(a, f)); return Promise.all(_laedt); }
-function modelleHochladen(r) { for (const L of [_bilder, _tierBild]) for (const k in L) if (L[k].image) r.initTexture(L[k]); for (const k in LOOK) { grob(grob(zubehoer(k.replace(/^buerger\d$/, 'buerger'), LOOK[k][0]), 0.035), 0.07); grob(grob(form(LOOK[k][0]).g, 0.035), 0.07); } for (const a in TM) for (const m of TM[a].modell) grob(grob(form(m).g, 0.035), 0.07); }
+function modelleHochladen(r) { BANDLOOK.plan(r); for (const L of [_bilder, _tierBild]) for (const k in L) if (L[k].image) r.initTexture(L[k]); for (const k in LOOK) { if (BANDKLEID[k]) continue; grob(grob(zubehoer(k.replace(/^buerger\d$/, 'buerger'), LOOK[k][0]), 0.035), 0.07); grob(grob(form(LOOK[k][0]).g, 0.035), 0.07); } for (const a in TM) for (const m of TM[a].modell) grob(grob(form(m).g, 0.035), 0.07); }
 
 </script><script>
 'use strict';
@@ -2013,6 +2014,102 @@ class HaseModell {
 }
 const VierMitHase = Vierbeiner;
 Vierbeiner = function (art, fi = 0, sattel = false) { return art === 'hase' ? new HaseModell() : VierMitHase(art, fi, sattel); };
+
+</script><script>
+'use strict';
+/* Aussehen der Banditen: BANDLOOK ist die Liste der Outfits, jedes ein Eintrag in PALETTEN und LOOK (Name bande0 …).
+   Dazu Hutformen, Patronengurt, Augenklappe, Deckenrolle, Eisenplatte und Dynamitgurt als Zubehör (gebaut in zubehoer, 3b-modelle.js).
+   Welches Outfit ein Bandit trägt, folgt aus seiner Nummer (nid). In der gemeinsamen Runde sehen ihn deshalb alle gleich,
+   ohne dass etwas zusätzlich übertragen wird. Neues Outfit: hinten eine Zeile anhängen. */
+const BANDROH = [
+  /* Modell, Ton, Hutform, Hutfarbe, Tuch, Extras, Kleidung, Kopf */
+  ['weste', 0xe6d8c6, '', 0x231f1c, 0x7a1d18, { maske: 1 }],
+  ['jacke', 0xd8c0a4, '', 0x6b4c30, 0x2c3440, {}],
+  ['hemd', 0xd2bfa4, '', 0x3c332a, 0x5a5a3a, { maske: 1 }],
+  ['bart', 0xa08a70, '', 0x8a7050, 0x9a7a30, {}],
+  ['hemd', 0xffffff, 'sombrero', 0xa8864e, 0xa8341f, { gurt: 1 }, { hemd: 'weiss', hose: 'braun' }],
+  ['bart', 0xffffff, 'melone', 0x1c1917, 0x34506e, { rolle: 0x5a5a4a }, { hemd: 'gruen', hose: 'schwarz' }],
+  ['weste', 0xffffff, 'flach', 0x4a2e1c, 0xb09468, { mantel: 0x7a6446 }, { hemd: 'rot', hose: 'braun' }],
+  ['jacke', 0xffffff, 'kappe', 0x33435a, 0xb8a040, { klappe: 1 }, { hemd: 'blau', hose: 'sand' }, { haar: 'rot', bart: 'schnurr' }],
+  ['hemd', 0xffffff, 'melone', 0x4a3a2c, 0x262220, { maske: 1, gurt: 1 }, { hemd: 'rot', hose: 'schwarz', muster: 'karo' }],
+  ['sakko', 0x8a8078, 'zylinder', 0x181618, 0x6a1020, {}, {}],
+  ['jeans', 0xffffff, 'sombrero', 0x3a2a20, 0xd6cfc0, { klappe: 1 }, { hemd: 'schwarz', hose: 'schwarz' }, { haar: 'schwarz', bart: 'schnurr' }],
+  ['bart', 0xffffff, 'flach', 0x9a8a6e, 0x8c261c, { gurt: 1 }, { hemd: 'sand', hose: 'blau', muster: 'streif' }],
+  ['weste', 0xffffff, 'melone', 0x2a2420, 0x4a5a34, {}, { hemd: 'lila', hose: 'sand' }],
+  ['jacke', 0xffffff, 'flach', 0x1c1816, 0x1c1816, { maske: 1, mantel: 0x2a2624 }, { hemd: 'schwarz', hose: 'schwarz' }],
+  ['hemd', 0xffffff, 'kappe', 0x6a645c, 0x8a8276, { rolle: 0x7a6a50 }, { hemd: 'sand', hose: 'gruen' }],
+  ['jeans', 0xffffff, 'flach', 0x6e2c1a, 0xb08a4c, { mantel: 0x5a4630 }, { hemd: 'weiss', hose: 'braun', muster: 'streif' }, { haar: 'grau', bart: 'voll' }],
+  ['sakko', 0xb09070, 'sombrero', 0x8a6238, 0x34506e, { maske: 1, gurt: 1 }, {}],
+  ['bart', 0xffffff, 'kappe', 0x2a3a52, 0xb09468, { gurt: 1 }, { hemd: 'blau', hose: 'blau' }],
+  ['jacke', 0xffffff, 'melone', 0x6a645c, 0x8c261c, {}, { hemd: 'gruen', hose: 'braun', muster: 'karo' }, { haar: 'blond', bart: 'voll' }],
+  ['weste', 0xffffff, 'sombrero', 0x5a4632, 0xb08a4c, { maske: 1, rolle: 0x8c3a28 }, { hemd: 'gruen', hose: 'braun' }],
+  ['hemd', 0xffffff, 'flach', 0xb8986a, 0x54385e, { klappe: 1, gurt: 1 }, { hemd: 'blau', hose: 'sand', muster: 'streif' }],
+  ['jeans', 0xffffff, 'melone', 0x1c1816, 0x8c261c, { rolle: 0x4a5a34 }, { hemd: 'rot', hose: 'blau' }, { haar: 'schwarz', bart: 'stoppeln' }],
+  ['bart', 0xffffff, 'sombrero', 0x7a5a38, 0x262220, { mantel: 0x4a3a34 }, { hemd: 'weiss', hose: 'sand' }],
+  ['jacke', 0xffffff, 'zylinder', 0x3a2c24, 0x4a5a34, { klappe: 1, rolle: 0x6a452a }, { hemd: 'lila', hose: 'schwarz' }, { haar: 'grau', bart: 'lang' }]
+];
+/* Besondere Gegnerarten mit festem Aussehen (GTYP in 4-kampf.js) */
+const BANDEXTRA = {
+  schlaeger: ['bart', 0xffffff, 'melone', 0x16120f, 0x3a1410, { platte: 1 }, { hemd: 'schwarz', hose: 'braun' }],
+  werfer: ['weste', 0xffffff, 'kappe', 0x7a2a1c, 0xb0862c, { dynamit: 1, rolle: 0x8a7a5a }, { hemd: 'sand', hose: 'gruen' }]
+};
+const BANDKLEID = {};
+{
+  const dazu = (id, [modell, ton, hutart, hut, tuch, extra, kleid = {}, kopf]) => { PALETTEN[id] = { ...PALETTEN.bandit1, hut, tuch, hutart, ...extra, extra: !!(extra.gurt || extra.klappe || extra.rolle || extra.platte || extra.dynamit), mantel: extra.mantel ? 1 : 0, weste: extra.mantel || 0x3f3a30 }; LOOK[id] = [modell, ton, '']; BANDKLEID[id] = { kleid, kopf }; };
+  BANDROH.forEach((r, i) => dazu('bande' + i, r)); for (const k in BANDEXTRA) dazu(k, BANDEXTRA[k]);
+}
+const BANDLOOK = {
+  n: BANDROH.length,
+  /* 11 und 24 sind teilerfremd: Nachbarn sehen nie gleich aus */
+  nr: nid => ((Math.floor(nid) * 11) % BANDROH.length + BANDROH.length) % BANDROH.length,
+  /* Größe schwankt etwas, ebenfalls nach der Nummer */
+  gr: nid => 0.955 + ((Math.floor(nid) * 7) % 10) * 0.0105,
+  /* Nach dem Start ein Outfit nach dem anderen fertig machen, solange das Menü offen ist; rest() erledigt beim Spielstart, was noch fehlt.
+     Am Handy sind die Bilder kleiner und nur jedes zweite Outfit wird gefärbt, der Rest trägt die Farben des Modells */
+  offen: [], r: null,
+  plan(r) { let n = 0; this.r = r; this.offen = Object.keys(BANDKLEID).map(id => [id, Object.keys(BANDKLEID[id].kleid).length > 0 && !(TOUCH.an && n++ % 2 && !BANDEXTRA[id])]); const f = () => { if (this.offen.length) { this.eins(); setTimeout(f, 90); } }; setTimeout(f, 400); },
+  rest() { while (this.offen.length) this.eins(); },
+  eins() { const [id, farbe] = this.offen.shift(); if (farbe) this.faerbe(id); grob(grob(zubehoer(id, LOOK[id][0]), 0.035), 0.07); if (!this.offen.length) AUSSEHEN.zone = {}; /* die Zonen werden nicht mehr gebraucht und belegen Speicher */ },
+  faerbe(id) {
+    const leer = { haut: '', haar: '', hemd: '', hose: '', muster: '' }; {
+      const { kleid, kopf } = BANDKLEID[id], [modell, ton] = LOOK[id];
+      const L = menschMat(modell, ton, '').map(m => m.clone()), klein = t => { const c = document.createElement('canvas'), q = t.image; c.width = c.height = TOUCH.an ? 512 : 768; if (q.width <= c.width) return t; c.getContext('2d').drawImage(q, 0, 0, c.width, c.height); const k = new THREE.CanvasTexture(c); k.flipY = t.flipY; k.colorSpace = t.colorSpace; k.anisotropy = t.anisotropy; t.dispose(); return k; };
+      const b = AUSSEHEN.kleidung(modell, { ...leer, ...kleid }, ton); if (b) L[0].map = klein(b); if (kopf) { const h = AUSSEHEN.kopfBild(modell, { ...leer, ...kopf }, 'cowboy'); if (h) L[1].map = klein(h); } for (const m of L) this.r.initTexture(m.map); BANDKLEID[id].mat = L;
+    }
+  },
+  mat: (id, sonst) => (BANDKLEID[id] && BANDKLEID[id].mat) || sonst
+};
+
+/* ---------- Hüte ---------- */
+function hutBau(F, p, neu, modell) {
+  const top = F.top, k = umriss(F, top - 0.095, top - 0.05, ['Head']), b = neu([F.id.Head, 1]), sx = (k.rx + 0.007) / 0.088, sz = (k.rz + 0.007) / 0.106, y = top - (modell === 'jeans' ? 0.292 : 0.262), dreh = (R, n = 22, m) => vloft(R.map(r => [r[0] + y, r[1] * sx, r[2] * sz, k.x, k.z]), n, m), band = 0x1c1410;
+  /* w = Breite der Krempe, auf = wie weit sie außen hochsteht, quer = seitlich aufgebogen */
+  const krempe = (w, auf, quer, lang = 1.1) => { const r = f => 0.07 + (w - 0.07) * f, g = lathe([[0.07, 0.004], [r(0.42), 0], [r(0.83), 0.002 + auf * 0.4], [w, 0.008 + auf], [r(0.83), 0.012 + auf * 0.4], [r(0.42), 0.012], [0.07, 0.016]], 36), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i); q.setY(i, q.getY(i) + x * x * quer - z * z * quer * 0.3); q.setX(i, x * 0.92 * sx); q.setZ(i, z * lang * sz); } g.computeVertexNormals(); b.add(g, p.hut, k.x, y + 0.188, k.z, 0.05); };
+  if (p.hutart === 'kappe') { /* Feldmütze mit Schirm, nach vorn geneigt */ const X = k.rx + 0.009, Z = k.rz + 0.009; b.add(vloft([[top - 0.105, X, Z, k.x, k.z], [top - 0.06, X, Z, k.x, k.z], [top + 0.012, X * 0.95, Z * 0.9, k.x, k.z - 0.012], [top + 0.03, X * 0.8, Z * 0.76, k.x, k.z - 0.02], [top + 0.032, 0.01, 0.01, k.x, k.z - 0.02]], 22), p.hut).add(new THREE.CylinderGeometry(1, 1, 0.008, 22, 1, false, Math.PI / 2, Math.PI), band, k.x, top - 0.1, k.z - Z * 0.62, 0.2, 0, 0, X * 0.9, 1, Z * 0.95).add(vloft([[top - 0.106, X + 0.002, Z + 0.002, k.x, k.z], [top - 0.084, X + 0.002, Z + 0.002, k.x, k.z]], 22, 1), band); return; }
+  if (p.hutart === 'sombrero') { krempe(0.315, 0.05, 0.25, 1.02); b.add(dreh([[0.18, 0.088, 0.106], [0.24, 0.08, 0.098], [0.32, 0.055, 0.068], [0.375, 0.034, 0.04], [0.39, 0.01, 0.012]]), p.hut).add(dreh([[0.192, 0.09, 0.109], [0.226, 0.086, 0.104]], 22, 1), p.tuch); }
+  else if (p.hutart === 'melone') { krempe(0.152, 0.018, 0.9); b.add(dreh([[0.18, 0.089, 0.107], [0.225, 0.09, 0.108], [0.27, 0.08, 0.097], [0.3, 0.056, 0.07], [0.314, 0.028, 0.036], [0.317, 0.006, 0.008]]), p.hut).add(dreh([[0.192, 0.0905, 0.1095], [0.214, 0.092, 0.111]], 22, 1), band); }
+  else if (p.hutart === 'zylinder') { krempe(0.16, 0.014, 0.8); b.add(dreh([[0.18, 0.088, 0.106], [0.25, 0.084, 0.101], [0.34, 0.088, 0.105], [0.352, 0.084, 0.101], [0.353, 0.01, 0.012]]), p.hut).add(dreh([[0.192, 0.0895, 0.1085], [0.226, 0.0875, 0.1065]], 22, 1), p.tuch); }
+  else { /* flach: gerader Kopf, waagerechte Krempe */ krempe(0.205, 0, 0.15); b.add(dreh([[0.18, 0.088, 0.106], [0.235, 0.086, 0.104], [0.262, 0.082, 0.1], [0.268, 0.074, 0.092], [0.266, 0.01, 0.014]]), p.hut).add(dreh([[0.194, 0.0895, 0.1085], [0.21, 0.089, 0.108]], 22, 1), 0xb0a080); }
+}
+
+/* ---------- Zubehör ---------- */
+function banditenTeile(F, p, neu, box) {
+  const top = F.top, id = F.id, rumpf = ['Spine', 'Spine1', 'Spine2', 'Pelvis'], H = [1.02, 1.12, 1.22, 1.32, 1.42].map(y => [y, umriss(F, y, y, rumpf)]);
+  /* Umfang des Rumpfes in jeder Höhe, dazwischen gemittelt */
+  const um = y => { let i = 0; while (i < H.length - 2 && y > H[i + 1][0]) i++; const f = clamp((y - H[i][0]) / (H[i + 1][0] - H[i][0]), 0, 1), a = H[i][1], b = H[i + 1][1]; return { x: lerp(a.x, b.x, f), z: lerp(a.z, b.z, f), rx: lerp(a.rx, b.rx, f), rz: lerp(a.rz, b.rz, f) }; };
+  if (p.gurt || p.dynamit) { /* schräg von der linken Schulter zur rechten Hüfte */
+    const b = neu([id.Spine2, 0.55], [id.Spine1, 0.45]), N = 34, P = i => { const a = (i / N) * Math.PI * 2, y = 1.25 - Math.cos(a) * 0.19, u = um(y), eng = y > 1.36 ? 0.82 : 1; return V3(u.x - Math.cos(a) * Math.min(u.rx, 0.185) * eng, y, u.z - Math.sin(a) * (u.rz + 0.014)); };
+    for (let i = 0; i < N; i++) { const q = P(i), n = P(i + 1), m = q.clone().add(n).multiplyScalar(0.5), d = n.clone().sub(q), l = d.length(), aus = V3(m.x, 0, m.z).normalize(), e = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(d.clone().normalize(), V3().crossVectors(aus, d).normalize(), aus)); b.add(box(l * 1.12, 0.052, 0.008), 0x4a2c18, m.x, m.y, m.z, e.x, e.y, e.z); if (Math.abs(aus.z) < 0.35) continue; const w = m.clone().addScaledVector(aus, 0.009), oben = V3().crossVectors(aus, d).normalize(), r = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), oben)); if (p.dynamit) { if (i % 2) { const s = w.addScaledVector(aus, 0.012); b.add(new THREE.CylinderGeometry(0.0145, 0.0145, 0.15, 9), 0xa82a1c, s.x, s.y, s.z, r.x, r.y, r.z).add(new THREE.CylinderGeometry(0.003, 0.003, 0.05, 5), 0xd8c8a0, s.x + oben.x * 0.095, s.y + oben.y * 0.095, s.z, r.x, r.y, r.z); } } else b.add(new THREE.CylinderGeometry(0.0062, 0.0062, 0.045, 6), 0xc09848, w.x, w.y, w.z, r.x, r.y, r.z); }
+  }
+  if (p.klappe) { const b = neu([id.Head, 1]), y = top - 0.128, k = umriss(F, y, y, ['Head']), X = k.rx + 0.003, Z = k.rz + 0.003; b.add(new THREE.SphereGeometry(1, 12, 8), 0x14100e, k.x + 0.032, y, k.z - Z * 0.93, 0, -0.32, 0, 0.024, 0.02, 0.009).add(vloft([[y + 0.008, X, Z, k.x, k.z], [y + 0.014, X, Z, k.x, k.z]], 24, 1), 0x14100e); }
+  if (p.rolle) { const u = um(1.36), b = neu([id.Spine2, 1]); b.add(new THREE.CylinderGeometry(0.068, 0.068, 0.42, 14), p.rolle, u.x, 1.37, u.z + u.rz + 0.062, 0, 0, Math.PI / 2 + 0.12); for (const s of [-0.13, 0.13]) b.add(new THREE.CylinderGeometry(0.071, 0.071, 0.022, 14), 0x3a2012, u.x + s, 1.37 + s * 0.12, u.z + u.rz + 0.062, 0, 0, Math.PI / 2 + 0.12); }
+  if (p.platte) { /* gebogene Eisenplatte vor Brust und Bauch, mit Nieten und Riemen */
+    const b = neu([id.Spine2, 0.5], [id.Spine1, 0.5]), eisen = 0x6c7074, rand_ = 0x3e4144, W2 = 1.18, g = (y0, y1, a, f, dick) => { const o = um(clamp((y0 + y1) / 2, 1.02, 1.42)); b.add(new THREE.CylinderGeometry(1, 1, y1 - y0, 20, 1, true, Math.PI - a, a * 2), f, o.x, (y0 + y1) / 2, o.z, 0, 0, 0, o.rx + dick, 1, o.rz + dick + 0.012); };
+    g(1.04, 1.24, W2, eisen, 0.03); g(1.225, 1.43, W2 * 0.92, eisen, 0.036); g(1.035, 1.055, W2, rand_, 0.034); g(1.222, 1.24, W2, rand_, 0.041); g(1.415, 1.435, W2 * 0.92, rand_, 0.04);
+    for (const y of [1.075, 1.205, 1.27, 1.39]) { const u = um(y); for (let i = -3; i <= 3; i++) { const a = i * 0.33; b.add(new THREE.SphereGeometry(0.0085, 7, 5), 0x9a9ea2, u.x + Math.sin(a) * (u.rx + 0.04), y, u.z - Math.cos(a) * (u.rz + 0.052)); } }
+    for (const s of [-1, 1]) { const u = um(1.42); const v = [[1.42, -u.rz - 0.03], [1.492, -0.055], [1.5, 0.03], [1.4, u.rz + 0.012], [1.12, u.rz + 0.014]]; for (let i = 0; i < 4; i++) { const [y0, z0] = v[i], [y1, z1] = v[i + 1]; b.add(box(0.045, 0.01, Math.hypot(y1 - y0, z1 - z0) + 0.012), 0x3a2012, u.x + s * 0.105, (y0 + y1) / 2, u.z + (z0 + z1) / 2, -Math.atan2(y1 - y0, z1 - z0), 0, 0); } }
+  }
+}
 
 </script><script>
 'use strict';
@@ -2120,7 +2217,7 @@ function explosion(pos, r, dmg, quelle, o = {}) {
   Ton.play('bumm', pos); FX.blitz.position.copy(pos).y += 1; FX.blitz.intensity = 500; G.wackel = Math.max(G.wackel, clamp(1.6 - pos.distanceTo(P1.pos) / 30, 0, 1.2));
   for (let i = 0; i < 26; i++) FX.p(pos, V3(rand(-1, 1), rand(0, 1.3), rand(-1, 1)).normalize().multiplyScalar(rand(3, 14)), pick([0xffc860, 0xff8a2a, 0xffe8b0]), rand(0.7, 1.7), rand(0.15, 0.4), { w: 5, a: 0.95, z: 3 }); for (let i = 0; i < 34; i++) FX.p(pos, V3(rand(-1, 1), rand(0, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 9)), pick([0x5a4a3c, 0x8a7258, 0xb09070]), rand(0.8, 1.8), rand(1.5, 3.8), { w: 1.6, a: 0.55, z: 1.7 }); for (let i = 0; i < 24; i++) FX.p(pos, V3(rand(-7, 7), rand(4, 13), rand(-7, 7)), 0x4a3626, rand(0.05, 0.14), rand(0.8, 1.6), { g: 14, a: 1, z: 0.3 });
   const f = e => { const d = e.pos.clone().add(V3(0, 0.8, 0)).distanceTo(pos); return d < r ? dmg * (1 - (d / r) * 0.75) : 0; }, weg = e => V3().subVectors(e.pos, pos).normalize();
-  if (!o.bild) for (const g of [...G.gegner]) if (!g.tot && f(g)) g.schaden(f(g), weg(g), { laut: true, von: o.von || (o.feind ? 0 : undefined) }); if (!o.bild) for (const t of [...G.tiere, ...G.pferde]) if (!t.tot && t !== P1.pferd && f(t)) t.schaden(f(t), weg(t));
+  if (!o.bild) for (const g of [...G.gegner]) if (!g.tot && f(g)) g.schaden(f(g), weg(g), { laut: true, knall: true, von: o.von || (o.feind ? 0 : undefined) }); if (!o.bild) for (const t of [...G.tiere, ...G.pferde]) if (!t.tot && t !== P1.pferd && f(t)) t.schaden(f(t), weg(t));
   /* schont = ein Auto, das ein Mitspieler zerstört hat: miteinander schadet es den anderen nicht */ if (!o.schont && (o.von ? GEFECHT.schadet(o.von) : !o.bild || o.feind) && f(P1)) { if (NETZ.gegen) GEFECHT.merke(o.von); P1.schaden(f(P1) * 0.5, pos); } if (!o.bild) for (const b of G.pulver) if (!b.weg && b.pos.distanceTo(pos) < r) setTimeout(() => explosion(b.pos.clone().add(V3(0, 0.4, 0)), 6.5, 150, b, o), 180 + Math.random() * 200);
   if (ORTE.mine.torMesh.visible && pos.distanceTo(ORTE.mine.torPos) < r + 1) { ORTE.mine.torZu(false); G.torGesprengt = true; FX.staub(ORTE.mine.torPos, V3(0, 1, 1), 30, 0x7a5a40, 3); }
   if (Auftrag.akt && NEBEN[Auftrag.akt.id].knall) NEBEN[Auftrag.akt.id].knall(Auftrag.akt, pos, r); if (NETZ.tal && !o.bild) TALA.knall(pos, r); if (NETZ.heute) STADT.knall(pos, r, o); laerm(pos, 130);
@@ -2225,19 +2322,27 @@ function wildUpdate(dt) {
 const GTYP = {
   revolver: { hp: 90, w: 'revolver', dmg: 7, pause: [0.75, 1.5], nah: 11, mag: 6 }, gewehr: { hp: 105, w: 'gewehr', dmg: 11, pause: [1.3, 2.4], nah: 24, mag: 8 },
   flinte: { hp: 130, w: 'flinte', dmg: 6, pause: [1.4, 2.4], nah: 6, mag: 2, kugeln: 6 }, scharf: { hp: 80, w: 'sharps', dmg: 26, pause: [3, 4.4], nah: 60, mag: 1, weit: 110 }, jack: { hp: 1100, w: 'revolver', dmg: 13, pause: [0.35, 0.8], nah: 13, mag: 12, boss: true, pal: 'jack', name: 'Der Rote Jack' },
-  harlan: { hp: 1250, w: 'gewehr', dmg: 15, pause: [0.6, 1.3], nah: 18, mag: 14, boss: true, pal: 'harlan', name: 'Colonel Harlan' }
+  harlan: { hp: 1250, w: 'gewehr', dmg: 15, pause: [0.6, 1.3], nah: 18, mag: 14, boss: true, pal: 'harlan', name: 'Colonel Harlan' },
+  /* ab Level 4 und 5 (5g-stufe.js). platte = Eisen vor der Brust, hält Schüsse von vorn ab; lauf = Tempo; wirft = Dynamit aus der Ferne */
+  schlaeger: { hp: 210, w: 'flinte', dmg: 6, pause: [1.2, 2], nah: 4, mag: 2, kugeln: 6, lauf: 4.1, platte: true, gr: 1.09, pal: 'schlaeger', name: 'Eisenbrust' }, werfer: { hp: 95, w: 'revolver', dmg: 7, pause: [1, 1.9], nah: 20, mag: 6, wirft: true, pal: 'werfer', name: 'Dynamitwerfer' }
 };
+/* Sekunden, bis ein Bandit Hilfe ruft, und bis er dich ohne Sicht aufgibt */
+const RUFZEIT = { leicht: 2.8, normal: 2, schwer: 1.2 }, VERGISS = { leicht: 8, normal: 10, schwer: 15 };
 class Gegner {
   constructor(typ, x, z, o = {}) {
-    const T = (this.T = GTYP[typ]); this.typ = typ; this.hp = this.maxHp = T.hp * (o.hpF || 1); this.boss = T.boss; this.mensch = new (T.roboter ? Roboter : Mensch)((Array.isArray(T.pal) ? T.pal[(this.pal = o.pal === undefined ? Math.floor(Math.random() * T.pal.length) : o.pal % T.pal.length)] : T.pal) || 'bandit' + (this.pal = o.pal === undefined ? Math.floor(Math.random() * 4) : o.pal), T.w); this.nid = ++_gegnerNr; this.pos = V3(x, W.boden(x, z, o.y === undefined ? 99 : o.y), z); if (o.y === undefined) this.pos.y = W.boden(x, z, W.hoehe(x, z)); this.heim = this.pos.clone(); this.yaw = rand(6.28);
+    const T = (this.T = GTYP[typ]); this.nid = ++_gegnerNr; this.typ = typ; this.hp = this.maxHp = T.hp * (o.hpF || 1) * STUFE.zaeh(); this.boss = T.boss; this.mensch = new (T.roboter ? Roboter : Mensch)((Array.isArray(T.pal) ? T.pal[(this.pal = o.pal === undefined ? Math.floor(Math.random() * T.pal.length) : o.pal % T.pal.length)] : T.pal) || 'bande' + (this.pal = o.pal === undefined ? Math.floor(Math.random() * 4) : o.pal, this.look = o.look !== undefined ? o.look : o.gruppe === 'rivale' ? this.pal : BANDLOOK.nr(o.nr || this.nid)), T.w); if (!T.roboter) this.mensch.root.scale.setScalar(T.gr || (T.pal ? 1 : BANDLOOK.gr(o.nr || this.nid))); this.pos = V3(x, W.boden(x, z, o.y === undefined ? 99 : o.y), z); if (o.y === undefined) this.pos.y = W.boden(x, z, W.hoehe(x, z)); this.heim = this.pos.clone(); this.yaw = rand(6.28);
     this.zust = 'wache'; this.wach = 0; this.t = rand(3); this.denk = rand(0.3); this.feuer = rand(1, 2); this.mag = T.mag; this.camp = o.camp; this.fest = o.fest; this.gruppe = o.gruppe; this.letzte = null; this.v = V3(); this.laden = 0; W.scene.add(this.mensch.root); G.gegner.push(this);
     if (o.pferd) { this.pferd = new Pferd(x, z, (this.fi = o.fi === undefined ? Math.floor(rand(5)) : o.fi)); this.pferd.reiter = this; this.pferd.hp = 150; this.rw = Math.random() < 0.5 ? 1 : -1; } if (o.jagd) { this.zust = 'kampf'; this.dauer = true; this.wach = 1; } this.pose(0.016, 0, 0);
   }
   auge() { return V3(this.pos.x, this.pos.y + (this.pferd ? 2.45 : this.duck ? 1.05 : 1.62), this.pos.z); }
   hoert(p, r) { const d = this.pos.distanceTo(p); if (d > r || this.zust === 'kampf') return; if (d < r * 0.45) { this.alarm(p); } else { this.zust = 'suche'; this.letzte = p.clone().add(V3(rand(-6, 6), 0, rand(-6, 6))); this.wach = Math.max(this.wach, 0.6); this.t = 9; } }
-  alarm(p, kette = true) { if (this.zust === 'kampf' || this.tot) return; this.zust = 'kampf'; this.wach = 1; this.letzte = (p || P1.pos).clone(); this.feuer = rand(0.7, 1.6); this.erst = true; Ton.play(this.T.roboter ? 'robo' : 'alarm', this.pos); if (kette) for (const g of G.gegner) if (g !== this && !g.tot && g.pos.distanceTo(this.pos) < 38) g.alarm(p, false); }
+  alarm(p, kette = true) { if (this.zust === 'kampf' || this.tot) return; this.zust = 'kampf'; this.wach = 1; this.letzte = (p || P1.pos).clone(); this.feuer = rand(0.7, 1.6); this.erst = true; Ton.play(this.T.roboter ? 'robo' : 'alarm', this.pos); if (kette) NETZ.drin ? this.rufe() : (this.ruf = RUFZEIT[OPT.schwer]); }
+  /* Allein im Spiel ruft er die anderen erst nach einem Augenblick (ruf zählt herunter): wer ihn vorher ausschaltet, bleibt bei den übrigen unbemerkt */
+  rufe() { this.ruf = 0; for (const g of G.gegner) if (g !== this && !g.tot && g.pos.distanceTo(this.pos) < 38) g.alarm(this.letzte, false); }
+  /* p steht in seinem Rücken */
+  ruecken(p) { const dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 1; return (-Math.sin(this.yaw) * dx - Math.cos(this.yaw) * dz) / d < -0.25; }
   schaden(d, dir, o = {}) {
-    if (this.tot) return; if (this.zust !== 'kampf' && o.leise && !this.boss) d *= 3; if (this.T.schild && !o.schwert) { d *= 0.12; this.mensch.sg = 1; if (!this.sagt && !o.wo) { this.sagt = true; UI.meldung('Der Schild hält Schüsse ab. Nimm das Laserschwert!'); } } this.hp -= d; this.zuck = 0.25; if (this.hp <= 0) { this.stirb(dir); if (NETZ.gegen && !this.rivale) GEFECHT.erlegt(this, o.von); if (!o.leise) for (const g of G.gegner) if (!g.tot && g.pos.distanceTo(this.pos) < 25) g.hoert(this.pos, 60); else; Ton.play(this.T.roboter ? 'robotod' : o.kopf ? 'kopf' : 'schrei', this.pos); if (this.T.roboter) FX.funken(this.pos.clone().add(V3(0, 1.1, 0)), dir, 0xffb040, 26); } else { Ton.play(o.kopf ? 'kopf' : 'treffer', this.pos); this.alarm(o.wo || P1.pos); }
+    if (this.tot) return; if (this.zust !== 'kampf' && o.leise && !this.boss) d *= 3; if (this.T.schild && !o.schwert) { d *= 0.12; this.mensch.sg = 1; if (!this.sagt && !o.wo) { this.sagt = true; UI.meldung('Der Schild hält Schüsse ab. Nimm das Laserschwert!'); } } if (this.T.platte && !o.kopf && !o.schwert && !o.knall && dir.x * -Math.sin(this.yaw) + dir.z * -Math.cos(this.yaw) < -0.25) { d *= 0.25; FX.funken(this.pos.clone().add(V3(-Math.sin(this.yaw) * 0.3, 1.35, -Math.cos(this.yaw) * 0.3)), dir.clone().negate(), 0xffd890, 8); if (!STUFE.platteT || STUFE.platteT < G.t) { STUFE.platteT = G.t + 40; UI.meldung('Die Eisenplatte hält. Ziel auf den Kopf oder greif ihn von hinten an!'); } } this.hp -= d; this.zuck = 0.25; if (this.hp <= 0) { this.stirb(dir); if (NETZ.gegen && !this.rivale) GEFECHT.erlegt(this, o.von); if (!o.leise) for (const g of G.gegner) if (!g.tot && g.pos.distanceTo(this.pos) < 25) g.hoert(this.pos, 60); else; Ton.play(this.T.roboter ? 'robotod' : o.kopf ? 'kopf' : 'schrei', this.pos); if (this.T.roboter) FX.funken(this.pos.clone().add(V3(0, 1.1, 0)), dir, 0xffb040, 26); } else { Ton.play(o.kopf ? 'kopf' : 'treffer', this.pos); this.alarm(o.wo || P1.pos); }
   }
   stirb(dir) { this.tot = true; this.hp = 0; this.tZeit = 0; const f = V3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); this.vorn = dir.dot(f) > 0; if (this.pferd) this.absteigen(); P1.stat.kills++; if (typeof Mission !== 'undefined') Mission.kill(this); }
   absteigen() { const p = this.pferd; if (!p) return; this.pferd = null; p.reiter = null; p.scheu = 5; if (NETZ.drin) p.herrenlos = 8; /* jedes Gerät lässt es für sich weglaufen */ this.pos.copy(p.pos).add(V3(Math.cos(p.yaw), 0, -Math.sin(p.yaw)).multiplyScalar(1)); W.schieben(this.pos, 0.35); this.pos.y = W.boden(this.pos.x, this.pos.z, this.pos.y); }
@@ -2273,13 +2378,13 @@ class Gegner {
     /* Vogel im Gesicht oder gebissen: wehrlos, bemerkt solange nichts */
     if (this.wirr > 0) { this.wirr -= dt; this.v.set(0, 0, 0); this.duck = false; this.sieht = false; if (this.pferd) { this.pferd.v = damp(this.pferd.v, 0, 3, dt); this.pos.copy(this.pferd.pos); } else this.pos.y = damp(this.pos.y, W.boden(this.pos.x, this.pos.z, this.pos.y), 16, dt); this.pose(dt, 0.45 + Math.sin(G.t * 13) * 0.2, 0); return; }
     /* Wahrnehmung */
-    this.denk -= dt; if (this.denk <= 0) { this.denk = 0.22; const R = this.zust === 'kampf' ? 130 : (this.fest ? 80 : 58) * (1 - 0.35 * Himmel.nacht), w = Math.abs(wrapAngle(Math.atan2(-dx, -dz) - this.yaw)); this.sieht = p.hp > 0 && !p.getaucht && d < R && (this.zust === 'kampf' || w < 1.05 || d < 2.2) && W.sicht(this.auge(), p.auge()); }
+    this.denk -= dt; if (this.denk <= 0) { this.denk = 0.22; const R = this.zust === 'kampf' ? 130 : (this.fest ? 80 : 58) * (1 - 0.35 * Himmel.nacht), w = Math.abs(wrapAngle(Math.atan2(-dx, -dz) - this.yaw)); this.sieht = p.hp > 0 && !p.getaucht && d < R && (this.zust === 'kampf' ? NETZ.drin || PORTAL.innen || this.dauer || w < 1.9 : w < 1.05 || d < 2.2) && W.sicht(this.auge(), p.auge()); }
     if (this.zust !== 'kampf') { if (this.sieht) { this.wach += dt * (0.16 + 1.7 * Math.pow(1 - Math.min(1, d / 60), 1.6)) * (p.duck ? 0.42 : 1) * (p.pferd ? 1.5 : 1) * (p.up.stiefel ? 0.7 : 1) * (p.duck && p.koennen.leise ? 0.67 : 1) * (SEE.nass(p) ? (p.koennen.tiefe ? 0.4 : 0.7) : 1); if (this.wach > 0.5 && this.zust === 'wache') { this.zust = 'suche'; this.letzte = p.pos.clone(); this.t = 6; } if (this.wach >= 1) this.alarm(p.pos); } else this.wach = Math.max(0, this.wach - dt * 0.12); }
     let pitch = 0, dreh = 0, blick = this.yaw;
     if (this.zust === 'wache') { this.duck = false; this.t -= dt; if (this.bord) { if (this.bordGang(dt, 1.2)) blick = this.bl || 0; else blick = Math.atan2(-this.v.x, -this.v.z); } else if (this.fest) { this.v.set(0, 0, 0); if (this.t < 0) { this.t = rand(2, 5); this.bl = rand(6.28); } blick = this.bl || 0; } else { if (this.t < 0) { this.t = rand(4, 10); this.zl = Math.random() < 0.6 ? this.heim.clone().add(V3(rand(-9, 9), 0, rand(-9, 9))) : null; } if (this.zl) { if (this.geh(dt, this.zl.x, this.zl.z, 1.35)) this.zl = null; if (this.v.lengthSq() > 0.1) blick = Math.atan2(-this.v.x, -this.v.z); } else this.v.multiplyScalar(Math.exp(-8 * dt)); } }
     else if (this.zust === 'suche') { this.t -= dt; if (this.bord) this.v.multiplyScalar(Math.exp(-8 * dt)); const L = this.letzte; blick = Math.atan2(-(L.x - this.pos.x), -(L.z - this.pos.z)); if (!this.fest && !this.geh(dt, L.x, L.z, 2.3)) { } else blick += Math.sin(G.t * 1.4) * 1.3; if (this.t < 0) { this.zust = 'wache'; this.wach *= 0.4; } }
     else {
-      if (this.dauer || this.sieht) { this.letzte = p.pos.clone(); this.weg_ = 0; } else { this.weg_ = (this.weg_ || 0) + dt; if (this.weg_ > 26 && d > 55) { this.zust = 'suche'; this.t = 8; } }
+      if (this.ruf > 0 && (this.ruf -= dt) <= 0) this.rufe(); if (this.dauer || this.sieht) { this.letzte = p.pos.clone(); this.weg_ = 0; } else { this.weg_ = (this.weg_ || 0) + dt; if (NETZ.drin ? this.weg_ > 26 && d > 55 : this.weg_ > VERGISS[OPT.schwer] && d > 7) { this.zust = 'suche'; this.t = 8; this.wach = 0.55; this.weg_ = 0; } }
       const Z = p.auge(); Z.y -= 0.25; const A = this.auge(), r = Math.hypot(Z.x - A.x, Z.z - A.z); pitch = Math.atan2(Z.y - A.y + 0.18, r); blick = Math.atan2(-(this.letzte.x - this.pos.x), -(this.letzte.z - this.pos.z)); if (p.hp <= 0 && !(NETZ.drin && this.dauer)) { this.zust = 'suche'; this.t = 5; }
       if (this.pferd) { const h = this.pferd; this.kr = (this.kr || Math.atan2(-dz, -dx)) ; const F = this.gruppe === 'fort' && FORT.S, mx = F ? F.x : p.pos.x, mz = F ? F.z : p.pos.z, R = F ? 32 : 19; /* um das Fort reiten sie außen herum */ this.kr = Math.atan2(this.pos.z - mz, this.pos.x - mx) + this.rw * 0.75; h.kurs(dt, mx + Math.cos(this.kr) * R, mz + Math.sin(this.kr) * R, d > 40 ? 11.5 : 8); if (Math.random() < dt * 0.06) this.rw *= -1; this.pos.copy(h.pos); dreh = clamp(wrapAngle(blick - h.yaw), -2.2, 2.2); this.v.set(0, 0, 0); }
       else if (this.bord) { const da = this.bordGang(dt, 2.4); this.duck = da && (this.laden > 0 || Math.sin(G.t * 1.5 + this.bord.a * 2) > 0.45); }
@@ -2288,14 +2393,14 @@ class Gegner {
         if (this.takt <= 0) {
           this.takt = rand(2, 4.4); this.ziel = null; this.duckT = 0;
           if (!this.sieht) this.ziel = this.letzte.clone().add(V3(rand(-5, 5), 0, rand(-5, 5)));
-          else if (this.typ !== 'flinte' && Math.random() < 0.65) { let b = 1e9; for (const c of W.cover) { const e = dist2d(c.x, c.z, this.pos.x, this.pos.z), f = dist2d(c.x, c.z, p.pos.x, p.pos.z); if (e > 15 || f < 6 || f > 55) continue; const s = e + Math.abs(f - nah) * 0.5; if (s < b) { b = s; const k = (c.r + 0.65) / f; this.ziel = V3(c.x + (c.x - p.pos.x) * k, 0, c.z + (c.z - p.pos.z) * k); this.duckT = 1; } } }
+          else if (this.typ !== 'flinte' && !this.T.platte && Math.random() < 0.65) { let b = 1e9; for (const c of W.cover) { const e = dist2d(c.x, c.z, this.pos.x, this.pos.z), f = dist2d(c.x, c.z, p.pos.x, p.pos.z); if (e > 15 || f < 6 || f > 55) continue; const s = e + Math.abs(f - nah) * 0.5; if (s < b) { b = s; const k = (c.r + 0.65) / f; this.ziel = V3(c.x + (c.x - p.pos.x) * k, 0, c.z + (c.z - p.pos.z) * k); this.duckT = 1; } } }
           if (!this.ziel) { const w = Math.atan2(-dz, -dx) + rand(-0.5, 0.5), k = lerp(d, nah, 0.6); this.ziel = V3(p.pos.x + Math.cos(w) * k, 0, p.pos.z + Math.sin(w) * k); }
         }
-        const da = this.geh(dt, this.ziel.x, this.ziel.z, this.typ === 'flinte' ? 4.4 : this.sieht ? 3.2 : 4.1); this.duck = da && this.duckT && (this.laden > 0 || Math.sin(G.t * 1.7 + this.heim.x) > 0.25); if (!da && !this.sieht && this.v.lengthSq() > 1) blick = Math.atan2(-this.v.x, -this.v.z);
+        const da = this.geh(dt, this.ziel.x, this.ziel.z, this.T.lauf || this.typ === 'flinte' ? this.T.lauf || 4.4 : this.sieht ? 3.2 : 4.1); this.duck = da && this.duckT && (this.laden > 0 || Math.sin(G.t * 1.7 + this.heim.x) > 0.25); if (!da && !this.sieht && this.v.lengthSq() > 1) blick = Math.atan2(-this.v.x, -this.v.z);
       }
       /* Schießen */
       if (this.laden > 0) { this.laden -= dt; if (this.laden <= 0) this.mag = this.T.mag; } else if (this.sieht && !this.duck && p.hp > 0 && d < (this.T.weit || 85)) { this.feuer -= dt; if (this.feuer <= 0 && Math.abs(wrapAngle(blick - this.yaw)) < 0.5 || (this.feuer <= 0 && this.pferd)) this.schiess(d); }
-      if (this.boss && !this.T.roboter && !this.pferd && (this.dyn = (this.dyn === undefined ? 9 : this.dyn) - dt) < 0 && d < 30 && d > 9) { this.dyn = rand(9, 14); const o = this.auge(), v = V3().subVectors(p.pos, o); v.y = 0; const l = v.length(); werfen('dynamit', o, V3(0, 0, 0)); const w = G.wuerfe[G.wuerfe.length - 1], tf = 1.35; w.v.set(v.x / tf, 4.6 + 0.5, v.z / tf); w.v.y = (13 * tf) / 2 - 1.5 / tf; w.feind = true; NETZ.wurf(w); UI.meldung('Dynamit! Weg da!'); }
+      if (((this.boss && !this.T.roboter) || (this.T.wirft && this.sieht)) && !this.pferd && (this.dyn = (this.dyn === undefined ? 9 : this.dyn) - dt) < 0 && d < 30 && d > 9) { this.dyn = rand(9, 14); const o = this.auge(), v = V3().subVectors(p.pos, o); v.y = 0; const l = v.length(); werfen('dynamit', o, V3(0, 0, 0)); const w = G.wuerfe[G.wuerfe.length - 1], tf = 1.35; w.v.set(v.x / tf, 4.6 + 0.5, v.z / tf); w.v.y = (13 * tf) / 2 - 1.5 / tf; w.feind = true; NETZ.wurf(w); UI.meldung('Dynamit! Weg da!'); }
     }
     if (!this.pferd) { this.yaw = dampAngle(this.yaw, blick, 7, dt); this.pos.y = damp(this.pos.y, W.boden(this.pos.x, this.pos.z, this.pos.y), 16, dt); } else this.yaw = this.pferd.yaw + dreh;
     this.pose(dt, pitch, dreh);
@@ -2413,9 +2518,9 @@ const P1 = {
   hatRohr(k) { return !!(WAFFEN[k].fern || (k === 'sharps' && this.up.rohr) || (this.umbau[k] || {}).rohr); },
   zier(g) { waffeZier(g, this.farbe[g.art], this.umbau[g.art], this.hatRohr(g.art)); },
   zierAlle() { if (!this.vmW) return; for (const k in this.vmW) { this.zier(this.vmW[k]); this.vmW[k].traverse(q => (q.frustumCulled = false)); } for (const k in this.vmW2) { this.zier(this.vmW2[k]); this.vmW2[k].traverse(q => (q.frustumCulled = false)); } for (const k in this.figuren) for (const w of [this.figuren[k].m.waffe, this.figuren[k].m.waffe2]) if (w) this.zier(w); },
-  neu() { Object.assign(this, { umbau: {}, farbe: {}, punkte: 0, koennen: {}, zahm: {}, mit: '', fort: null, doppel: false, hp: 100, geld: 15, verband: 2, up: {}, inv: { stoff: 1 }, waffen: { revolver: 1, lightning: 1, ...(OPT.seite === 'indianer' ? { bogen: 1 } : {}) }, mag: { revolver: 6, lightning: 6, gewehr: 12, flinte: 2, sharps: 1, bogen: 1, blaster: 24, schwert: 1, uzi: 32, sniper: 5 }, mun: { zelle: 0, neun: 0, nato: 0, rev: 36, gew: 0, schrot: 0, sharps: 0, pfeil: OPT.seite === 'indianer' ? 24 : 0 }, waffe: OPT.seite === 'indianer' ? 'bogen' : 'revolver', pferd: null, wurf: 'dynamit', stat: { kills: 0, haeute: 0 } }); this.reset(); },
+  neu() { Object.assign(this, { umbau: {}, farbe: {}, punkte: 0, koennen: {}, zahm: {}, mit: '', fort: null, doppel: false, hp: 100, geld: 15, verband: 2, up: {}, inv: { stoff: 1 }, waffen: { revolver: 1, lightning: 1, ...(OPT.seite === 'indianer' ? { bogen: 1 } : {}) }, mag: { revolver: 6, lightning: 6, gewehr: 12, flinte: 2, sharps: 1, bogen: 1, blaster: 24, schwert: 1, uzi: 32, sniper: 5 }, mun: { zelle: 0, neun: 0, nato: 0, rev: 36, gew: 0, schrot: 0, sharps: 0, pfeil: OPT.seite === 'indianer' ? 24 : 0 }, waffe: OPT.seite === 'indianer' ? 'bogen' : 'revolver', pferd: null, wurf: 'dynamit', stat: { kills: 0, haeute: 0, mis: 0, lag: 0 } }); STUFE.bisher = 0; this.reset(); },
   /* Gespeicherten Stand übernehmen; was es damals noch nicht gab, bleibt auf dem Anfangswert */
-  uebernimm(p, d) { const w = this.waffen, m = this.mag, n = this.mun; Object.assign(this, p); if (p.punkte === undefined) this.punkte = altePunkte(p, d); this.waffen = { ...w, ...p.waffen }; this.mag = { ...m, ...p.mag }; this.mun = { ...n, ...p.mun }; },
+  uebernimm(p, d) { const w = this.waffen, m = this.mag, n = this.mun; Object.assign(this, p); STUFE.alt(this.stat, d); STUFE.bisher = 0; if (p.punkte === undefined) this.punkte = altePunkte(p, d); this.waffen = { ...w, ...p.waffen }; this.mag = { ...m, ...p.mag }; this.mun = { ...n, ...p.mun }; },
   reset() { Object.assign(this, { vy: 0, duck: false, ziel: 0, ladenT: 0, takt: 0, ruhe: 9, wechsel: 0, tempo: 0, hieb: 0, heilT: 0, schussT: 9, kopfRoll: 0, ruckP: 0, wegT: 0, bob: 0, griff: null, schwimmt: false, getaucht: false, atem: 99, ankunft: true, boot: null, auto: null, kutsche: null, kSitz: 0, paddelt: 0, mg: false, jetAn: false, schub: 1, akku: 1, drohne: null }); G.lupe = 0; Griff.kette = 0; this.vel.set(0, 0, 0); if (this.pferd) { this.pferd.reiter = null; this.pferd = null; } this.zierAlle(); },
   bau(scene, vm) {
     this.figuren = {}; this.figur(scene, vm); this.vm = new THREE.Group(); vm.add(this.vm); const T = menschTeile('spieler'), a = k => { const m = new THREE.Mesh(T[k], M.mensch); m.frustumCulled = false; return m; };
@@ -2527,7 +2632,7 @@ const P1 = {
 function beute(liste) {
   const S = {}, gib = (n, k) => { S[k] = (S[k] || 0) + n; }; let geld = 0; for (const T of liste) {
     const n$ = Math.floor(rand(3, 13)) * (T.boss ? 20 : 1); P1.geld += n$; geld += n$; const eigen = Object.keys(WAFFEN).filter(k => P1.waffen[k] && !WAFFEN[k].nah && !WAFFEN[k].strahl), k = eigen.find(q => WAFFEN[q].munition === WAFFEN[T.w || 'revolver'].munition) || pick(eigen), a = WAFFEN[k].munition, n = { rev: 9, gew: 9, schrot: 5, sharps: 3, pfeil: 4, neun: 20, nato: 3 }[a]; const vor = P1.mun[a] || 0; P1.gibMun(a, n); if (P1.mun[a] > vor) gib(P1.mun[a] - vor, WAFFEN[k].name + '-Munition');
-    for (const [q, c] of [['pulver', 0.38], ['stoff', 0.5], ['metall', 0.45], ['schnaps', 0.3]]) if (Math.random() < c) { P1.gib(q, 1); gib(1, DING[q][0]); }
+    if (T.wirft) { P1.gib('dynamit', 1); gib(1, 'Dynamit'); } if (T.platte) { P1.gib('metall', 2); gib(2, DING.metall[0]); } for (const [q, c] of [['pulver', 0.38], ['stoff', 0.5], ['metall', 0.45], ['schnaps', 0.3]]) if (Math.random() < c) { P1.gib(q, 1); gib(1, DING[q][0]); }
   } Ton.play('geld'); UI.meldung('+ ' + [geld + ' $', ...Object.entries(S).map(([k, n]) => (n > 1 ? n + '× ' : '') + k)].join(', '));
 }
 
@@ -2575,7 +2680,7 @@ const KOENNEN = {
 
 const Griff = {
   kette: 0, zahl: 0,
-  TEXT: { griff: 'Lautlos ausschalten', sturz: 'Von oben zuschlagen', matt: 'Schachmatt: nächster Griff', reiter: 'Aus dem Sattel reißen', baer: 'Niederringen', tiefe: 'Aus dem Wasser packen' },
+  TEXT: { griff: 'Lautlos ausschalten', hinten: 'Von hinten packen', sturz: 'Von oben zuschlagen', matt: 'Schachmatt: nächster Griff', reiter: 'Aus dem Sattel reißen', baer: 'Niederringen', tiefe: 'Aus dem Wasser packen' },
   /* Wer ist gerade greifbar? Liefert { g, art } oder null */
   ziel() {
     const p = P1, K = p.koennen; if (NETZ.drin || p.hp <= 0 || p.pferd || p.boot || p.kutsche || p.griff || p.hieb > 0 || (Auftrag.akt && Auftrag.akt.fest)) return null; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let best = null, bd = 9; const nass = K.tiefe && SEE.nass(p);
@@ -2584,7 +2689,7 @@ const Griff = {
       if (nass && !ahnt && !g.pferd && d < 4 && Math.abs(dy) < 2.9) art = 'tiefe';
       else if (g.pferd) { if (K.reiter && d < 2.7 && Math.abs(dy) < 1.6) art = 'reiter'; }
       else if (dy > 1.6) { if (K.sturz && !ahnt && dy < 9 && d < 4.5) art = 'sturz'; }
-      else if (Math.abs(dy) < 1.3) { if (this.kette > 0 && K.matt) art = 'matt'; else if (d < 2.3) art = !ahnt ? 'griff' : K.baer && g.hp < g.maxHp * 0.5 ? 'baer' : null; }
+      else if (Math.abs(dy) < 1.3) { if (this.kette > 0 && K.matt) art = 'matt'; else if (d < 2.6) art = !ahnt ? 'griff' : g.wirr > 0 || g.ruecken(p) ? 'hinten' : K.baer && g.hp < g.maxHp * 0.5 ? 'baer' : null; }
       if (art && W.sicht(p.auge(), g.auge())) { best = { g, art }; bd = d; }
     } return best;
   },
@@ -2613,7 +2718,7 @@ const Griff = {
   },
   /* Karten im Inventarfenster */
   karten() {
-    let art = ''; return `<div class="breit whinweis"><b>${P1.punkte} ${P1.punkte === 1 ? 'Punkt' : 'Punkte'} frei</b><span>${NETZ.tal ? 'Punkte gibt es für befreite Lager.' : NETZ.schiff ? 'Punkte gibt es für jeden gewonnenen Kampf an Bord.' : NETZ.stadt ? 'Einen Punkt gibt es für jede zweite besiegte Bande.' : NETZ.gegen ? 'Einen Punkt gibt es, wenn du fünfmal jemanden erwischt hast' + (NETZ.wellen ? ', und nach jeder zweiten Welle.' : '.') : NETZ.drin ? 'Punkte gibt es nach jeder zweiten Welle.' : `Punkte gibt es für Missionen, befreite Lager und Nebenaufträge. Ahnungslose Gegner kannst du von Anfang an lautlos ausschalten: nah heran und ${TOUCH.an ? 'den Hinweis im Bild antippen' : 'E drücken'}.`}</span></div>` +
+    let art = ''; return STUFE.karte() + `<div class="breit whinweis"><b>${P1.punkte} ${P1.punkte === 1 ? 'Punkt' : 'Punkte'} frei</b><span>${NETZ.tal ? 'Punkte gibt es für befreite Lager.' : NETZ.schiff ? 'Punkte gibt es für jeden gewonnenen Kampf an Bord.' : NETZ.stadt ? 'Einen Punkt gibt es für jede zweite besiegte Bande.' : NETZ.gegen ? 'Einen Punkt gibt es, wenn du fünfmal jemanden erwischt hast' + (NETZ.wellen ? ', und nach jeder zweiten Welle.' : '.') : NETZ.drin ? 'Punkte gibt es nach jeder zweiten Welle.' : `Punkte gibt es für Missionen, befreite Lager und Nebenaufträge. Ahnungslose Gegner kannst du von Anfang an lautlos ausschalten: nah heran und ${TOUCH.an ? 'den Hinweis im Bild antippen' : 'E drücken'}. Auch im Kampf klappt es von hinten und bei jedem, den dein Begleiter gerade ablenkt. Wer dich entdeckt, ruft erst nach einem Augenblick Hilfe (gelbes Ausrufezeichen): Schalte ihn vorher leise aus, dann merken die anderen nichts.`}</span></div>` +
       Object.entries(KOENNEN).filter(([id, k]) => !NETZ.drin || (k.art !== 'Griffe' && id !== 'lupe')).map(([id, k]) => { const hat = P1.koennen[id], ok = !hat && P1.punkte >= k.preis, t = k.art !== art ? `<h3 class="breit">${(art = k.art)}</h3>` : ''; return t + `<div class="karte ${hat ? 'hat' : ok ? 'geht' : ''}"><h3>${k.name}</h3><p>${k.text}</p><div class="kosten"><span class="${hat || ok ? 'da' : 'fehlt'}">${k.preis} ${k.preis === 1 ? 'Punkt' : 'Punkte'}</span></div><button data-lern="${id}" ${ok ? '' : 'disabled'}>${hat ? 'Gelernt' : 'Lernen'}</button></div>`; }).join('');
   },
   lerne(id) { const k = Object.hasOwn(KOENNEN, id) && KOENNEN[id]; if (!k || P1.koennen[id] || P1.punkte < k.preis) return; P1.punkte -= k.preis; P1.koennen[id] = 1; Ton.play('erfolg'); Mission.speichern(Mission.pause > 0); }
@@ -2719,9 +2824,9 @@ const BOOT = {
    P1.zahm[art] = 1 heißt gezähmt, P1.mit ist der Begleiter, der gerade dabei ist. BEGL.da ist sein Körper in der Welt,
    BEGL.wild das noch scheue Tier einer Mission. Begleiter stehen nicht in G.tiere, man kann sie also nicht treffen. */
 const TIERART = {
-  kojote: { name: 'Kojote', seite: 'cowboy', modell: 'wolf', hp: 70, dmg: 30, biss: 1.15, wirr: 0.7, lauf: 10.5, sicht: 55, suche: 45, traegt: 1, ruhe: 45, scheu: 1, r: 0.19, ort: [-168, 78],
+  kojote: { name: 'Kojote', seite: 'cowboy', modell: 'wolf', hp: 70, dmg: 30, biss: 1.15, wirr: 0.7, lauf: 10.5, sicht: 55, suche: 45, traegt: 1, ruhe: 45, pause: 10, scheu: 1, r: 0.19, ort: [-168, 78],
     kurz: 'Schlau und flink, aber nicht der Stärkste.', kann: ['Beißt den Gegner, auf den du zielst, und lenkt ihn ab', 'Fängt Hasen und bringt sie dir', 'Ohne Ziel: holt dir eine Beute oder Heilkraut aus der Nähe'] },
-  wolf: { name: 'Wolf', seite: 'cowboy', modell: 'grauwolf', hp: 190, dmg: 65, biss: 1, wirr: 1.1, lauf: 12.5, sicht: 80, suche: 70, traegt: 3, ruhe: 25, scheu: 1.4, selbst: 24, r: 0.23, ort: [-262, -165],
+  wolf: { name: 'Wolf', seite: 'cowboy', modell: 'grauwolf', hp: 190, dmg: 65, biss: 1, wirr: 1.1, lauf: 12.5, sicht: 80, suche: 70, traegt: 3, ruhe: 25, pause: 14, schnauf: 7, scheu: 1.4, selbst: 24, r: 0.23, ort: [-262, -165],
     kurz: 'Stark und treu. Kämpft auch ohne Befehl an deiner Seite.', kann: ['Reißt Gegner nieder, auch Reiter vom Pferd', 'Greift im Kampf von selbst an und verteidigt dich gegen wilde Tiere', 'Jagt auch Hirsche', 'Ohne Ziel: holt bis zu drei Beutestücke auf einmal'] },
   falke: { name: 'Falke', seite: 'indianer', fliegt: 1, dmg: 0, wirr: 5, v: 21, sicht: 90, spaeh: 65, pause: 20, scheu: 1, hoch: 7, kreis: 9, ort: [-245, 182],
     kurz: 'Klein, schnell und lautlos. Dein Auge am Himmel.', kann: ['Ohne Ziel: späht im Umkreis von 65 Metern und markiert alle Gegner', 'Stößt auf den Gegner herab, auf den du zielst: Er sieht fünf Sekunden lang nichts, ohne Alarm', 'Fängt Hasen und bringt sie dir'] },
@@ -2816,7 +2921,7 @@ const BEGL = {
     if (T.fliegt) { b.tun = 'spaeht'; b.t = 0; b.liste = null; b.n = 0; Ton.play('falke', b.pos); UI.meldung(der + ' späht'); return; }
     this.suche(b);
   },
-  folge(b) { if (b.tun === 'stoss' || b.tun === 'spaeht') b.pause = this.A(b).pause; b.tun = b.last.length ? 'bringt' : 'folgt'; b.z = null; b.t = 0; b.steck = 0; },
+  folge(b) { const T = this.A(b); if (b.tun === 'stoss' || b.tun === 'spaeht') b.pause = T.pause; /* Kojote und Wolf müssen nur verschnaufen, wenn sie wirklich gebissen oder etwas geholt haben; nach einem Angriff aus eigenem Antrieb wartet der Wolf mit dem nächsten */ else if ((b.tun === 'greift' && b.biss_) || (b.tun === 'bringt' && !T.fliegt)) b.befohlen || b.tun === 'bringt' ? (b.pause = T.pause) : (b.schnauf = T.schnauf || 0); b.biss_ = false; b.tun = b.last.length ? 'bringt' : 'folgt'; b.z = null; b.t = 0; b.steck = 0; },
   /* Beute und Heilkraut in der Nähe */
   suche(b) {
     const T = this.A(b), L = [], nah = (q, wert) => { const d = q.distanceTo(P1.pos); if (d < T.suche && d > 3 && Math.abs(q.y - W.hoehe(q.x, q.z)) < 1.2) L.push([d + wert, q]); return L[L.length - 1]; }, dazu = (q, wert, da, nimm) => { const n = L.length; nah(q, wert); if (L.length > n) Object.assign(L[n], { da, nimm }); };
@@ -2834,7 +2939,7 @@ const BEGL = {
   /* ---------- jedes Bild ---------- */
   update(dt) {
     this.wildUpdate(dt); if (E.neu.KeyZ || E.neu.KeyY) this.befehl(); const mit = P1.mit && !(this.wild && this.wild.art === P1.mit) ? P1.mit : ''; if (this.da && this.da.art !== mit) { W.scene.remove(this.da.m.root); this.da = null; }
-    if (!mit) return; if (!this.da) { if ((this.ht = (this.ht || 0) - dt) < 0) { this.ht = 1; this.hole(); } return; } const b = this.da; b.t += b.tun === 'ruht' ? -dt : dt; b.pause = Math.max(0, b.pause - dt); b.biss -= dt; if (b.z && b.tun !== 'bringt' && (b.z.weg || (b.z.tot && b.tun !== 'greift'))) this.folge(b); this.A(b).fliegt ? this.flieg(b, dt) : this.lauf(b, dt);
+    if (!mit) return; if (!this.da) { if ((this.ht = (this.ht || 0) - dt) < 0) { this.ht = 1; this.hole(); } return; } const b = this.da; b.t += b.tun === 'ruht' ? -dt : dt; b.pause = Math.max(0, b.pause - dt); b.schnauf = Math.max(0, (b.schnauf || 0) - dt); b.biss -= dt; if (b.z && b.tun !== 'bringt' && (b.z.weg || (b.z.tot && b.tun !== 'greift'))) this.folge(b); this.A(b).fliegt ? this.flieg(b, dt) : this.lauf(b, dt);
   },
 
   /* ---------- am Boden ---------- */
@@ -2849,7 +2954,7 @@ const BEGL = {
     if (b.tun === 'folgt') {
       b.hp = Math.min(T.hp, b.hp + dt * 4); if ((d > 62 || (b.steck > 3.5 && d > 14)) && !oben) { const q = this.hinter(d > 62 ? 20 : 9); if (q) { b.pos.copy(q); b.steck = 0; b.v = 4; } }
       const s = Math.sin(P1.yaw), c = Math.cos(P1.yaw), zur = P1.pferd ? 4.5 : 1.3 + Math.min(2, P1.tempo * 0.3), x = p.x + c * 2 + s * zur, z = p.z - s * 2 + c * zur, e = dist2d(x, z, b.pos.x, b.pos.z); b.an = e > (b.an ? 0.7 : 2.4); const schleich = P1.duck && e < 9; const wart = W.hoehe(p.x, p.z) < WASSER - 0.1 && W.hoehe(b.pos.x, b.pos.z) > WASSER - 0.4 && [1.2, 1.2 + b.v * 0.45].some(l => W.hoehe(b.pos.x + ((x - b.pos.x) / (e || 1)) * l, b.pos.z + ((z - b.pos.z) / (e || 1)) * l) < WASSER); /* ist der Spieler im Wasser, bleibt er am Ufer und kommt nach, sobald drüben jemand steht */ this.geh(b, dt, x, z, b.an && !wart && !(oben && d > 40) ? clamp(e * 1.6, 1.2, P1.pferd ? 18 : schleich ? 3 : T.lauf) : 0);
-      if (T.selbst && (b.denk = (b.denk || 0) - dt) < 0) { b.denk = 0.4; if (!oben && !(Auftrag.akt && Auftrag.akt.fest)) { let best = null, bd = T.selbst; for (const g of [...G.gegner, ...G.tiere]) if (!g.tot && !g.duell && !g.bord && !FORT.trennt(b.pos, g.pos) && (g instanceof Gegner ? g.zust === 'kampf' && !g.fest : g.art === 'wolf' && g.zust === 'jagd')) { const q = g.pos.distanceTo(p); if (q < bd && Math.abs(g.pos.y - p.y) < 5) { bd = q; best = g; } } if (best) { b.z = best; b.tun = 'greift'; b.t = 0; b.befohlen = false; } } }
+      if (T.selbst && !(b.schnauf > 0) && !(b.pause > 0) && (b.denk = (b.denk || 0) - dt) < 0) { b.denk = 0.4; if (!oben && !(Auftrag.akt && Auftrag.akt.fest)) { let best = null, bd = T.selbst; for (const g of [...G.gegner, ...G.tiere]) if (!g.tot && !g.duell && !g.bord && !FORT.trennt(b.pos, g.pos) && (g instanceof Gegner ? g.zust === 'kampf' && !g.fest : g.art === 'wolf' && g.zust === 'jagd')) { const q = g.pos.distanceTo(p); if (q < bd && Math.abs(g.pos.y - p.y) < 5) { bd = q; best = g; } } if (best) { b.z = best; b.tun = 'greift'; b.t = 0; b.befohlen = false; } } }
     } else if (b.tun === 'greift') {
       const z = b.z; if (!z || z.weg) return this.folge(b); if (z.tot) { if (z instanceof Tier) return this.erlegt(b, z); return this.folge(b); } const e = dist2d(z.pos.x, z.pos.z, b.pos.x, b.pos.z), dy = Math.abs(z.pos.y - b.pos.y); this.geh(b, dt, z.pos.x, z.pos.z, e > 1.25 ? T.lauf + (z.pferd ? 1.5 : 0) : 0);
       if (e < 2 && dy < 2 && b.biss <= 0 && !FORT.trennt(b.pos, z.pos)) this.beiss(b, z, T); else if (b.t > 15 || FORT.trennt(b.pos, z.pos) || (e < 4 && dy > 2.4 && b.t > 2) || d > 110) { if (b.befohlen) UI.meldung(`Da kommt ${b.art === 'wolf' ? 'der Wolf' : 'der Kojote'} nicht hin`); this.folge(b); }
@@ -2859,7 +2964,7 @@ const BEGL = {
     this.zeig(b, dt);
   },
   beiss(b, z, T) {
-    b.biss = T.biss; b.t = Math.min(b.t, 9); this.getan.biss++; Ton.play('knurr', b.pos); const r = V3().subVectors(z.pos, b.pos).setY(0).normalize(); FX.blut(z.pos.clone().add(V3(0, 0.8, 0)), r); if (!(z instanceof Gegner)) return z.schaden(T.dmg, r);
+    b.biss = T.biss; b.biss_ = true; b.t = Math.min(b.t, 9); this.getan.biss++; Ton.play('knurr', b.pos); const r = V3().subVectors(z.pos, b.pos).setY(0).normalize(); FX.blut(z.pos.clone().add(V3(0, 0.8, 0)), r); if (!(z instanceof Gegner)) return z.schaden(T.dmg, r);
     const kampf = z.zust === 'kampf'; if (z.pferd && T.dmg > 60 && !z.boss) z.absteigen(); z.schaden(T.dmg * (z.boss ? 0.5 : 1), r, { leise: true }); if (z.tot) return; z.wirr = Math.max(z.wirr || 0, z.boss ? 0.2 : T.wirr);
     /* wer nicht fällt, schlägt zurück */ if (kampf) { b.hp -= rand(5, 13); if (b.hp <= 0) { b.tun = 'ruht'; b.t = T.ruhe; b.z = null; b.last = []; FX.staub(b.pos, V3(0, 1, 0), 8); UI.meldung(`${nominativ(b.art)} ist verletzt und zieht sich zurück`); } }
   },
@@ -3155,10 +3260,46 @@ const KUTSCHE = {
 
 </script><script>
 'use strict';
+/* Level des Spielers in der Geschichte. Es zählt nur, was man geschafft hat: jede Mission, jedes befreite Lager und der erste Sieg
+   in jedem Nebenauftrag (auch Fort und Portale). Wiederholen bringt nichts. Gemerkt wird in P1.stat.mis und P1.stat.lag (Bitmasken)
+   und P1.stat.auf. Mit dem Level erscheinen die Portale (PORTALE[k].stufe), Banditen halten mehr aus, Lager werden voller,
+   und neue Gegnerarten tauchen auf. In der gemeinsamen Runde und im Überlebenskampf gilt nichts davon. */
+const STUFE = {
+  /* so viele Erfolge braucht Level 1, 2, 3 … */
+  AB: [0, 1, 3, 5, 7, 9, 12, 15, 17, 19], bisher: 0, warte: 0, t: 0,
+  gilt: () => G.art === 'story' && !PORTAL.innen,
+  bits(n) { let k = 0; for (n = n | 0; n; n &= n - 1) k++; return k; },
+  /* einzeln: Missionen, Lager, Nebenaufträge */
+  teile() { const s = P1.stat; return [this.bits(s.mis), this.bits(s.lag), Object.values(s.auf || {}).filter(n => n > 0).length]; },
+  erfolge() { return this.teile().reduce((a, b) => a + b, 0); },
+  wert(n = this.erfolge()) { let l = 1; while (l < this.AB.length && n >= this.AB[l]) l++; return l; },
+  /* Stände von vor den Leveln: aus Mission und Lagern nachrechnen */
+  alt(stat, d) { const M = MISSIONEN.length, n = d.nr >= M ? M : Math.max(0, (d.frei || 1) - 1); if (stat.mis === undefined) stat.mis = (1 << n) - 1; if (stat.lag === undefined) stat.lag = (d.lager || []).reduce((a, l, i) => a | (l && l[0] ? 1 << i : 0), 0); },
+  mission(nr) { P1.stat.mis = (P1.stat.mis | 0) | (1 << nr); }, lager(i) { P1.stat.lag = (P1.stat.lag | 0) | (1 << i); },
+
+  /* ---------- Was das Level ändert ---------- */
+  /* Gesundheit der Banditen: je Level 6 % mehr */
+  zaeh() { return this.gilt() ? 1 + 0.06 * (this.wert() - 1) : 1; },
+  /* zusätzliche Leute in einem Lager */
+  mehr() { if (!this.gilt()) return []; const l = this.wert(); return [[3, 'revolver'], [4, 'schlaeger'], [5, 'werfer'], [7, 'gewehr'], [8, 'schlaeger'], [9, 'werfer']].filter(q => l >= q[0]).map(q => q[1]).slice(0, TOUCH.an ? 3 : 6); },
+  /* in Trupps der Missionen kommt ab Level 4 ab und zu einer der Neuen anstelle eines Einfachen */
+  typ(t, o) { if (!this.gilt() || ['kopf', 'fort', 'welle', 'test'].includes(o.gruppe) || !['revolver', 'flinte'].includes(t)) return t; const l = this.wert(); return l < 4 || Math.random() > Math.min(0.3, (l - 3) * 0.06) ? t : l >= 5 && Math.random() < 0.45 ? 'werfer' : 'schlaeger'; },
+
+  /* ---------- Aufstieg melden ---------- */
+  update(dt) {
+    if (!this.gilt() || (this.t -= dt) > 0) return; this.t = 0.5; const l = this.wert(); if (!this.bisher) { this.bisher = l; return; } if (l <= this.bisher || UI.gT > 0) return;
+    const neu = Object.values(PORTALE).some(P => P.stufe > this.bisher && P.stufe <= l && !P.frei()); this.bisher = l; Ton.play('erfolg'); UI.gross('Level ' + l, neu ? 'Irgendwo im Tal summt seit heute die Luft …' : l === 4 ? 'Die Banden rüsten auf: Achte auf Männer mit Eisenplatte' : l === 5 ? 'Die Banden werfen jetzt mit Dynamit' : 'Die Banditen nehmen dich ernster'); if (neu) Ton.play('portal');
+  },
+  /* Karte über den Fähigkeiten */
+  karte() { if (G.art !== 'story') return ''; const n = this.erfolge(), l = this.wert(n), ziel = this.AB[l], [m, g, a] = this.teile(); return `<div class="breit whinweis"><b>Level ${l}</b><span>${ziel === undefined ? 'Höher geht es nicht. ' : `Noch ${ziel - n} ${ziel - n === 1 ? 'Erfolg' : 'Erfolge'} bis Level ${l + 1}. `}Bisher: ${m} ${m === 1 ? 'Mission' : 'Missionen'}, ${g} befreite Lager, ${a} verschiedene Aufträge. Jeder Erfolg zählt einmal. Mit dem Level werden die Banden stärker, und im Tal tauchen Dinge auf, die vorher nicht da waren.</span></div>`; }
+};
+
+</script><script>
+'use strict';
 /* Geschichte, Lager, Überlebensmodus, Speichern */
 
 function freiePos(x, z, r = 12) { for (let i = 0; i < 40; i++) { const a = rand(6.28), d = rand(r) * (1 + i / 20), p = V3(x + Math.cos(a) * d, 0, z + Math.sin(a) * d); if (Math.hypot(p.x, p.z) > 355 || W.hoehe(p.x, p.z) < 0 || W.normale(p.x, p.z).y < 0.86) continue; p.y = W.hoehe(p.x, p.z); const q = p.clone(); if (!W.schieben(q, 0.8)) return p; } return V3(x, W.hoehe(x, z), z); }
-function trupp(typen, x, z, o = {}, r = 9) { return typen.map(t => { const pf = t.startsWith('r:'), p = freiePos(x, z, r), g = new Gegner(pf ? t.slice(2) : t, p.x, p.z, { ...o, pferd: pf }); return g; }); }
+function trupp(typen, x, z, o = {}, r = 9) { return typen.map(t => { t = STUFE.typ(t, o); const pf = t.startsWith('r:'), p = freiePos(x, z, r), g = new Gegner(pf ? t.slice(2) : t, p.x, p.z, { ...o, pferd: pf }); return g; }); }
 const lebt = gr => G.gegner.filter(g => g.gruppe === gr && !g.tot).length;
 const LAGERTRUPP = { kojote: ['revolver', 'revolver', 'gewehr', 'revolver', 'flinte'], geier: ['revolver', 'gewehr', 'gewehr', 'flinte', 'flinte', 'revolver', 'revolver'], fluss: ['gewehr', 'gewehr', 'revolver', 'flinte', 'revolver', 'gewehr', 'flinte', 'revolver'], mine: ['gewehr', 'revolver', 'flinte', 'gewehr', 'revolver', 'gewehr', 'flinte'] };
 const ortPos = k => V3(ORTE[k].x, ORTE[k].h, ORTE[k].z);
@@ -3306,15 +3447,15 @@ const Mission = {
   beginne() { this.cp = { x: P1.pos.x, z: P1.pos.z, yaw: P1.yaw }; if (this.s.start) this.s.start(); this.speichern(); },
   kill() { },
   update(dt) {
-    if (G.art === 'netz') return; if (G.art === 'wellen') return Wellen.update(dt); if (PORTAL.innen) return void Auftrag.update(dt); this.lager(dt); if (Auftrag.update(dt)) return; if (this.pause > 0) { this.pause -= dt; if (this.pause <= 0) this.start(this.folge()); return; }
-    const s = this.s; if (!s) return; if (s.immer) s.immer(dt); if (s.fertig()) { Ton.play('erfolg'); if (++this.sch >= this.m.schritte.length) { this.m.ende(); UI.gross('Mission geschafft', this.m.titel); P1.geld += 40; P1.punkt(); this.pause = 9; const f = this.folge(); this.aktiv = f < MISSIONEN.length; this.frei = Math.max(this.frei, Math.min(MISSIONEN.length, f + 1)); this.speichern(true); if (!this.aktiv) { this.pause = 0; this.rueck = 0; this.nr = MISSIONEN.length; this.speichern(); } } else this.beginne(); }
+    if (G.art === 'netz') return; if (G.art === 'wellen') return Wellen.update(dt); if (PORTAL.innen) return void Auftrag.update(dt); STUFE.update(dt); this.lager(dt); if (Auftrag.update(dt)) return; if (this.pause > 0) { this.pause -= dt; if (this.pause <= 0) this.start(this.folge()); return; }
+    const s = this.s; if (!s) return; if (s.immer) s.immer(dt); if (s.fertig()) { Ton.play('erfolg'); if (++this.sch >= this.m.schritte.length) { this.m.ende(); STUFE.mission(this.nr); UI.gross('Mission geschafft', this.m.titel); P1.geld += 40; P1.punkt(); this.pause = 9; const f = this.folge(); this.aktiv = f < MISSIONEN.length; this.frei = Math.max(this.frei, Math.min(MISSIONEN.length, f + 1)); this.speichern(true); if (!this.aktiv) { this.pause = 0; this.rueck = 0; this.nr = MISSIONEN.length; this.speichern(); } } else this.beginne(); }
   },
   text() { if (G.art === 'netz') return NETZ.text(); if (G.art === 'wellen') return Wellen.text(); if (Auftrag.akt) return Auftrag.text(); const s = this.s; return s ? (typeof s.text === 'function' ? s.text() : s.text) : this.pause > 0 ? 'Gleich geht es weiter …' : 'Freies Spiel: Jage, befreie die übrigen Lager oder nimm am Anschlagbrett einen Auftrag an' + (P1.fort ? '' : ' oder bau dir ein Fort'); },
   ziel() { if (G.art === 'netz') return NETZ.tal ? TAL.ziel() : NETZ.schiff ? BORD.ziel() : NETZ.stadt ? STADT.ziel() : null; const s = this.s; if (G.art === 'wellen') return null; if (Auftrag.akt) return Auftrag.ziel(); if (s && s.ziel) return s.ziel(); if (s) return null; const L = ['kojote', 'geier', 'fluss'].filter(k => !ORTE[k].befreit).map(ortPos).sort((a, b) => a.distanceTo(P1.pos) - b.distanceTo(P1.pos)); return this.pause > 0 ? null : L[0] || null; },
   lager() {
     for (const k of ['kojote', 'geier', 'fluss', 'mine']) { const L = ORTE[k], d = dist2d(P1.pos.x, P1.pos.z, L.x, L.z); if (L.befreit || (k === 'mine' && !(this.m && this.m.mine))) continue;
-      if (!L.da && d < 165) { L.da = true; LAGERTRUPP[k].forEach((t, i) => { const p = L.spawn[i % L.spawn.length].clone(); W.schieben(p, 0.5); const g = new Gegner(t, p.x, p.z, { camp: k }); W.schieben(g.pos, 0.4); g.heim.copy(g.pos); }); if (L.turm) new Gegner('scharf', L.turm.x, L.turm.z, { camp: k, fest: true, y: L.turm.y }); }
-      else if (L.da && d > 235) { entferne(g => g.camp === k); L.da = false; } else if (L.da && !G.gegner.some(g => g.camp === k && !g.tot)) { L.befreit = true; if (L.fahne) L.fahne.material.color.set(0x2c5a9a); P1.geld += 30; P1.punkt(); Ton.play('erfolg'); UI.gross('Lager befreit', L.name + ' · +30 $'); this.speichern(); } }
+      if (!L.da && d < 165) { L.da = true; [...LAGERTRUPP[k], ...STUFE.mehr()].forEach((t, i) => { const p = L.spawn[i % L.spawn.length].clone(); if (i >= L.spawn.length) { p.x += rand(-2, 2); p.z += rand(-2, 2); } W.schieben(p, 0.5); const g = new Gegner(t, p.x, p.z, { camp: k }); W.schieben(g.pos, 0.4); g.heim.copy(g.pos); }); if (L.turm) new Gegner('scharf', L.turm.x, L.turm.z, { camp: k, fest: true, y: L.turm.y }); }
+      else if (L.da && d > 235) { entferne(g => g.camp === k); L.da = false; } else if (L.da && !G.gegner.some(g => g.camp === k && !g.tot)) { L.befreit = true; STUFE.lager(['kojote', 'geier', 'fluss', 'mine'].indexOf(k)); if (L.fahne) L.fahne.material.color.set(0x2c5a9a); P1.geld += 30; P1.punkt(); Ton.play('erfolg'); UI.gross('Lager befreit', L.name + ' · +30 $'); this.speichern(); } }
   },
   nochmal() { if (PORTAL.innen) return PORTAL.nochmal(); Auftrag.weg(); entferne(() => true); kistenWeg(); freundeWeg(); for (const w of G.wuerfe) W.scene.remove(w.m); G.wuerfe = []; for (const k of ['kojote', 'geier', 'fluss', 'mine']) if (!ORTE[k].befreit) { ORTE[k].da = false; for (const b of G.pulver) if (dist2d(b.pos.x, b.pos.z, ORTE[k].x, ORTE[k].z) < ORTE[k].r) { b.weg = false; b.mesh.visible = true; b.col.off = false; } } const c = FORT.zurueck() || this.cp || { x: ORTE.start.x + 6, z: ORTE.start.z, yaw: 0 }; P1.reset(); P1.hp = 100; P1.modell.fall = 0; P1.modell.leib.rotation.set(0, 0, 0); P1.modell.leib.position.set(0, 0, 0); P1.modell.kopf.rotation.set(0, 0, 0); P1.modell.tr = null; P1.pos.set(c.x, 0, c.z); P1.pos.y = W.boden(c.x, c.z, W.hoehe(c.x, c.z) + 1); P1.yaw = c.yaw; P1.verband = Math.max(2, P1.verband); P1.gibMun('rev', Math.max(0, 24 - P1.mun.rev)); if (P1.waffen.gewehr) P1.gibMun('gew', Math.max(0, 24 - P1.mun.gew)); pferdHer(); const s = this.s, m = this.merk; if (s && s.start) s.start(); this.merk = m; },
   speichern(naechste = this.pause > 0) { if (G.art === 'wellen' || G.art === 'netz') return; const p = P1; Ablage.setItem(SPEICHER(), JSON.stringify({ v: 2, nr: naechste ? this.folge() : this.nr, rueck: naechste ? 0 : this.rueck, sch: naechste ? 0 : this.sch, frei: this.frei, merk: this.merk, cp: this.cp, zeit: PORTAL.innen ? PORTAL.aussen.zeit : W.zeit, lager: ['kojote', 'geier', 'fluss', 'mine'].map(k => [ORTE[k].befreit, ORTE[k].truhe ? ORTE[k].truhe.offen : 0]), tor: ORTE.mine.torMesh.visible, gold: ORTE.mine.gold.offen, pos: PORTAL.innen ? PORTAL.vor : [p.pos.x, p.pos.z, p.yaw], p: { hp: Math.max(40, p.hp), geld: p.geld, verband: p.verband, up: p.up, umbau: p.umbau, farbe: p.farbe, doppel: p.doppel, punkte: p.punkte, koennen: p.koennen, zahm: p.zahm, mit: p.mit, fort: p.fort, inv: p.inv, waffen: p.waffen, mag: p.mag, mun: p.mun, waffe: p.waffe, wurf: p.wurf, stat: p.stat } })); },
@@ -3586,8 +3727,8 @@ const NEBEN = {
    Zug, Uhrzeit. Am Brett und auf der Karte taucht ein Portal nie auf; verraten wird es nur durch Summen, Schimmern und einen Kompass, der zittert.
    Neues Portal: Eintrag hier (Ort, Farbe, baue, start) und die Schritte dazu, Vorbild ist das Raumschiff. */
 const PORTALE = {
-  raumschiff: { x: 291, z: -126, yaw: 1.7, farbe: 0x46c8ff, auftrag: 'portal_raumschiff', mitte: [-150, 300, -70], welt: () => SCHIFF, waffen: ['blaster', 'schwert'], tod: 'Das Schiff flickt dich wieder zusammen.' },
-  gegenwart: { x: 112, z: -116, yaw: -1.76, farbe: 0xffa23c, auftrag: 'portal_gegenwart', mitte: [0, 300, 0], welt: () => HEUTE, waffen: ['uzi', 'sniper'], tod: 'Ein Notarzt bringt dich wieder auf die Beine.' }
+  raumschiff: { stufe: 5, x: 291, z: -126, yaw: 1.7, farbe: 0x46c8ff, auftrag: 'portal_raumschiff', mitte: [-150, 300, -70], welt: () => SCHIFF, waffen: ['blaster', 'schwert'], tod: 'Das Schiff flickt dich wieder zusammen.' },
+  gegenwart: { stufe: 7, x: 112, z: -116, yaw: -1.76, farbe: 0xffa23c, auftrag: 'portal_gegenwart', mitte: [0, 300, 0], welt: () => HEUTE, waffen: ['uzi', 'sniper'], tod: 'Ein Notarzt bringt dich wieder auf die Beine.' }
 };
 
 /* Wirbelnde Fläche im Torbogen */
@@ -3606,16 +3747,19 @@ const PORTAL = {
       for (let i = 0; i < 15; i++) { const a = (i / 15) * Math.PI * 2 + 0.2; b.add(steinGeo(i + 3, 1), i % 3 ? 0x4a4248 : 0x5c5058, Math.cos(a) * 1.5, 1.35 + Math.sin(a) * 1.5, 0, a, r() * 3, a, 0.5, 0.42, 0.42); if (i % 2) l.add(new THREE.BoxGeometry(0.05, 0.17, 0.02), P.farbe, Math.cos(a) * 1.42, 1.35 + Math.sin(a) * 1.42, 0.33, 0, 0, a + 0.4); }
       for (const [x, z, s] of [[-2.3, -0.5, 0.9], [2.4, -0.3, 1.05], [-1.6, -1.3, 1.2], [1.4, -1.4, 1.3], [0, -1.7, 1.5], [-3, 0.6, 0.5], [3.1, 0.8, 0.45]]) b.add(steinGeo(Math.round(x * 7) + 50, 2), 0x8f4a30, x, s * 0.35, z, 0, x, 0, s);
       const s = portalScheibe(1.24, P.farbe); s.position.y = 1.35; g.add(b.mesh(M.rock), l.mesh(M.licht, false), s); W.scene.add(g); const c = Math.cos(P.yaw), q = Math.sin(P.yaw), w = (x, z) => [P.x + x * c + z * q, P.z - x * q + z * c];
-      for (const [x, z, R] of [[-2, -0.6, 1], [2, -0.6, 1], [0, -1.3, 1.1]]) W.cyl(...w(x, z), R, 3, y, 'stein'); const v = w(0, 1.5); P.pos = V3(P.x, y, P.z); P.davor = V3(v[0], W.hoehe(...v), v[1]); P.g = g; P.s = s; this.da.push(P); P.k = k;
+      P.cols = [[-2, -0.6, 1], [2, -0.6, 1], [0, -1.3, 1.1]].map(([x, z, R]) => W.cyl(...w(x, z), R, 3, y, 'stein')); P.frei = () => Auftrag.siege(P.auftrag) > 0 || P.waffen.some(q => P1.waffen[q]); this.da_(P, false); const v = w(0, 1.5); P.pos = V3(P.x, y, P.z); P.davor = V3(v[0], W.hoehe(...v), v[1]); P.g = g; P.s = s; this.da.push(P); P.k = k;
     }
   },
+  /* Vor dem nötigen Level gibt es das Portal nicht: kein Fels, kein Summen, kein Zittern im Kompass. Wer drüben schon etwas geholt hat, behält es und den Zugang */
+  offen(P) { return P.frei() || STUFE.wert() >= P.stufe; },
+  da_(P, an) { P.an = an; for (const c of P.cols) c.off = !an; },
   /* Wie stark stört das nächste Portal? 0..1, für Kompass und Ton */
-  nahe() { if (this.innen || G.art === 'wellen') return 0; let m = 0; for (const P of this.da) m = Math.max(m, 1 - P.pos.distanceTo(P1.pos) / 75); return clamp(m, 0, 1); },
+  nahe() { if (this.innen || G.art === 'wellen') return 0; let m = 0; for (const P of this.da) if (P.an) m = Math.max(m, 1 - P.pos.distanceTo(P1.pos) / 75); return clamp(m, 0, 1); },
   stoer() { const n = this.nahe(); return n ? (Math.sin(G.t * 9) + Math.sin(G.t * 23.7) * 0.6) * n * 0.45 : 0; },
   sperre() { return Auftrag.akt || Auftrag.warte ? 'Erst den laufenden Auftrag beenden' : G.gegner.some(g => !g.tot && g.zust === 'kampf') ? 'Erst die Banditen abschütteln' : ''; },
-  aktion(add) { if (G.art === 'wellen') return; for (const P of this.da) add(P.davor, 2.3, 'Durch das Portal gehen', () => { const s = this.sperre(); s ? UI.meldung(s) : this.rein(P); }); },
+  aktion(add) { if (G.art === 'wellen') return; for (const P of this.da) if (P.an) add(P.davor, 2.3, 'Durch das Portal gehen', () => { const s = this.sperre(); s ? UI.meldung(s) : this.rein(P); }); },
   update(dt) {
-    const an = G.art !== 'wellen'; for (const P of this.da) { const d = P.pos.distanceTo(P1.pos); P.g.visible = d < 230; P.s.visible = an; if (!an || d > 60) continue; if (Math.random() < dt * 14) { const a = rand(6.28); FX.p(P.pos.clone().add(V3(Math.cos(a) * 1.3, 1.35 + Math.sin(a) * 1.3, 0).applyAxisAngle(YA, P.yaw)), V3(rand(-0.4, 0.4), rand(0.1, 0.9), rand(-0.4, 0.4)), P.farbe, rand(0.03, 0.08), rand(0.6, 1.4), { a: 0.9, z: 0.4 }); } if ((this.ht -= dt) <= 0) { this.ht = 1.2; Ton.play('summ', P.pos); } }
+    const an = G.art !== 'wellen'; for (const P of this.da) { const d = P.pos.distanceTo(P1.pos); const da = an && this.offen(P); if (da !== P.an) this.da_(P, da); P.g.visible = da && d < 230; P.s.visible = da; if (!da || d > 60) continue; if (Math.random() < dt * 14) { const a = rand(6.28); FX.p(P.pos.clone().add(V3(Math.cos(a) * 1.3, 1.35 + Math.sin(a) * 1.3, 0).applyAxisAngle(YA, P.yaw)), V3(rand(-0.4, 0.4), rand(0.1, 0.9), rand(-0.4, 0.4)), P.farbe, rand(0.03, 0.08), rand(0.6, 1.4), { a: 0.9, z: 0.4 }); } if ((this.ht -= dt) <= 0) { this.ht = 1.2; Ton.play('summ', P.pos); } }
   },
   /* ---------- Hin und zurück ---------- */
   rein(P) {
@@ -4505,7 +4649,7 @@ const UI = {
   update(dt) {
     const p = P1, w = p.werte(p.waffe), set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; }; if (this.gT > 0 && (this.gT -= dt) <= 0) $('gross').className = '';
     if (this.dT > 0) { this.dT -= dt; if (this.dT <= 0 && !this.dq.length) $('dialog').className = ''; } if (this.dT <= 0 && this.dq.length) { const [n, t] = this.dq.shift(); $('dialog').innerHTML = `<b>${n}</b>${TOUCH.t(t)}`; $('dialog').className = 'an'; this.dT = 2.2 + t.length * 0.055; }
-    $('leben').style.width = p.hp + '%'; $('leben').className = p.hp < 30 ? 'tief' : ''; set('verb', '✚ ' + p.verband); const gz = p.mg && FORT.gat, dr = p.drohne; set('mag', dr ? Math.ceil(p.akku * 100) + '%' : gz ? Math.round(gz.heiss * 100) + '%' : w.nah ? '∞' : String(p.mag[p.waffe])); set('vorrat', dr || gz || w.nah ? '' : String(p.mun[w.munition] || 0)); set('wname', dr ? 'Drohne, Akku' : gz ? (gz.sperr ? 'Zu heiß …' : 'Drehgeschütz, Hitze') : p.ladenT > 0 ? 'Lädt nach …' : w.name + (p.akimbo() ? ' ×2' : '')); set('geld', p.geld + ' $'); set('wurf', WURF[p.wurf].name + ' ' + (p.inv[p.wurf] || 0)); set('tier', BEGL.anzeige()); set('auftrag', TOUCH.t(Mission.text())); { const k = $('kraft'), L = p.atem / SEE.luftMax(), js = !p.pferd && L >= 0.99 && p.up.jetpack && p.schub < 0.99, an = p.pferd || L < 0.99 || js; k.parentNode.style.display = an ? 'block' : 'none'; k.className = p.pferd ? '' : js ? 'schub' : L < 0.27 ? 'luft knapp' : 'luft'; if (an) k.style.width = (p.pferd ? p.pferd.kraft : (js ? p.schub : L) * 100) + '%'; }
+    $('leben').style.width = p.hp + '%'; $('leben').className = p.hp < 30 ? 'tief' : ''; set('verb', '✚ ' + p.verband); const gz = p.mg && FORT.gat, dr = p.drohne; set('mag', dr ? Math.ceil(p.akku * 100) + '%' : gz ? Math.round(gz.heiss * 100) + '%' : w.nah ? '∞' : String(p.mag[p.waffe])); set('vorrat', dr || gz || w.nah ? '' : String(p.mun[w.munition] || 0)); set('wname', dr ? 'Drohne, Akku' : gz ? (gz.sperr ? 'Zu heiß …' : 'Drehgeschütz, Hitze') : p.ladenT > 0 ? 'Lädt nach …' : w.name + (p.akimbo() ? ' ×2' : '')); set('geld', p.geld + ' $' + (G.art === 'story' ? ' · Level ' + STUFE.wert() : '')); set('wurf', WURF[p.wurf].name + ' ' + (p.inv[p.wurf] || 0)); set('tier', BEGL.anzeige()); set('auftrag', TOUCH.t(Mission.text())); { const k = $('kraft'), L = p.atem / SEE.luftMax(), js = !p.pferd && L >= 0.99 && p.up.jetpack && p.schub < 0.99, an = p.pferd || L < 0.99 || js; k.parentNode.style.display = an ? 'block' : 'none'; k.className = p.pferd ? '' : js ? 'schub' : L < 0.27 ? 'luft knapp' : 'luft'; if (an) k.style.width = (p.pferd ? p.pferd.kraft : (js ? p.schub : L) * 100) + '%'; }
     TOUCH.zeig(); const a = G.aktion; if (TOUCH.an) $('aktion').style.display = 'none'; else if (a) { set('aktion', a.text + ' …'); $('aktion').style.display = 'block'; $('aktion').style.backgroundSize = (a.t / a.dauer) * 100 + '% 100%'; } else if (G.nah) { set('aktion', (G.nah.dauer ? 'E halten: ' : 'E: ') + G.nah.text); $('aktion').style.display = 'block'; $('aktion').style.backgroundSize = '0 100%'; } else $('aktion').style.display = 'none';
     this.bl = Math.max(0, this.bl - dt * 0.7); $('blut').style.opacity = Math.max(this.bl, p.hp < 35 && !(NETZ.drin && p.hp <= 0) ? 0.35 + Math.sin(G.t * 5) * 0.1 : 0); this.zeichne(dt); this.miniKarte();
   },
@@ -4519,6 +4663,8 @@ const UI = {
     for (const e of G.gegner) if (!e.tot && e.zust !== 'kampf' && e.wach > 0.08 && (!e.wer || e.wer === P1)) { const a = -wrapAngle(Math.atan2(-(e.pos.x - p.pos.x), -(e.pos.z - p.pos.z)) - p.yaw) - Math.PI / 2, x = mx + Math.cos(a) * 150, y = my + Math.sin(a) * 150; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.moveTo(14, 0); g.lineTo(-7, -12); g.lineTo(-7, 12); g.fill(); g.fillStyle = e.wach > 0.6 ? '#f0a028' : '#fff2d0'; const k = Math.min(1, e.wach); g.beginPath(); g.moveTo(-7 + 21 * k, 0); g.lineTo(-7, -12 * k); g.lineTo(-7, 12 * k); g.fill(); g.restore(); }
     /* Marker in der Welt */
     const v = V3(), pr = (q, dy) => { v.copy(q); v.y += dy; const d = v.distanceTo(p.pos); v.project(MAIN.cam); return v.z < 1 ? [(v.x * 0.5 + 0.5) * b, (-v.y * 0.5 + 0.5) * h, d] : null; }; g.textAlign = 'center'; g.font = '600 13px Georgia,serif'; g.shadowColor = '#000'; g.shadowBlur = 4;
+    /* wer gleich Hilfe ruft: Ausrufezeichen mit ablaufendem Ring */
+    for (const e of G.gegner) if (!e.tot && e.ruf > 0) { const s = pr(e.pos, e.pferd ? 3.4 : 2.55); if (!s) continue; g.strokeStyle = g.fillStyle = '#ffd23c'; g.lineWidth = 3; g.beginPath(); g.arc(s[0], s[1] - 14, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(e.ruf / RUFZEIT[OPT.schwer], 0, 1)); g.stroke(); g.font = 'bold 17px Georgia,serif'; g.fillText('!', s[0], s[1] - 8); g.font = '600 13px Georgia,serif'; }
     this.gegnerZeiger(g, b, h, pr); NETZ.schilder(g, b, h, pr);
     const j = G.gegner.find(e => e.boss && !e.tot); if (j) { const w = Math.min(520, b * (TOUCH.an ? 0.3 : 0.5)); g.fillStyle = 'rgba(20,12,8,.7)'; g.fillRect(mx - w / 2, 84, w, 12); g.fillStyle = '#b3261a'; g.fillRect(mx - w / 2 + 2, 86, (w - 4) * (j.hp / j.maxHp), 8); g.fillStyle = '#f6e7c4'; g.fillText(j.T.name, mx, 78); }
     const z = Mission.ziel(); if (z) { const s = pr(z, 2.6); if (s && s[2] > 6) { const x = clamp(s[0], 40, b - 40), y = clamp(s[1], 110, h - 130); g.fillStyle = '#f3c14b'; g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 8, y); g.lineTo(x, y + 9); g.lineTo(x - 8, y); g.fill(); g.fillStyle = '#fff3d6'; g.fillText(Math.round(s[2]) + ' m', x, y + 25); } }
@@ -4804,7 +4950,7 @@ const STAND = {
       p: { fort: FORT.pruefe(p.fort, z), zahm, mit: typeof p.mit === 'string' && Object.hasOwn(zahm, p.mit) ? p.mit : '', hp: z(p.hp, 40, 100, 100), geld: g(p.geld, 0, 1e6), verband: g(p.verband, 0, 99), doppel: !!p.doppel, punkte: typeof p.punkte === 'number' ? g(p.punkte, 0, 99) : altePunkte({ stat: { auf: zahlen(p.stat && p.stat.auf, Object.keys(NEBEN)) } }, { nr, lager: Array.isArray(s.lager) ? s.lager.slice(0, 4) : [] }), koennen: nur(p.koennen, Object.keys(KOENNEN), v => (v ? 1 : undefined)), waffen, waffe: waffen[p.waffe] === 1 ? p.waffe : 'revolver', wurf: Object.hasOwn(WURF, p.wurf) ? p.wurf : 'dynamit',
         up: nur(p.up, [...REZEPTE.map(r => r.id), ...Object.keys(GERAETE)], v => (v ? 1 : undefined)), inv: nur(p.inv, [...Object.keys(DING), ...Object.keys(WURF)], v => g(v, 0, 9999)), mag: nur(p.mag, W_, v => g(v, 0, 36)), mun: nur(p.mun, W_.map(k => WAFFEN[k].munition), v => g(v, 0, 999)),
         umbau: nur(p.umbau, W_, (o, k) => nur(o, Object.keys(UMBAU).filter(u => UMBAU[u].fuer.includes(k)), v => (v ? 1 : undefined))), farbe: nur(p.farbe, W_, o => nur(o, Object.keys(WFARBEN), (v, art) => (typeof v === 'string' && Object.hasOwn(WFARBEN[art], v) ? v : undefined))),
-        stat: { kills: 0, haeute: 0, ...zahlen(p.stat, ['kills', 'haeute', 'hase', 'hirsch', 'wolf', 'see']), auf: zahlen(p.stat && p.stat.auf, Object.keys(NEBEN)), zeiten: zahlen(p.stat && p.stat.zeiten, Object.keys(STRECKEN)) } }
+        stat: { kills: 0, haeute: 0, ...zahlen(p.stat, ['kills', 'haeute', 'hase', 'hirsch', 'wolf', 'see', 'mis', 'lag']), auf: zahlen(p.stat && p.stat.auf, Object.keys(NEBEN)), zeiten: zahlen(p.stat && p.stat.zeiten, Object.keys(STRECKEN)) } }
     } };
   }
 };
@@ -5040,12 +5186,12 @@ class Mitspieler {
 /* ---------- Gegner beim Gast ----------
    Der Gastgeber rechnet die Gegner und schickt zehnmal je Sekunde ihre Lagen. Hier stehen sie als Nachbild in G.gegner, damit Schüsse,
    Anzeigen und Karte sie finden. Ein Nachbild denkt nicht, es folgt den Lagen; Treffer gehen als Meldung an den Gastgeber. */
-const NETZTYP = ['revolver', 'gewehr', 'flinte', 'scharf', 'jack', 'harlan', 'robo', 'robostark', 'waechter', 'blasterer', 'gang', 'hecke'], NETZWURF = ['dynamit', 'brand', 'messer', 'koeder', 'pfeil'];
+const NETZTYP = ['revolver', 'gewehr', 'flinte', 'scharf', 'jack', 'harlan', 'robo', 'robostark', 'waechter', 'blasterer', 'gang', 'hecke', 'schlaeger', 'werfer'], NETZWURF = ['dynamit', 'brand', 'messer', 'koeder', 'pfeil'];
 /* Kopf der Weltnachricht (NGK Felder): Uhr, Nummer, Welle, Pause (zehntel s), lebende Gegner, Nachschub, Nummer der Runde, vorbei
    Felder je Gegner: Nummer, Art und Farbe, Ort (cm), Blick (hundertstel), Tempo vor/seit (zehntel), Schalter, Leben (tausendstel), Pferd (Richtung, Tempo, Farbe) */
 const NGF = 14, NGK = 8, NG = { duck: 1, kampf: 2, pferd: 4, lade: 8, vorn: 16, /* freies Tal: wie wach (3 Bit ab WACH) und auf wen (3 Bit ab WEN) */ WACH: 5, WEN: 8 };
 class Nachbild extends Gegner {
-  constructor(q) { super(NETZTYP[Math.floor(q[1] / 10)], q[2] / 100, q[4] / 100, { pal: q[1] % 10, pferd: !!(q[9] & NG.pferd), fi: q[13] & 7, ...(NETZ.tal ? { camp: TALLAGER[(q[13] >> 3 & 3) - 1], fest: !!(q[13] & 32), gruppe: TALGRUPPE[q[13] >> 6 & 3] || undefined } : NETZ.schiff ? { y: q[3] / 100 + 0.5, gruppe: 'schiff', ...(q[9] & NG.kampf ? { jagd: 1 } : {}) } : NETZ.stadt ? { y: q[3] / 100 + 0.5, gruppe: 'heute', jagd: 1 } : { jagd: 1, gruppe: NETZ.gegen && q[13] >> 3 & 7 ? 'rivale' : 'welle', ...(NETZ.drueben ? { y: q[3] / 100 + 0.5 } : {}) }) }); if (NETZ.gegen) { this.rivale = q[13] >> 3 & 7; if (NETZ.bord) this.leer = true; } this.nid = q[0]; this.L = []; if (this.T.roboter) { this.leer = true; if (q[9] & NG.kampf) { FX.funken(this.pos.clone().add(V3(0, 1, 0)), V3(0, 1, 0), 0x46c8ff, 24); Ton.play('robo', this.pos); } } if (NETZ.tal) { this.chef = !!(q[13] & 512); if (q[13] & 256) { /* Wache auf dem Zug: ihr Ort gilt ab der Lok */ this.bord = {}; this.pos.x += Zug.x; this.zugX = q[2] / 100; } } }
+  constructor(q) { super(NETZTYP[Math.floor(q[1] / 10)], q[2] / 100, q[4] / 100, { nr: q[0], pal: q[1] % 10, pferd: !!(q[9] & NG.pferd), fi: q[13] & 7, ...(NETZ.tal ? { camp: TALLAGER[(q[13] >> 3 & 3) - 1], fest: !!(q[13] & 32), gruppe: TALGRUPPE[q[13] >> 6 & 3] || undefined } : NETZ.schiff ? { y: q[3] / 100 + 0.5, gruppe: 'schiff', ...(q[9] & NG.kampf ? { jagd: 1 } : {}) } : NETZ.stadt ? { y: q[3] / 100 + 0.5, gruppe: 'heute', jagd: 1 } : { jagd: 1, gruppe: NETZ.gegen && q[13] >> 3 & 7 ? 'rivale' : 'welle', ...(NETZ.drueben ? { y: q[3] / 100 + 0.5 } : {}) }) }); if (NETZ.gegen) { this.rivale = q[13] >> 3 & 7; if (NETZ.bord) this.leer = true; } this.nid = q[0]; this.L = []; if (this.T.roboter) { this.leer = true; if (q[9] & NG.kampf) { FX.funken(this.pos.clone().add(V3(0, 1, 0)), V3(0, 1, 0), 0x46c8ff, 24); Ton.play('robo', this.pos); } } if (NETZ.tal) { this.chef = !!(q[13] & 512); if (q[13] & 256) { /* Wache auf dem Zug: ihr Ort gilt ab der Lok */ this.bord = {}; this.pos.x += Zug.x; this.zugX = q[2] / 100; } } }
   hoert() {} alarm() {}
   schaden(d, dir, o = {}) { if (this.tot || GEFECHT.meins(this)) return; if (this.T.schild && !o.schwert) { this.mensch.sg = 1; if (!this.sagt) { this.sagt = true; UI.meldung('Der Schild hält Schüsse ab. Nimm das Laserschwert!'); } } this.zuck = 0.25; Ton.play(o.kopf ? 'kopf' : 'treffer', this.pos); NETZ.melde(1, 't', this.nid, d, dir.x, dir.y, dir.z, (o.kopf ? 1 : 0) | (o.leise ? 2 : 0) | (o.schwert ? 4 : 0)); }
   stirb(vorn) { if (this.tot) return; this.tot = true; this.hp = 0; this.tZeit = 0; this.vorn = vorn; this.v.set(0, 0, 0); if (this.pferd) this.absteigen(); Ton.play(this.T.roboter ? 'robotod' : 'schrei', this.pos); if (this.T.roboter) FX.funken(this.pos.clone().add(V3(0, 1.1, 0)), V3(0, 1, 0), 0xffb040, 26); }
@@ -5140,7 +5286,7 @@ const NETZ = {
   /* Ab jetzt rechne ich: aus Nachbildern werden Gegner mit derselben Nummer, Welle und Pause gelten weiter */
   uebernimm() {
     _gegnerNr = Math.max(_gegnerNr, ...G.gegner.map(g => g.nid)) + 100; this.kistenNr = Math.max(this.kistenNr, ...KISTEN.map(k => k.id || 0)); this.weltNr += 1000; this.weltT = this.ausT = 0; this.post = []; if (this.tal) return TAL.uebernimm(); if (this.schiff) return BORD.uebernimm(); if (this.heute) STADT.uebernimm(); if (this.stadt) return; if (this.gegen) { GEFECHT.uebernimm(); if (!this.wellen) return; } const alt = G.gegner.filter(g => g instanceof Nachbild && !g.tot), s = this.anzahl();
-    for (const g of alt) { const h = g.pferd, n = new Gegner(g.typ, g.pos.x, g.pos.z, { pal: g.pal, pferd: !!h, fi: g.fi, y: g.pos.y, jagd: 1, gruppe: 'welle', hpF: Wellen.hpF(Wellen.w, g.typ, s) }); n.nid = g.nid; n.hp = Math.max(1, n.maxHp * g.hp / g.maxHp); n.pos.copy(g.pos); n.yaw = g.yaw; n.markiert = g.markiert; if (h) { n.pferd.pos.copy(h.pos); n.pferd.yaw = h.yaw; n.pferd.v = h.v; h.weg = true; } g.weg = true; } aufraeumen();
+    for (const g of alt) { const h = g.pferd, n = new Gegner(g.typ, g.pos.x, g.pos.z, { pal: g.pal, look: g.look, pferd: !!h, fi: g.fi, y: g.pos.y, jagd: 1, gruppe: 'welle', hpF: Wellen.hpF(Wellen.w, g.typ, s) }); n.nid = g.nid; n.hp = Math.max(1, n.maxHp * g.hp / g.maxHp); n.pos.copy(g.pos); n.yaw = g.yaw; n.markiert = g.markiert; if (h) { n.pferd.pos.copy(h.pos); n.pferd.yaw = h.yaw; n.pferd.v = h.v; h.weg = true; } g.weg = true; } aufraeumen();
   },
   /* Ein anderer rechnet weiter: eigene Gegner und Kisten weg, sein Stand gilt */
   zumGast() { this.post = []; entferne(() => true); TAL.zumGast(); if (this.heute) STADT.zumGast(); kistenWeg(); this.weltNr = 0; Wellen.rest = 0; if (this.gast.get(this.wirt)) this.sende({ a: 'e', an: this.wirt, e: [[this.wirt, 'N']] }); },
@@ -5433,7 +5579,7 @@ const TAL = {
   /* ---------- Gastgeberwechsel ---------- */
   uebernimm() {
     const Z = NETZ.ziele(); for (const g of G.gegner.filter(g => g instanceof Nachbild && !g.tot)) {
-      const n = new Gegner(g.typ, g.pos.x, g.pos.z, { pal: g.pal, y: g.pos.y, camp: g.camp, fest: g.fest, gruppe: g.gruppe, pferd: !!g.pferd, fi: g.fi, hpF: g.chef ? 1.7 : 1, jagd: g.gruppe === 'zugraub' && !g.bord ? 1 : 0 }), L = ORTE[g.camp], h = g.pferd; n.chef = g.chef; if (h) { n.pferd.pos.copy(h.pos); n.pferd.yaw = h.yaw; n.pferd.v = h.v; h.weg = true; } if (g.bord) { const x = g.zugX, y = g.pos.y - GLEIS.y(g.pos.x), w = ZUGWACHEN.map(w => [Math.abs(w[4] - y) * 9 + Math.max(0, w[1] - x, x - w[2]) + Math.abs(w[3] + GLEIS.z - g.pos.z), w]).sort((a, b) => a[0] - b[0])[0][1]; n.bord = { x, a: w[1], b: w[2], z: w[3], h: w[4] }; } n.nid = g.nid; n.hp = Math.max(1, n.maxHp * g.hp / g.maxHp); n.pos.copy(g.pos); n.yaw = g.yaw; n.markiert = g.markiert;
+      const n = new Gegner(g.typ, g.pos.x, g.pos.z, { pal: g.pal, look: g.look, y: g.pos.y, camp: g.camp, fest: g.fest, gruppe: g.gruppe, pferd: !!g.pferd, fi: g.fi, hpF: g.chef ? 1.7 : 1, jagd: g.gruppe === 'zugraub' && !g.bord ? 1 : 0 }), L = ORTE[g.camp], h = g.pferd; n.chef = g.chef; if (h) { n.pferd.pos.copy(h.pos); n.pferd.yaw = h.yaw; n.pferd.v = h.v; h.weg = true; } if (g.bord) { const x = g.zugX, y = g.pos.y - GLEIS.y(g.pos.x), w = ZUGWACHEN.map(w => [Math.abs(w[4] - y) * 9 + Math.max(0, w[1] - x, x - w[2]) + Math.abs(w[3] + GLEIS.z - g.pos.z), w]).sort((a, b) => a[0] - b[0])[0][1]; n.bord = { x, a: w[1], b: w[2], z: w[3], h: w[4] }; } n.nid = g.nid; n.hp = Math.max(1, n.maxHp * g.hp / g.maxHp); n.pos.copy(g.pos); n.yaw = g.yaw; n.markiert = g.markiert;
       if (g.zust === 'kampf') { n.zust = 'kampf'; n.wach = 1; n.letzte = Z.slice().sort((a, b) => a.pos.distanceTo(g.pos) - b.pos.distanceTo(g.pos))[0].pos.clone(); if (L && !g.fest) n.heim.copy(pick(L.spawn)); } else n.heim.copy(g.pos); g.weg = true;
     }
     TALA.uebernimm(); KUTR.uebernimm(); _tierNr = Math.max(_tierNr, ...G.tiere.map(t => t.tid)) + 100; for (const t of G.tiere.filter(t => t instanceof Nachtier)) { t.weg = true; if (t.leer) continue; const n = new Tier(t.art, t.pos.x, t.pos.z); n.tid = t.tid; n.yaw = t.yaw; n.v = t.v; n.zust = t.zust; if (t.tot) Object.assign(n, { tot: true, tZeit: t.tZeit, hp: 0, v: 0 }); } this.fehl = this.mis = 0; aufraeumen();
@@ -6309,7 +6455,7 @@ const MAIN = {
   menuFenster() { UI.zeige('menu'); },
   modus(m) { /* in der Runde liegt man auch nach dem Schließen eines Fensters noch am Boden */ if (m === 'spiel' && NETZ.drin && P1.hp <= 0) m = 'tot'; const rad = G.modus === 'rad' && m === 'spiel'; G.modus = m; G.aktion = null; UI.zeige({ pause: 'pause', inventar: 'inventar', karte: 'kartenfenster', ende: 'todfenster', menu: 'menu', rad: 'waffenrad' }[m] || ''); TOUCH.los(); if (rad) { if (!TOUCH.an && !TEST && !document.pointerLockElement) this.fange(); /* gehaltene Tasten gelten weiter */ } else if (m === 'spiel' || m === 'tot') { if (TOUCH.an) { if (!TEST) TOUCH.voll(); } else if (!TEST) this.fange(); E.t = {}; E.links = E.rechts = false; } else if (m !== 'rad' && document.pointerLockElement) document.exitPointerLock(); },
   raeumen() { Auftrag.weg(); TALA.weg(); BORD.weg(); STADT.weg(); FORT.zeit = null; FORT.neuBei = null; FORT.nachricht = ''; P1.mg = false; P1.drohne = null; BOOT.weg(); BEGL.weg(); Zug.neu(); KUTSCHE.neu(); entferne(() => true); kistenWeg(); freundeWeg(); for (const t of [...G.tiere, ...G.pferde]) t.weg = true; aufraeumen(); for (const w of G.wuerfe) W.scene.remove(w.m); G.wuerfe = []; for (const b of G.braende) b.t = 0; P1.eigen = null; UI.dq = []; UI.dT = 0; $('dialog').className = ''; for (const n of G.npcs) n.reden = null; const m = P1.modell; m.fall = 0; m.tr = null; m.leib.rotation.set(0, 0, 0); m.leib.position.set(0, 0, 0); m.kopf.rotation.set(0, 0, 0); },
-  los(art, nr = 0) {
+  los(art, nr = 0) { BANDLOOK.rest();
     if (art !== 'netz' && (NETZ.ws || NETZ.an)) NETZ.trenne(); Ton.init(); this.raeumen(); G.art = art; const setz = (x, z, y) => { P1.pos.set(x, W.boden(x, z, W.hoehe(x, z)), z); P1.yaw = y; P1.pitch = 0; };
     if (art === 'weiter') { G.art = 'story'; P1.neu(); Mission.laden(); }
     else if (art === 'netz') NETZ.start();

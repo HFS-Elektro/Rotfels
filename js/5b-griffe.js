@@ -19,7 +19,7 @@ const KOENNEN = {
 
 const Griff = {
   kette: 0, zahl: 0,
-  TEXT: { griff: 'Lautlos ausschalten', sturz: 'Von oben zuschlagen', matt: 'Schachmatt: nächster Griff', reiter: 'Aus dem Sattel reißen', baer: 'Niederringen', tiefe: 'Aus dem Wasser packen' },
+  TEXT: { griff: 'Lautlos ausschalten', hinten: 'Von hinten packen', sturz: 'Von oben zuschlagen', matt: 'Schachmatt: nächster Griff', reiter: 'Aus dem Sattel reißen', baer: 'Niederringen', tiefe: 'Aus dem Wasser packen' },
   /* Wer ist gerade greifbar? Liefert { g, art } oder null */
   ziel() {
     const p = P1, K = p.koennen; if (NETZ.drin || p.hp <= 0 || p.pferd || p.boot || p.kutsche || p.griff || p.hieb > 0 || (Auftrag.akt && Auftrag.akt.fest)) return null; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let best = null, bd = 9; const nass = K.tiefe && SEE.nass(p);
@@ -28,7 +28,7 @@ const Griff = {
       if (nass && !ahnt && !g.pferd && d < 4 && Math.abs(dy) < 2.9) art = 'tiefe';
       else if (g.pferd) { if (K.reiter && d < 2.7 && Math.abs(dy) < 1.6) art = 'reiter'; }
       else if (dy > 1.6) { if (K.sturz && !ahnt && dy < 9 && d < 4.5) art = 'sturz'; }
-      else if (Math.abs(dy) < 1.3) { if (this.kette > 0 && K.matt) art = 'matt'; else if (d < 2.3) art = !ahnt ? 'griff' : K.baer && g.hp < g.maxHp * 0.5 ? 'baer' : null; }
+      else if (Math.abs(dy) < 1.3) { if (this.kette > 0 && K.matt) art = 'matt'; else if (d < 2.6) art = !ahnt ? 'griff' : g.wirr > 0 || g.ruecken(p) ? 'hinten' : K.baer && g.hp < g.maxHp * 0.5 ? 'baer' : null; }
       if (art && W.sicht(p.auge(), g.auge())) { best = { g, art }; bd = d; }
     } return best;
   },
@@ -57,7 +57,7 @@ const Griff = {
   },
   /* Karten im Inventarfenster */
   karten() {
-    let art = ''; return `<div class="breit whinweis"><b>${P1.punkte} ${P1.punkte === 1 ? 'Punkt' : 'Punkte'} frei</b><span>${NETZ.tal ? 'Punkte gibt es für befreite Lager.' : NETZ.schiff ? 'Punkte gibt es für jeden gewonnenen Kampf an Bord.' : NETZ.stadt ? 'Einen Punkt gibt es für jede zweite besiegte Bande.' : NETZ.gegen ? 'Einen Punkt gibt es, wenn du fünfmal jemanden erwischt hast' + (NETZ.wellen ? ', und nach jeder zweiten Welle.' : '.') : NETZ.drin ? 'Punkte gibt es nach jeder zweiten Welle.' : `Punkte gibt es für Missionen, befreite Lager und Nebenaufträge. Ahnungslose Gegner kannst du von Anfang an lautlos ausschalten: nah heran und ${TOUCH.an ? 'den Hinweis im Bild antippen' : 'E drücken'}.`}</span></div>` +
+    let art = ''; return STUFE.karte() + `<div class="breit whinweis"><b>${P1.punkte} ${P1.punkte === 1 ? 'Punkt' : 'Punkte'} frei</b><span>${NETZ.tal ? 'Punkte gibt es für befreite Lager.' : NETZ.schiff ? 'Punkte gibt es für jeden gewonnenen Kampf an Bord.' : NETZ.stadt ? 'Einen Punkt gibt es für jede zweite besiegte Bande.' : NETZ.gegen ? 'Einen Punkt gibt es, wenn du fünfmal jemanden erwischt hast' + (NETZ.wellen ? ', und nach jeder zweiten Welle.' : '.') : NETZ.drin ? 'Punkte gibt es nach jeder zweiten Welle.' : `Punkte gibt es für Missionen, befreite Lager und Nebenaufträge. Ahnungslose Gegner kannst du von Anfang an lautlos ausschalten: nah heran und ${TOUCH.an ? 'den Hinweis im Bild antippen' : 'E drücken'}. Auch im Kampf klappt es von hinten und bei jedem, den dein Begleiter gerade ablenkt. Wer dich entdeckt, ruft erst nach einem Augenblick Hilfe (gelbes Ausrufezeichen): Schalte ihn vorher leise aus, dann merken die anderen nichts.`}</span></div>` +
       Object.entries(KOENNEN).filter(([id, k]) => !NETZ.drin || (k.art !== 'Griffe' && id !== 'lupe')).map(([id, k]) => { const hat = P1.koennen[id], ok = !hat && P1.punkte >= k.preis, t = k.art !== art ? `<h3 class="breit">${(art = k.art)}</h3>` : ''; return t + `<div class="karte ${hat ? 'hat' : ok ? 'geht' : ''}"><h3>${k.name}</h3><p>${k.text}</p><div class="kosten"><span class="${hat || ok ? 'da' : 'fehlt'}">${k.preis} ${k.preis === 1 ? 'Punkt' : 'Punkte'}</span></div><button data-lern="${id}" ${ok ? '' : 'disabled'}>${hat ? 'Gelernt' : 'Lernen'}</button></div>`; }).join('');
   },
   lerne(id) { const k = Object.hasOwn(KOENNEN, id) && KOENNEN[id]; if (!k || P1.koennen[id] || P1.punkte < k.preis) return; P1.punkte -= k.preis; P1.koennen[id] = 1; Ton.play('erfolg'); Mission.speichern(Mission.pause > 0); }

@@ -4,8 +4,8 @@
    Zug, Uhrzeit. Am Brett und auf der Karte taucht ein Portal nie auf; verraten wird es nur durch Summen, Schimmern und einen Kompass, der zittert.
    Neues Portal: Eintrag hier (Ort, Farbe, baue, start) und die Schritte dazu, Vorbild ist das Raumschiff. */
 const PORTALE = {
-  raumschiff: { x: 291, z: -126, yaw: 1.7, farbe: 0x46c8ff, auftrag: 'portal_raumschiff', mitte: [-150, 300, -70], welt: () => SCHIFF, waffen: ['blaster', 'schwert'], tod: 'Das Schiff flickt dich wieder zusammen.' },
-  gegenwart: { x: 112, z: -116, yaw: -1.76, farbe: 0xffa23c, auftrag: 'portal_gegenwart', mitte: [0, 300, 0], welt: () => HEUTE, waffen: ['uzi', 'sniper'], tod: 'Ein Notarzt bringt dich wieder auf die Beine.' }
+  raumschiff: { stufe: 5, x: 291, z: -126, yaw: 1.7, farbe: 0x46c8ff, auftrag: 'portal_raumschiff', mitte: [-150, 300, -70], welt: () => SCHIFF, waffen: ['blaster', 'schwert'], tod: 'Das Schiff flickt dich wieder zusammen.' },
+  gegenwart: { stufe: 7, x: 112, z: -116, yaw: -1.76, farbe: 0xffa23c, auftrag: 'portal_gegenwart', mitte: [0, 300, 0], welt: () => HEUTE, waffen: ['uzi', 'sniper'], tod: 'Ein Notarzt bringt dich wieder auf die Beine.' }
 };
 
 /* Wirbelnde Fläche im Torbogen */
@@ -24,16 +24,19 @@ const PORTAL = {
       for (let i = 0; i < 15; i++) { const a = (i / 15) * Math.PI * 2 + 0.2; b.add(steinGeo(i + 3, 1), i % 3 ? 0x4a4248 : 0x5c5058, Math.cos(a) * 1.5, 1.35 + Math.sin(a) * 1.5, 0, a, r() * 3, a, 0.5, 0.42, 0.42); if (i % 2) l.add(new THREE.BoxGeometry(0.05, 0.17, 0.02), P.farbe, Math.cos(a) * 1.42, 1.35 + Math.sin(a) * 1.42, 0.33, 0, 0, a + 0.4); }
       for (const [x, z, s] of [[-2.3, -0.5, 0.9], [2.4, -0.3, 1.05], [-1.6, -1.3, 1.2], [1.4, -1.4, 1.3], [0, -1.7, 1.5], [-3, 0.6, 0.5], [3.1, 0.8, 0.45]]) b.add(steinGeo(Math.round(x * 7) + 50, 2), 0x8f4a30, x, s * 0.35, z, 0, x, 0, s);
       const s = portalScheibe(1.24, P.farbe); s.position.y = 1.35; g.add(b.mesh(M.rock), l.mesh(M.licht, false), s); W.scene.add(g); const c = Math.cos(P.yaw), q = Math.sin(P.yaw), w = (x, z) => [P.x + x * c + z * q, P.z - x * q + z * c];
-      for (const [x, z, R] of [[-2, -0.6, 1], [2, -0.6, 1], [0, -1.3, 1.1]]) W.cyl(...w(x, z), R, 3, y, 'stein'); const v = w(0, 1.5); P.pos = V3(P.x, y, P.z); P.davor = V3(v[0], W.hoehe(...v), v[1]); P.g = g; P.s = s; this.da.push(P); P.k = k;
+      P.cols = [[-2, -0.6, 1], [2, -0.6, 1], [0, -1.3, 1.1]].map(([x, z, R]) => W.cyl(...w(x, z), R, 3, y, 'stein')); P.frei = () => Auftrag.siege(P.auftrag) > 0 || P.waffen.some(q => P1.waffen[q]); this.da_(P, false); const v = w(0, 1.5); P.pos = V3(P.x, y, P.z); P.davor = V3(v[0], W.hoehe(...v), v[1]); P.g = g; P.s = s; this.da.push(P); P.k = k;
     }
   },
+  /* Vor dem nötigen Level gibt es das Portal nicht: kein Fels, kein Summen, kein Zittern im Kompass. Wer drüben schon etwas geholt hat, behält es und den Zugang */
+  offen(P) { return P.frei() || STUFE.wert() >= P.stufe; },
+  da_(P, an) { P.an = an; for (const c of P.cols) c.off = !an; },
   /* Wie stark stört das nächste Portal? 0..1, für Kompass und Ton */
-  nahe() { if (this.innen || G.art === 'wellen') return 0; let m = 0; for (const P of this.da) m = Math.max(m, 1 - P.pos.distanceTo(P1.pos) / 75); return clamp(m, 0, 1); },
+  nahe() { if (this.innen || G.art === 'wellen') return 0; let m = 0; for (const P of this.da) if (P.an) m = Math.max(m, 1 - P.pos.distanceTo(P1.pos) / 75); return clamp(m, 0, 1); },
   stoer() { const n = this.nahe(); return n ? (Math.sin(G.t * 9) + Math.sin(G.t * 23.7) * 0.6) * n * 0.45 : 0; },
   sperre() { return Auftrag.akt || Auftrag.warte ? 'Erst den laufenden Auftrag beenden' : G.gegner.some(g => !g.tot && g.zust === 'kampf') ? 'Erst die Banditen abschütteln' : ''; },
-  aktion(add) { if (G.art === 'wellen') return; for (const P of this.da) add(P.davor, 2.3, 'Durch das Portal gehen', () => { const s = this.sperre(); s ? UI.meldung(s) : this.rein(P); }); },
+  aktion(add) { if (G.art === 'wellen') return; for (const P of this.da) if (P.an) add(P.davor, 2.3, 'Durch das Portal gehen', () => { const s = this.sperre(); s ? UI.meldung(s) : this.rein(P); }); },
   update(dt) {
-    const an = G.art !== 'wellen'; for (const P of this.da) { const d = P.pos.distanceTo(P1.pos); P.g.visible = d < 230; P.s.visible = an; if (!an || d > 60) continue; if (Math.random() < dt * 14) { const a = rand(6.28); FX.p(P.pos.clone().add(V3(Math.cos(a) * 1.3, 1.35 + Math.sin(a) * 1.3, 0).applyAxisAngle(YA, P.yaw)), V3(rand(-0.4, 0.4), rand(0.1, 0.9), rand(-0.4, 0.4)), P.farbe, rand(0.03, 0.08), rand(0.6, 1.4), { a: 0.9, z: 0.4 }); } if ((this.ht -= dt) <= 0) { this.ht = 1.2; Ton.play('summ', P.pos); } }
+    const an = G.art !== 'wellen'; for (const P of this.da) { const d = P.pos.distanceTo(P1.pos); const da = an && this.offen(P); if (da !== P.an) this.da_(P, da); P.g.visible = da && d < 230; P.s.visible = da; if (!da || d > 60) continue; if (Math.random() < dt * 14) { const a = rand(6.28); FX.p(P.pos.clone().add(V3(Math.cos(a) * 1.3, 1.35 + Math.sin(a) * 1.3, 0).applyAxisAngle(YA, P.yaw)), V3(rand(-0.4, 0.4), rand(0.1, 0.9), rand(-0.4, 0.4)), P.farbe, rand(0.03, 0.08), rand(0.6, 1.4), { a: 0.9, z: 0.4 }); } if ((this.ht -= dt) <= 0) { this.ht = 1.2; Ton.play('summ', P.pos); } }
   },
   /* ---------- Hin und zurück ---------- */
   rein(P) {

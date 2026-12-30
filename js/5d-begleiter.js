@@ -3,9 +3,9 @@
    P1.zahm[art] = 1 heißt gezähmt, P1.mit ist der Begleiter, der gerade dabei ist. BEGL.da ist sein Körper in der Welt,
    BEGL.wild das noch scheue Tier einer Mission. Begleiter stehen nicht in G.tiere, man kann sie also nicht treffen. */
 const TIERART = {
-  kojote: { name: 'Kojote', seite: 'cowboy', modell: 'wolf', hp: 70, dmg: 30, biss: 1.15, wirr: 0.7, lauf: 10.5, sicht: 55, suche: 45, traegt: 1, ruhe: 45, scheu: 1, r: 0.19, ort: [-168, 78],
+  kojote: { name: 'Kojote', seite: 'cowboy', modell: 'wolf', hp: 70, dmg: 30, biss: 1.15, wirr: 0.7, lauf: 10.5, sicht: 55, suche: 45, traegt: 1, ruhe: 45, pause: 10, scheu: 1, r: 0.19, ort: [-168, 78],
     kurz: 'Schlau und flink, aber nicht der Stärkste.', kann: ['Beißt den Gegner, auf den du zielst, und lenkt ihn ab', 'Fängt Hasen und bringt sie dir', 'Ohne Ziel: holt dir eine Beute oder Heilkraut aus der Nähe'] },
-  wolf: { name: 'Wolf', seite: 'cowboy', modell: 'grauwolf', hp: 190, dmg: 65, biss: 1, wirr: 1.1, lauf: 12.5, sicht: 80, suche: 70, traegt: 3, ruhe: 25, scheu: 1.4, selbst: 24, r: 0.23, ort: [-262, -165],
+  wolf: { name: 'Wolf', seite: 'cowboy', modell: 'grauwolf', hp: 190, dmg: 65, biss: 1, wirr: 1.1, lauf: 12.5, sicht: 80, suche: 70, traegt: 3, ruhe: 25, pause: 14, schnauf: 7, scheu: 1.4, selbst: 24, r: 0.23, ort: [-262, -165],
     kurz: 'Stark und treu. Kämpft auch ohne Befehl an deiner Seite.', kann: ['Reißt Gegner nieder, auch Reiter vom Pferd', 'Greift im Kampf von selbst an und verteidigt dich gegen wilde Tiere', 'Jagt auch Hirsche', 'Ohne Ziel: holt bis zu drei Beutestücke auf einmal'] },
   falke: { name: 'Falke', seite: 'indianer', fliegt: 1, dmg: 0, wirr: 5, v: 21, sicht: 90, spaeh: 65, pause: 20, scheu: 1, hoch: 7, kreis: 9, ort: [-245, 182],
     kurz: 'Klein, schnell und lautlos. Dein Auge am Himmel.', kann: ['Ohne Ziel: späht im Umkreis von 65 Metern und markiert alle Gegner', 'Stößt auf den Gegner herab, auf den du zielst: Er sieht fünf Sekunden lang nichts, ohne Alarm', 'Fängt Hasen und bringt sie dir'] },
@@ -100,7 +100,7 @@ const BEGL = {
     if (T.fliegt) { b.tun = 'spaeht'; b.t = 0; b.liste = null; b.n = 0; Ton.play('falke', b.pos); UI.meldung(der + ' späht'); return; }
     this.suche(b);
   },
-  folge(b) { if (b.tun === 'stoss' || b.tun === 'spaeht') b.pause = this.A(b).pause; b.tun = b.last.length ? 'bringt' : 'folgt'; b.z = null; b.t = 0; b.steck = 0; },
+  folge(b) { const T = this.A(b); if (b.tun === 'stoss' || b.tun === 'spaeht') b.pause = T.pause; /* Kojote und Wolf müssen nur verschnaufen, wenn sie wirklich gebissen oder etwas geholt haben; nach einem Angriff aus eigenem Antrieb wartet der Wolf mit dem nächsten */ else if ((b.tun === 'greift' && b.biss_) || (b.tun === 'bringt' && !T.fliegt)) b.befohlen || b.tun === 'bringt' ? (b.pause = T.pause) : (b.schnauf = T.schnauf || 0); b.biss_ = false; b.tun = b.last.length ? 'bringt' : 'folgt'; b.z = null; b.t = 0; b.steck = 0; },
   /* Beute und Heilkraut in der Nähe */
   suche(b) {
     const T = this.A(b), L = [], nah = (q, wert) => { const d = q.distanceTo(P1.pos); if (d < T.suche && d > 3 && Math.abs(q.y - W.hoehe(q.x, q.z)) < 1.2) L.push([d + wert, q]); return L[L.length - 1]; }, dazu = (q, wert, da, nimm) => { const n = L.length; nah(q, wert); if (L.length > n) Object.assign(L[n], { da, nimm }); };
@@ -118,7 +118,7 @@ const BEGL = {
   /* ---------- jedes Bild ---------- */
   update(dt) {
     this.wildUpdate(dt); if (E.neu.KeyZ || E.neu.KeyY) this.befehl(); const mit = P1.mit && !(this.wild && this.wild.art === P1.mit) ? P1.mit : ''; if (this.da && this.da.art !== mit) { W.scene.remove(this.da.m.root); this.da = null; }
-    if (!mit) return; if (!this.da) { if ((this.ht = (this.ht || 0) - dt) < 0) { this.ht = 1; this.hole(); } return; } const b = this.da; b.t += b.tun === 'ruht' ? -dt : dt; b.pause = Math.max(0, b.pause - dt); b.biss -= dt; if (b.z && b.tun !== 'bringt' && (b.z.weg || (b.z.tot && b.tun !== 'greift'))) this.folge(b); this.A(b).fliegt ? this.flieg(b, dt) : this.lauf(b, dt);
+    if (!mit) return; if (!this.da) { if ((this.ht = (this.ht || 0) - dt) < 0) { this.ht = 1; this.hole(); } return; } const b = this.da; b.t += b.tun === 'ruht' ? -dt : dt; b.pause = Math.max(0, b.pause - dt); b.schnauf = Math.max(0, (b.schnauf || 0) - dt); b.biss -= dt; if (b.z && b.tun !== 'bringt' && (b.z.weg || (b.z.tot && b.tun !== 'greift'))) this.folge(b); this.A(b).fliegt ? this.flieg(b, dt) : this.lauf(b, dt);
   },
 
   /* ---------- am Boden ---------- */
@@ -133,7 +133,7 @@ const BEGL = {
     if (b.tun === 'folgt') {
       b.hp = Math.min(T.hp, b.hp + dt * 4); if ((d > 62 || (b.steck > 3.5 && d > 14)) && !oben) { const q = this.hinter(d > 62 ? 20 : 9); if (q) { b.pos.copy(q); b.steck = 0; b.v = 4; } }
       const s = Math.sin(P1.yaw), c = Math.cos(P1.yaw), zur = P1.pferd ? 4.5 : 1.3 + Math.min(2, P1.tempo * 0.3), x = p.x + c * 2 + s * zur, z = p.z - s * 2 + c * zur, e = dist2d(x, z, b.pos.x, b.pos.z); b.an = e > (b.an ? 0.7 : 2.4); const schleich = P1.duck && e < 9; const wart = W.hoehe(p.x, p.z) < WASSER - 0.1 && W.hoehe(b.pos.x, b.pos.z) > WASSER - 0.4 && [1.2, 1.2 + b.v * 0.45].some(l => W.hoehe(b.pos.x + ((x - b.pos.x) / (e || 1)) * l, b.pos.z + ((z - b.pos.z) / (e || 1)) * l) < WASSER); /* ist der Spieler im Wasser, bleibt er am Ufer und kommt nach, sobald drüben jemand steht */ this.geh(b, dt, x, z, b.an && !wart && !(oben && d > 40) ? clamp(e * 1.6, 1.2, P1.pferd ? 18 : schleich ? 3 : T.lauf) : 0);
-      if (T.selbst && (b.denk = (b.denk || 0) - dt) < 0) { b.denk = 0.4; if (!oben && !(Auftrag.akt && Auftrag.akt.fest)) { let best = null, bd = T.selbst; for (const g of [...G.gegner, ...G.tiere]) if (!g.tot && !g.duell && !g.bord && !FORT.trennt(b.pos, g.pos) && (g instanceof Gegner ? g.zust === 'kampf' && !g.fest : g.art === 'wolf' && g.zust === 'jagd')) { const q = g.pos.distanceTo(p); if (q < bd && Math.abs(g.pos.y - p.y) < 5) { bd = q; best = g; } } if (best) { b.z = best; b.tun = 'greift'; b.t = 0; b.befohlen = false; } } }
+      if (T.selbst && !(b.schnauf > 0) && !(b.pause > 0) && (b.denk = (b.denk || 0) - dt) < 0) { b.denk = 0.4; if (!oben && !(Auftrag.akt && Auftrag.akt.fest)) { let best = null, bd = T.selbst; for (const g of [...G.gegner, ...G.tiere]) if (!g.tot && !g.duell && !g.bord && !FORT.trennt(b.pos, g.pos) && (g instanceof Gegner ? g.zust === 'kampf' && !g.fest : g.art === 'wolf' && g.zust === 'jagd')) { const q = g.pos.distanceTo(p); if (q < bd && Math.abs(g.pos.y - p.y) < 5) { bd = q; best = g; } } if (best) { b.z = best; b.tun = 'greift'; b.t = 0; b.befohlen = false; } } }
     } else if (b.tun === 'greift') {
       const z = b.z; if (!z || z.weg) return this.folge(b); if (z.tot) { if (z instanceof Tier) return this.erlegt(b, z); return this.folge(b); } const e = dist2d(z.pos.x, z.pos.z, b.pos.x, b.pos.z), dy = Math.abs(z.pos.y - b.pos.y); this.geh(b, dt, z.pos.x, z.pos.z, e > 1.25 ? T.lauf + (z.pferd ? 1.5 : 0) : 0);
       if (e < 2 && dy < 2 && b.biss <= 0 && !FORT.trennt(b.pos, z.pos)) this.beiss(b, z, T); else if (b.t > 15 || FORT.trennt(b.pos, z.pos) || (e < 4 && dy > 2.4 && b.t > 2) || d > 110) { if (b.befohlen) UI.meldung(`Da kommt ${b.art === 'wolf' ? 'der Wolf' : 'der Kojote'} nicht hin`); this.folge(b); }
@@ -143,7 +143,7 @@ const BEGL = {
     this.zeig(b, dt);
   },
   beiss(b, z, T) {
-    b.biss = T.biss; b.t = Math.min(b.t, 9); this.getan.biss++; Ton.play('knurr', b.pos); const r = V3().subVectors(z.pos, b.pos).setY(0).normalize(); FX.blut(z.pos.clone().add(V3(0, 0.8, 0)), r); if (!(z instanceof Gegner)) return z.schaden(T.dmg, r);
+    b.biss = T.biss; b.biss_ = true; b.t = Math.min(b.t, 9); this.getan.biss++; Ton.play('knurr', b.pos); const r = V3().subVectors(z.pos, b.pos).setY(0).normalize(); FX.blut(z.pos.clone().add(V3(0, 0.8, 0)), r); if (!(z instanceof Gegner)) return z.schaden(T.dmg, r);
     const kampf = z.zust === 'kampf'; if (z.pferd && T.dmg > 60 && !z.boss) z.absteigen(); z.schaden(T.dmg * (z.boss ? 0.5 : 1), r, { leise: true }); if (z.tot) return; z.wirr = Math.max(z.wirr || 0, z.boss ? 0.2 : T.wirr);
     /* wer nicht fällt, schlägt zurück */ if (kampf) { b.hp -= rand(5, 13); if (b.hp <= 0) { b.tun = 'ruht'; b.t = T.ruhe; b.z = null; b.last = []; FX.staub(b.pos, V3(0, 1, 0), 8); UI.meldung(`${nominativ(b.art)} ist verletzt und zieht sich zurück`); } }
   },
