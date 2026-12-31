@@ -48,9 +48,10 @@ const FORT = {
   get S() { return P1.fort ? FORTE.find(S => S.k === P1.fort.ort) : null; },
   p(x, y, z, S = this.S) { const c = Math.cos(S.rot), s = Math.sin(S.rot); return V3(S.x + x * c + z * s, S.h + y, S.z - x * s + z * c); },
   lok(x, z, S = this.S) { const c = Math.cos(S.rot), s = Math.sin(S.rot), a = x - S.x, b = z - S.z; return [a * c - b * s, a * s + b * c]; },
-  drin(x, z) { const [a, b] = this.lok(x, z); return Math.abs(a) < 17 && Math.abs(b) < 15; },
+  /* ohne Fort immer false: beim Wechsel des Spielstands steht für ein Bild noch das alte Tor (torCol) */
+  drin(x, z) { if (!this.S) return false; const [a, b] = this.lok(x, z); return Math.abs(a) < 17 && Math.abs(b) < 15; },
   /* auf oder in der Palisade */
-  wand(x, z) { const [a, b] = this.lok(x, z), i = Math.abs(a), k = Math.abs(b); return i < 18.2 && k < 16.2 && (i > 15 || k > 13); },
+  wand(x, z) { if (!this.S) return false; const [a, b] = this.lok(x, z), i = Math.abs(a), k = Math.abs(b); return i < 18.2 && k < 16.2 && (i > 15 || k > 13); },
   weit() { const S = this.S; return S ? dist2d(P1.pos.x, P1.pos.z, S.x, S.z) : 1e9; },
   /* Teil steht und ist heil */
   an(t) { return !!(P1.fort && P1.fort.teile[t] === 1); },
@@ -156,7 +157,7 @@ const FORT = {
   /* steht das geschlossene Tor zwischen den beiden? */
   trennt(p, q) { return !!this.torCol && !this.tor.auf && this.drin(p.x, p.z) !== this.drin(q.x, q.z); },
   lenk(g, x, z) {
-    if (!this.torCol) return null; const S = this.S, [ax, az] = this.lok(g.pos.x, g.pos.z), [bx, bz] = this.lok(x, z), inn = (a, b) => Math.abs(a) < 16.9 && Math.abs(b) < 14.9, drin = inn(ax, az), hin = inn(bx, bz); if (drin === hin) return null; const w = (a, b) => { const p = this.p(a, 0, b, S); return [p.x, p.z]; };
+    if (!this.torCol || !this.S) return null; const S = this.S, [ax, az] = this.lok(g.pos.x, g.pos.z), [bx, bz] = this.lok(x, z), inn = (a, b) => Math.abs(a) < 16.9 && Math.abs(b) < 14.9, drin = inn(ax, az), hin = inn(bx, bz); if (drin === hin) return null; const w = (a, b) => { const p = this.p(a, 0, b, S); return [p.x, p.z]; };
     if (drin) return Math.abs(ax) < 1.7 && az > 10 ? w(0, 19) : w(0, 12.4); /* hinaus durch das offene Tor */
     if (!this.tor.auf && g.sieht && !g.sturm) { const d = Math.hypot(ax, az) || 1, k = clamp(d, 24, 36) / d; return w(ax * k, az * k); }
     if (az < 15.3) { const s = Math.sign(ax) || 1; return Math.abs(ax) < 19 ? w(s * 20.5, az) : w(s * 20.5, 19.5); }

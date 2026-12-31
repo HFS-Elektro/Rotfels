@@ -2938,7 +2938,7 @@ const BEGL = {
   bring(b) { for (const f of b.last) f(); b.last = []; this.getan.holt++; this.folge(b); },
   /* Erlegtes Wild: Hasen bringt er mit, Größeres bleibt für dich liegen */
   erlegt(b, t) {
-    if (t.art === 'hase') { t.leer = true; b.last.push(() => { P1.stat.haeute++; P1.stat.hase = (P1.stat.hase || 0) + 1; UI.meldung(nominativ(b.art) + ' bringt: ' + Object.entries(t.d.beute).map(([k, n]) => { P1.gib(k, n); return n + ' ' + DING[k][0]; }).join(', ')); }); b.pause = this.A(b).pause || 0; b.tun = 'bringt'; b.z = null; b.t = 0; } else { UI.meldung(`${nominativ(b.art)} hat einen ${t.d.name === 'Kojote' ? 'Kojoten' : 'Hirsch'} erlegt`); this.folge(b); }
+    if (t.art === 'hase') { t.leer = true; b.last.push(() => { P1.stat.haeute++; P1.stat.hase = (P1.stat.hase || 0) + 1; UI.meldung(nominativ(b.art) + ' bringt: ' + Object.entries(t.d.beute).map(([k, n]) => { P1.gib(k, n); return n + ' ' + DING[k][0]; }).join(', ')); }); b.pause = this.A(b).pause || 0; b.tun = 'bringt'; b.z = null; b.t = 0; } else { UI.meldung(`${nominativ(b.art)} hat einen ${t.d.name === 'Kojote' ? 'Kojoten' : t.d.name} erlegt`); this.folge(b); }
   },
 
   /* ---------- jedes Bild ---------- */
@@ -2959,7 +2959,7 @@ const BEGL = {
     if (b.tun === 'folgt') {
       b.hp = Math.min(T.hp, b.hp + dt * 4); if ((d > 62 || (b.steck > 3.5 && d > 14)) && !oben) { const q = this.hinter(d > 62 ? 20 : 9); if (q) { b.pos.copy(q); b.steck = 0; b.v = 4; } }
       const s = Math.sin(P1.yaw), c = Math.cos(P1.yaw), zur = P1.pferd ? 4.5 : 1.3 + Math.min(2, P1.tempo * 0.3), x = p.x + c * 2 + s * zur, z = p.z - s * 2 + c * zur, e = dist2d(x, z, b.pos.x, b.pos.z); b.an = e > (b.an ? 0.7 : 2.4); const schleich = P1.duck && e < 9; const wart = W.hoehe(p.x, p.z) < WASSER - 0.1 && W.hoehe(b.pos.x, b.pos.z) > WASSER - 0.4 && [1.2, 1.2 + b.v * 0.45].some(l => W.hoehe(b.pos.x + ((x - b.pos.x) / (e || 1)) * l, b.pos.z + ((z - b.pos.z) / (e || 1)) * l) < WASSER); /* ist der Spieler im Wasser, bleibt er am Ufer und kommt nach, sobald drüben jemand steht */ this.geh(b, dt, x, z, b.an && !wart && !(oben && d > 40) ? clamp(e * 1.6, 1.2, P1.pferd ? 18 : schleich ? 3 : T.lauf) : 0);
-      if (T.selbst && !(b.schnauf > 0) && !(b.pause > 0) && (b.denk = (b.denk || 0) - dt) < 0) { b.denk = 0.4; if (!oben && !(Auftrag.akt && Auftrag.akt.fest)) { let best = null, bd = T.selbst; for (const g of [...G.gegner, ...G.tiere]) if (!g.tot && !g.duell && !g.bord && !FORT.trennt(b.pos, g.pos) && (g instanceof Gegner ? g.zust === 'kampf' && !g.fest : g.art === 'wolf' && g.zust === 'jagd')) { const q = g.pos.distanceTo(p); if (q < bd && Math.abs(g.pos.y - p.y) < 5) { bd = q; best = g; } } if (best) { b.z = best; b.tun = 'greift'; b.t = 0; b.befohlen = false; } } }
+      if ((T.selbst || G.tiere.some(t => t.herr)) && !(b.schnauf > 0) && !(b.pause > 0) && (b.denk = (b.denk || 0) - dt) < 0) { b.denk = 0.4; if (!oben && !(Auftrag.akt && Auftrag.akt.fest)) { let best = null, bd = T.selbst || 18; /* der Kojote stellt sich von selbst nur Tieren der Banditen */ for (const g of [...G.gegner, ...G.tiere]) if (!g.tot && (T.selbst || g.herr) && !g.duell && !g.bord && !FORT.trennt(b.pos, g.pos) && (g instanceof Gegner ? g.zust === 'kampf' && !g.fest : g.art === 'wolf' && g.zust === 'jagd')) { const q = g.pos.distanceTo(p); if (q < bd && Math.abs(g.pos.y - p.y) < 5) { bd = q; best = g; } } if (best) { b.z = best; b.tun = 'greift'; b.t = 0; b.befohlen = false; } } }
     } else if (b.tun === 'greift') {
       const z = b.z; if (!z || z.weg) return this.folge(b); if (z.tot) { if (z instanceof Tier) return this.erlegt(b, z); return this.folge(b); } const e = dist2d(z.pos.x, z.pos.z, b.pos.x, b.pos.z), dy = Math.abs(z.pos.y - b.pos.y); this.geh(b, dt, z.pos.x, z.pos.z, e > 1.25 ? T.lauf + (z.pferd ? 1.5 : 0) : 0);
       if (e < 2 && dy < 2 && b.biss <= 0 && !FORT.trennt(b.pos, z.pos)) this.beiss(b, z, T); else if (b.t > 15 || FORT.trennt(b.pos, z.pos) || (e < 4 && dy > 2.4 && b.t > 2) || d > 110) { if (b.befohlen) UI.meldung(`Da kommt ${b.art === 'wolf' ? 'der Wolf' : 'der Kojote'} nicht hin`); this.folge(b); }
@@ -2971,8 +2971,9 @@ const BEGL = {
   beiss(b, z, T) {
     b.biss = T.biss; b.biss_ = true; b.t = Math.min(b.t, 9); this.getan.biss++; Ton.play('knurr', b.pos); const r = V3().subVectors(z.pos, b.pos).setY(0).normalize(); FX.blut(z.pos.clone().add(V3(0, 0.8, 0)), r); if (!(z instanceof Gegner)) return z.schaden(T.dmg, r);
     const kampf = z.zust === 'kampf'; if (z.pferd && T.dmg > 60 && !z.boss) z.absteigen(); z.schaden(T.dmg * (z.boss ? 0.5 : 1), r, { leise: true }); if (z.tot) return; z.wirr = Math.max(z.wirr || 0, z.boss ? 0.2 : T.wirr);
-    /* wer nicht fällt, schlägt zurück */ if (kampf) { b.hp -= rand(5, 13); if (b.hp <= 0) { b.tun = 'ruht'; b.t = T.ruhe; b.z = null; b.last = []; FX.staub(b.pos, V3(0, 1, 0), 8); UI.meldung(`${nominativ(b.art)} ist verletzt und zieht sich zurück`); } }
+    /* wer nicht fällt, schlägt zurück */ if (kampf) { this.verletzt(b, rand(5, 13)); }
   },
+  verletzt(b, n) { b.hp -= n; if (b.hp <= 0) { b.tun = 'ruht'; b.t = this.A(b).ruhe; b.z = null; b.last = []; FX.staub(b.pos, V3(0, 1, 0), 8); UI.meldung(`${nominativ(b.art)} ist verletzt und zieht sich zurück`); } },
   zeig(b, dt) { const m = b.m; m.root.position.copy(b.pos); m.root.rotation.y = b.yaw; m.pose(dt, b.v, {}); this.tuchSitz(m); },
 
   /* ---------- in der Luft ---------- */
@@ -3301,10 +3302,62 @@ const STUFE = {
 
 </script><script>
 'use strict';
+/* Hundeführer: Banditen mit abgerichtetem Kojoten oder Wolf, nur in der Geschichte und erst, wenn der Spieler selbst ein Tier gezähmt hat.
+   Das Tier (Hetzer) steht in G.tiere, hat dort art 'wolf' und das Feld herr = sein Führer. Es wittert rundum, greift mit dem Führer an,
+   lässt sich mit einem Köder ablenken und läuft weg, wenn der Führer fällt. Gelbes Halstuch, das eigene Tier trägt ein rotes. */
+const HUND = {
+  ART: { kojote: { name: 'Kojote', modell: 'wolf', hp: 75, dmg: 11, lauf: 8.6, nase: 15 }, wolf: { name: 'Wolf', modell: 'grauwolf', hp: 130, dmg: 17, lauf: 9.4, nase: 19 } },
+  LAGER: 0.7, TRUPP: 0.35, sagt: {}, geo: null,
+  /* welche Tiere die Banditen haben: das erste gezähmte bringt Kojoten, das zweite dazu Wölfe */
+  arten() { if (!STUFE.gilt()) return []; const z = P1.zahm || {}, L = []; if (z.kojote || z.falke || z.wolf || z.adler) L.push('kojote'); if (z.wolf || z.adler) L.push('wolf'); return L; },
+  /* höchstens einer je Trupp oder Lager bekommt ein Tier */
+  dazu(L, chance) {
+    const A = this.arten(); if (!A.length || Math.random() > chance) return null; const K = L.filter(g => !g.tot && !g.pferd && !g.fest && !g.boss && ['revolver', 'gewehr', 'flinte'].includes(g.typ) && !['kopf', 'fort', 'welle', 'test'].includes(g.gruppe)); if (L.length < 2 || !K.length) return null;
+    return new Hetzer(A.length > 1 && Math.random() < 0.6 ? 'wolf' : 'kojote', pick(K));
+  },
+  tuch() { const m = tuch(); if (!this.geo) { this.geo = m.geometry.clone(); const c = this.geo.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, 0.8, 0.5, 0.03); } m.geometry = this.geo; return m; }
+};
+class Hetzer extends Tier {
+  constructor(art, herr) {
+    const q = freiePos(herr.pos.x, herr.pos.z, 2.5); super('wolf', q.x, q.z); const A = HUND.ART[art]; this.hetz = art; this.herr = herr; this.d = { ...WILD.wolf, name: A.name, lauf: A.lauf }; this.hp = A.hp * STUFE.zaeh(); this.witter = 0; this.seite = Math.random() < 0.5 ? 1 : -1;
+    if (A.modell !== 'wolf') { W.scene.remove(this.modell.root); this.modell = new Vierbeiner(A.modell); W.scene.add(this.modell.root); } this.modell.tuch = HUND.tuch(); this.modell.leib.add(this.modell.tuch); this.yaw = herr.yaw; this.pose(0.016);
+  }
+  pose(dt) { super.pose(dt); BEGL.tuchSitz(this.modell); }
+  schaden(d, dir, o = {}) {
+    if (this.tot) return; const h = this.herr; if (o.leise && this.zust === 'ruhe') d *= 3; super.schaden(d, dir, o); if (h.tot || h.zust === 'kampf') { if (!this.tot && h.tot) this.zust = 'flucht'; return; }
+    if (!this.tot) return h.alarm(P1.pos); if (h.pos.distanceTo(this.pos) < 14) { h.zust = 'suche'; h.letzte = this.pos.clone(); h.wach = Math.max(h.wach, 0.6); h.t = 9; }
+  }
+  /* zu einem Punkt laufen, um Hindernisse herum; false = Wasser dazwischen */
+  lauf(dt, x, z, v) { const q = FORT.lenk(this, x, z); if (q) [x, z] = q; const w = Math.atan2(-(x - this.pos.x), -(z - this.pos.z)); if (v > 0 && this.nass(w, 1.6)) { this.v = 0; this.yaw = dampAngle(this.yaw, w, 7, dt); return false; } this.um = (this.um || 0) - dt; if (!this.geh(dt, this.um > 0 ? this.fw : w, v) && v > 0 && !(this.um > 0)) this.um = 0.6; return true; }
+  update(dt) {
+    const h = this.herr, p = P1, A = HUND.ART[this.hetz], d = this.pos.distanceTo(p.pos); this.modell.root.visible = d < 190; if (d > 240 || (h.weg && !h.tot)) { this.weg = true; return; }
+    if (this.tot) { this.tZeit += dt; this.pose(dt); if (this.leer || this.tZeit > 150) this.weg = true; return; }
+    if (d < 45 && !HUND.sagt[this.hetz] && !h.tot && W.sicht(p.auge(), this.pos.clone().add(V3(0, 0.5, 0)))) { HUND.sagt[this.hetz] = true; UI.meldung(`Ein Bandit mit abgerichtetem ${this.hetz === 'wolf' ? 'Wolf' : 'Kojoten'}! Er wittert dich auch von hinten, ein Köder lenkt ihn ab`); }
+    this.beiss = (this.beiss || 0) - dt; const k = !h.tot && G.wuerfe.find(w => w.art === 'koeder' && w.liegt && w.pos.distanceTo(this.pos) < 40);
+    if (h.tot) { /* ohne Führer läuft er davon */
+      if (!this.frei) { this.frei = true; this.zust = 'flucht'; this.fw = Math.atan2(this.pos.x - p.pos.x, this.pos.z - p.pos.z) + Math.PI; Ton.play('knurr', this.pos); if (d < 50) UI.meldung(`Ohne seinen Führer läuft der ${A.name} davon`); }
+      this.geh(dt, this.fw, A.lauf); this.t = 1; this.fz = (this.fz || 0) + dt; if (d > 75 || (this.fz > 15 && d > 40) || this.fz > 40) this.weg = true;
+    } else if (k && (this.kt = (this.kt || 0) + dt) < 14) { this.zust = 'ruhe'; this.witter = 0; const e = this.pos.distanceTo(k.pos); this.lauf(dt, k.pos.x, k.pos.z, e > 1.2 ? A.lauf * 0.8 : 0);
+    } else if (h.zust === 'kampf' && p.hp > 0 && d < 75 && !p.getaucht && !(this.satt > 0)) {
+      if (this.zust !== 'jagd') Ton.play('knurr', this.pos); this.zust = 'jagd'; const b = BEGL.da, gegen = b && b.z === this && b.tun === 'greift' && b.pos.distanceTo(this.pos) < 6, Z = gegen ? b.pos : p.pos, e = this.pos.distanceTo(Z);
+      if (this.beiss > 0.45 && !gegen) { /* nach dem Biss kurz zur Seite */ const w = Math.atan2(this.pos.x - Z.x, this.pos.z - Z.z) + this.seite * 0.8; this.lauf(dt, Z.x + Math.sin(w) * 5, Z.z + Math.cos(w) * 5, A.lauf * 0.6); }
+      else if (!this.lauf(dt, Z.x, Z.z, e > 1.5 ? A.lauf : 0)) { if ((this.amUfer = (this.amUfer || 0) + dt) > 7) { this.amUfer = 0; this.satt = 15; } }
+      if (e < 2.1 && this.beiss <= 0 && !FORT.trennt(this.pos, Z)) { this.beiss = 1.5; this.seite *= -1; Ton.play('knurr', this.pos); gegen ? BEGL.verletzt(b, A.dmg) : p.schaden(A.dmg, this.pos); }
+    } else {
+      this.satt = (this.satt || 0) - dt; this.zust = 'ruhe'; const c = Math.cos(h.yaw), s = Math.sin(h.yaw), x = h.pos.x + c * 1.3 * this.seite + s * 0.8, z = h.pos.z - s * 1.3 * this.seite + c * 0.8, e = dist2d(x, z, this.pos.x, this.pos.z); this.an = e > (this.an ? 0.5 : 1.6); this.lauf(dt, x, z, this.an ? clamp(e * 1.5, 1.2, A.lauf) : 0);
+      /* Witterung: rundum, auch ohne Sicht; Ducken, weiche Stiefel und Wasser helfen */
+      const R = A.nase * (p.duck ? 0.5 : 1) * (p.up.stiefel ? 0.8 : 1) * (p.duck && p.koennen.leise ? 0.8 : 1) * (SEE.nass(p) ? 0.6 : 1); if (p.hp > 0 && !p.getaucht && !p.griff && !(h.wirr > 0) && h.zust !== 'kampf' && d < R) { const a = this.witter; this.witter += dt * (0.25 + 0.6 * (1 - d / R)); if (a < 0.4 && this.witter >= 0.4) { Ton.play('knurr', this.pos); if (h.zust === 'wache') { h.zust = 'suche'; h.letzte = p.pos.clone(); h.wach = Math.max(h.wach, 0.5); h.t = 7; } } if (this.witter >= 1) { this.witter = 0; h.alarm(p.pos); } } else this.witter = Math.max(0, this.witter - dt * 0.15);
+    }
+    this.pos.y = damp(this.pos.y, W.boden(this.pos.x, this.pos.z, this.pos.y), 16, dt); this.pose(dt);
+  }
+}
+
+</script><script>
+'use strict';
 /* Geschichte, Lager, Überlebensmodus, Speichern */
 
 function freiePos(x, z, r = 12) { for (let i = 0; i < 40; i++) { const a = rand(6.28), d = rand(r) * (1 + i / 20), p = V3(x + Math.cos(a) * d, 0, z + Math.sin(a) * d); if (Math.hypot(p.x, p.z) > 355 || W.hoehe(p.x, p.z) < 0 || W.normale(p.x, p.z).y < 0.86) continue; p.y = W.hoehe(p.x, p.z); const q = p.clone(); if (!W.schieben(q, 0.8)) return p; } return V3(x, W.hoehe(x, z), z); }
-function trupp(typen, x, z, o = {}, r = 9) { return typen.map(t => { t = STUFE.typ(t, o); const pf = t.startsWith('r:'), p = freiePos(x, z, r), g = new Gegner(pf ? t.slice(2) : t, p.x, p.z, { ...o, pferd: pf }); return g; }); }
+function trupp(typen, x, z, o = {}, r = 9) { const L = typen.map(t => { t = STUFE.typ(t, o); const pf = t.startsWith('r:'), p = freiePos(x, z, r), g = new Gegner(pf ? t.slice(2) : t, p.x, p.z, { ...o, pferd: pf }); return g; }); HUND.dazu(L, HUND.TRUPP); return L; }
 const lebt = gr => G.gegner.filter(g => g.gruppe === gr && !g.tot).length;
 const LAGERTRUPP = { kojote: ['revolver', 'revolver', 'gewehr', 'revolver', 'flinte'], geier: ['revolver', 'gewehr', 'gewehr', 'flinte', 'flinte', 'revolver', 'revolver'], fluss: ['gewehr', 'gewehr', 'revolver', 'flinte', 'revolver', 'gewehr', 'flinte', 'revolver'], mine: ['gewehr', 'revolver', 'flinte', 'gewehr', 'revolver', 'gewehr', 'flinte'] };
 const ortPos = k => V3(ORTE[k].x, ORTE[k].h, ORTE[k].z);
@@ -3573,7 +3626,7 @@ const Mission = {
   ziel() { if (G.art === 'netz') return NETZ.tal ? TAL.ziel() : NETZ.schiff ? BORD.ziel() : NETZ.stadt ? STADT.ziel() : null; const s = this.s; if (G.art === 'wellen') return null; if (Auftrag.akt) return Auftrag.ziel(); if (s && s.ziel) return s.ziel(); if (s) return null; const L = ['kojote', 'geier', 'fluss'].filter(k => !ORTE[k].befreit).map(ortPos).sort((a, b) => a.distanceTo(P1.pos) - b.distanceTo(P1.pos)); return this.pause > 0 ? null : L[0] || null; },
   lager() {
     for (const k of ['kojote', 'geier', 'fluss', 'mine']) { const L = ORTE[k], d = dist2d(P1.pos.x, P1.pos.z, L.x, L.z); if (L.befreit || (k === 'mine' && !(this.m && this.m.mine))) continue;
-      if (!L.da && d < 165) { L.da = true; [...LAGERTRUPP[k], ...STUFE.mehr()].forEach((t, i) => { const p = L.spawn[i % L.spawn.length].clone(); if (i >= L.spawn.length) { p.x += rand(-2, 2); p.z += rand(-2, 2); } W.schieben(p, 0.5); const g = new Gegner(t, p.x, p.z, { camp: k }); W.schieben(g.pos, 0.4); g.heim.copy(g.pos); }); if (L.turm) new Gegner('scharf', L.turm.x, L.turm.z, { camp: k, fest: true, y: L.turm.y }); }
+      if (!L.da && d < 165) { L.da = true; [...LAGERTRUPP[k], ...STUFE.mehr()].forEach((t, i) => { const p = L.spawn[i % L.spawn.length].clone(); if (i >= L.spawn.length) { p.x += rand(-2, 2); p.z += rand(-2, 2); } W.schieben(p, 0.5); const g = new Gegner(t, p.x, p.z, { camp: k }); W.schieben(g.pos, 0.4); g.heim.copy(g.pos); }); if (L.turm) new Gegner('scharf', L.turm.x, L.turm.z, { camp: k, fest: true, y: L.turm.y }); HUND.dazu(G.gegner.filter(g => g.camp === k), HUND.LAGER); }
       else if (L.da && d > 235) { entferne(g => g.camp === k); L.da = false; } else if (L.da && !G.gegner.some(g => g.camp === k && !g.tot)) { L.befreit = true; STUFE.lager(['kojote', 'geier', 'fluss', 'mine'].indexOf(k)); if (L.fahne) L.fahne.material.color.set(0x2c5a9a); P1.geld += 30; P1.punkt(); Ton.play('erfolg'); UI.gross('Lager befreit', L.name + ' · +30 $'); this.speichern(); } }
   },
   nochmal() { if (PORTAL.innen) return PORTAL.nochmal(); Auftrag.weg(); entferne(() => true); kistenWeg(); freundeWeg(); for (const w of G.wuerfe) W.scene.remove(w.m); G.wuerfe = []; for (const k of ['kojote', 'geier', 'fluss', 'mine']) if (!ORTE[k].befreit) { ORTE[k].da = false; for (const b of G.pulver) if (dist2d(b.pos.x, b.pos.z, ORTE[k].x, ORTE[k].z) < ORTE[k].r) { b.weg = false; b.mesh.visible = true; b.col.off = false; } } const c = FORT.zurueck() || this.cp || { x: ORTE.start.x + 6, z: ORTE.start.z, yaw: 0 }; P1.reset(); P1.hp = 100; P1.modell.fall = 0; P1.modell.leib.rotation.set(0, 0, 0); P1.modell.leib.position.set(0, 0, 0); P1.modell.kopf.rotation.set(0, 0, 0); P1.modell.tr = null; P1.pos.set(c.x, 0, c.z); P1.pos.y = W.boden(c.x, c.z, W.hoehe(c.x, c.z) + 1); P1.yaw = c.yaw; P1.verband = Math.max(2, P1.verband); P1.gibMun('rev', Math.max(0, 24 - P1.mun.rev)); if (P1.waffen.gewehr) P1.gibMun('gew', Math.max(0, 24 - P1.mun.gew)); pferdHer(); const s = this.s, m = this.merk; if (s && s.start) s.start(); this.merk = m; },
@@ -4542,9 +4595,10 @@ const FORT = {
   get S() { return P1.fort ? FORTE.find(S => S.k === P1.fort.ort) : null; },
   p(x, y, z, S = this.S) { const c = Math.cos(S.rot), s = Math.sin(S.rot); return V3(S.x + x * c + z * s, S.h + y, S.z - x * s + z * c); },
   lok(x, z, S = this.S) { const c = Math.cos(S.rot), s = Math.sin(S.rot), a = x - S.x, b = z - S.z; return [a * c - b * s, a * s + b * c]; },
-  drin(x, z) { const [a, b] = this.lok(x, z); return Math.abs(a) < 17 && Math.abs(b) < 15; },
+  /* ohne Fort immer false: beim Wechsel des Spielstands steht für ein Bild noch das alte Tor (torCol) */
+  drin(x, z) { if (!this.S) return false; const [a, b] = this.lok(x, z); return Math.abs(a) < 17 && Math.abs(b) < 15; },
   /* auf oder in der Palisade */
-  wand(x, z) { const [a, b] = this.lok(x, z), i = Math.abs(a), k = Math.abs(b); return i < 18.2 && k < 16.2 && (i > 15 || k > 13); },
+  wand(x, z) { if (!this.S) return false; const [a, b] = this.lok(x, z), i = Math.abs(a), k = Math.abs(b); return i < 18.2 && k < 16.2 && (i > 15 || k > 13); },
   weit() { const S = this.S; return S ? dist2d(P1.pos.x, P1.pos.z, S.x, S.z) : 1e9; },
   /* Teil steht und ist heil */
   an(t) { return !!(P1.fort && P1.fort.teile[t] === 1); },
@@ -4650,7 +4704,7 @@ const FORT = {
   /* steht das geschlossene Tor zwischen den beiden? */
   trennt(p, q) { return !!this.torCol && !this.tor.auf && this.drin(p.x, p.z) !== this.drin(q.x, q.z); },
   lenk(g, x, z) {
-    if (!this.torCol) return null; const S = this.S, [ax, az] = this.lok(g.pos.x, g.pos.z), [bx, bz] = this.lok(x, z), inn = (a, b) => Math.abs(a) < 16.9 && Math.abs(b) < 14.9, drin = inn(ax, az), hin = inn(bx, bz); if (drin === hin) return null; const w = (a, b) => { const p = this.p(a, 0, b, S); return [p.x, p.z]; };
+    if (!this.torCol || !this.S) return null; const S = this.S, [ax, az] = this.lok(g.pos.x, g.pos.z), [bx, bz] = this.lok(x, z), inn = (a, b) => Math.abs(a) < 16.9 && Math.abs(b) < 14.9, drin = inn(ax, az), hin = inn(bx, bz); if (drin === hin) return null; const w = (a, b) => { const p = this.p(a, 0, b, S); return [p.x, p.z]; };
     if (drin) return Math.abs(ax) < 1.7 && az > 10 ? w(0, 19) : w(0, 12.4); /* hinaus durch das offene Tor */
     if (!this.tor.auf && g.sieht && !g.sturm) { const d = Math.hypot(ax, az) || 1, k = clamp(d, 24, 36) / d; return w(ax * k, az * k); }
     if (az < 15.3) { const s = Math.sign(ax) || 1; return Math.abs(ax) < 19 ? w(s * 20.5, az) : w(s * 20.5, 19.5); }
@@ -4827,7 +4881,7 @@ const UI = {
   },
   punkte(g, f, s, gross) { Zug.punkt(g, f, s);
     const P = (q, c, r, eck) => { const [x, y] = f(q.x, q.z); g.fillStyle = c; g.strokeStyle = 'rgba(20,10,5,.8)'; g.lineWidth = 1.2; g.beginPath(); eck ? (g.moveTo(x, y - r * 1.3), g.lineTo(x + r * 1.3, y), g.lineTo(x, y + r * 1.3), g.lineTo(x - r * 1.3, y), g.closePath()) : g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); };
-    for (const k of ['kojote', 'geier', 'fluss']) P(ORTE[k], ORTE[k].befreit ? '#4f86c8' : '#b3261a', s * 1.3); for (const l of W.laeden) P(l, '#6fae6a', s); for (const l of W.schmiede) P(l, '#c9ced6', s); for (const b of BRETTER) P(b, '#e8dcc0', s); FORT.karte(P, s); KUTSCHE.karte(P, s); for (const k of KISTEN) if (s > 6 || k.pos.distanceTo(P1.pos) < 90) P(k.pos, '#b98a4e', s * 0.7); for (const f of G.freunde) P(f.pos, '#7fd08a', s * 0.8); NETZ.punkte(P, s); if (BEGL.da && BEGL.da.tun !== 'ruht') P(BEGL.da.pos, '#c79be0', s * 0.8); if (P1.eigen && !P1.pferd) P(P1.eigen.pos, '#d8a468', s); if (BOOT.akt && !P1.boot) P(BOOT.akt.pos, '#5fd0c8', s); for (const t of G.tiere) if (!t.tot && t.pos.distanceTo(P1.pos) < 60) P(t.pos, t.art === 'wolf' ? '#caa13a' : '#e8dcc0', s * 0.6); if (!NETZ.gegen || NETZ.wellen) for (const e of G.gegner) if (!e.tot && (e.markiert || (e.zust === 'kampf' && (OPT.schwer !== 'schwer' || (e.gruppe && lebt(e.gruppe) <= 3))))) P(e.pos, '#e2492e', s * 0.8); const z = Mission.ziel(); if (z) P(z, '#f3c14b', s * 1.2, 1);
+    for (const k of ['kojote', 'geier', 'fluss']) P(ORTE[k], ORTE[k].befreit ? '#4f86c8' : '#b3261a', s * 1.3); for (const l of W.laeden) P(l, '#6fae6a', s); for (const l of W.schmiede) P(l, '#c9ced6', s); for (const b of BRETTER) P(b, '#e8dcc0', s); FORT.karte(P, s); KUTSCHE.karte(P, s); for (const k of KISTEN) if (s > 6 || k.pos.distanceTo(P1.pos) < 90) P(k.pos, '#b98a4e', s * 0.7); for (const f of G.freunde) P(f.pos, '#7fd08a', s * 0.8); NETZ.punkte(P, s); if (BEGL.da && BEGL.da.tun !== 'ruht') P(BEGL.da.pos, '#c79be0', s * 0.8); if (P1.eigen && !P1.pferd) P(P1.eigen.pos, '#d8a468', s); if (BOOT.akt && !P1.boot) P(BOOT.akt.pos, '#5fd0c8', s); for (const t of G.tiere) if (!t.tot && t.pos.distanceTo(P1.pos) < 60) P(t.pos, t.herr && !t.frei ? '#d8402c' : t.art === 'wolf' ? '#caa13a' : '#e8dcc0', s * 0.6); if (!NETZ.gegen || NETZ.wellen) for (const e of G.gegner) if (!e.tot && (e.markiert || (e.zust === 'kampf' && (OPT.schwer !== 'schwer' || (e.gruppe && lebt(e.gruppe) <= 3))))) P(e.pos, '#e2492e', s * 0.8); const z = Mission.ziel(); if (z) P(z, '#f3c14b', s * 1.2, 1);
   },
   miniKarte() { if (PORTAL.innen) { const g = this.mini; PORTAL.innen.welt().mini(g); return this.pfeil(g, 180); } const g = this.mini, S = 180, k = 0.95; g.save(); g.clearRect(0, 0, S, S); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, 7); g.clip(); g.fillStyle = '#5a4030'; g.fillRect(0, 0, S, S); g.translate(S / 2, S / 2); g.rotate(P1.yaw); const p = P1.pos; g.drawImage(W.karte, (-HALF - p.x) * k, (-HALF - p.z) * k, HALF * 2 * k, HALF * 2 * k); this.punkte(g, (x, z) => { let a = (x - p.x) * k, b = (z - p.z) * k; const r = Math.hypot(a, b); if (r > S / 2 - 8) { a *= (S / 2 - 8) / r; b *= (S / 2 - 8) / r; } return [a, b]; }, 4.5); g.restore(); this.pfeil(g, S); },
   pfeil(g, S) { g.fillStyle = '#fff'; g.strokeStyle = '#2a1608'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(S / 2, S / 2 - 8); g.lineTo(S / 2 + 6, S / 2 + 6); g.lineTo(S / 2, S / 2 + 3); g.lineTo(S / 2 - 6, S / 2 + 6); g.closePath(); g.fill(); g.stroke(); },
