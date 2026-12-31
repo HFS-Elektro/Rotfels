@@ -72,7 +72,7 @@ const BEGL = {
   tuchSitz(m) { if (!m.tuch) return; const H = m.H, id = H.F.id, sc = m.T.sc, a = H.P[id.Neck], b = H.P[id.Head]; m.tuch.position.copy(a).lerp(b, 0.42).multiplyScalar(sc); m.tuch.quaternion.setFromUnitVectors(V3(0, 0, -1), V3().subVectors(b, a).normalize()); m.tuch.scale.setScalar(0.112 * sc); },
 
   /* ---------- Begleiter kommt und geht ---------- */
-  weg() { if (this.da) W.scene.remove(this.da.m.root); this.da = null; this.wildWeg(); },
+  weg() { P1.streich = null; if (this.da) W.scene.remove(this.da.m.root); this.da = null; this.wildWeg(); },
   wildWeg() { const w = this.wild; if (w) { W.scene.remove(w.m.root, w.g); } this.wild = null; for (const s of this.spuren) W.scene.remove(s.m); this.spuren = []; },
   hinter(d) { const p = P1.pos; for (let i = 0; i < 10; i++) { const a = P1.yaw + Math.PI + rand(-0.4, 0.4) * i * 0.6, x = p.x - Math.sin(a) * d, z = p.z - Math.cos(a) * d; if (W.hoehe(x, z) > WASSER - 0.4 && Math.abs(W.hoehe(x, z) - W.hoehe(p.x, p.z)) < 6) { const q = freiePos(x, z, 3); if (!FORT.torCol || (q && FORT.drin(q.x, q.z) === FORT.drin(p.x, p.z) && !FORT.wand(q.x, q.z))) return q; } } return FORT.torCol && FORT.drin(p.x, p.z) ? FORT.p(0, 0, 7) : null; /* im Fort: Platz hinter dem Tor */ },
   hole() {
@@ -93,14 +93,14 @@ const BEGL = {
     for (const g of G.gegner) if (!g.tot && !g.duell) pruef(g, g.pferd ? 1.7 : 1.1, 1.5); if (best) return best; for (const t of G.tiere) if (!t.tot) pruef(t, 0.4, 1.5); return best;
   },
   befehl(z) {
-    const b = this.da; if (P1.hp <= 0 || P1.griff || (Auftrag.akt && (Auftrag.akt.fest || G.gegner.some(g => g.duell && !g.tot)))) return; if (!b) return UI.meldung(P1.mit ? TIERART[P1.mit].name + ' ist gerade nicht bei dir' : Object.keys(P1.zahm).length ? 'Kein Begleiter dabei, wähle einen unter Begleiter (Tab)' : 'Du hast noch kein Tier gezähmt');
+    const b = this.da; if (P1.hp <= 0 || P1.griff || P1.streich || (Auftrag.akt && (Auftrag.akt.fest || G.gegner.some(g => g.duell && !g.tot)))) return; if (!b) return UI.meldung(P1.mit ? TIERART[P1.mit].name + ' ist gerade nicht bei dir' : Object.keys(P1.zahm).length ? 'Kein Begleiter dabei, wähle einen unter Begleiter (Tab)' : 'Du hast noch kein Tier gezähmt');
     const T = this.A(), der = nominativ(b.art); if (b.tun === 'ruht') return UI.meldung(`${der} ruht sich noch ${Math.ceil(b.t)} s aus`); if (b.tun !== 'folgt') { if (b.tun === 'bringt') return; this.folge(b); Ton.play('pfiff'); return UI.meldung(der + ' kommt zurück'); } if (b.pause > 0) return UI.meldung(`${der} ist in ${Math.ceil(b.pause)} s wieder bereit`);
     z = z || this.visier(); Ton.play('pfiff'); if (z && !(z instanceof Gegner) && z.art !== 'hase' && !(z.art === 'hirsch' && T.dmg > 60) && !(z.art === 'wolf' && T.dmg > 0)) { UI.meldung(`Das ist zu groß für den ${b.art === 'falke' ? 'Falken' : 'Kojoten'}`); return; }
     if (z) { b.z = z; b.t = 0; b.befohlen = true; b.tun = T.fliegt ? 'stoss' : 'greift'; UI.meldung(`${der} greift an`); return; }
     if (T.fliegt) { b.tun = 'spaeht'; b.t = 0; b.liste = null; b.n = 0; Ton.play('falke', b.pos); UI.meldung(der + ' späht'); return; }
     this.suche(b);
   },
-  folge(b) { const T = this.A(b); if (b.tun === 'stoss' || b.tun === 'spaeht') b.pause = T.pause; /* Kojote und Wolf müssen nur verschnaufen, wenn sie wirklich gebissen oder etwas geholt haben; nach einem Angriff aus eigenem Antrieb wartet der Wolf mit dem nächsten */ else if ((b.tun === 'greift' && b.biss_) || (b.tun === 'bringt' && !T.fliegt)) b.befohlen || b.tun === 'bringt' ? (b.pause = T.pause) : (b.schnauf = T.schnauf || 0); b.biss_ = false; b.tun = b.last.length ? 'bringt' : 'folgt'; b.z = null; b.t = 0; b.steck = 0; },
+  folge(b) { const T = this.A(b), halb = b.froh > 0 ? 0.5 : 1; /* frisch gestreichelt */ if (b.tun === 'stoss' || b.tun === 'spaeht') b.pause = T.pause * halb; /* Kojote und Wolf müssen nur verschnaufen, wenn sie wirklich gebissen oder etwas geholt haben; nach einem Angriff aus eigenem Antrieb wartet der Wolf mit dem nächsten */ else if ((b.tun === 'greift' && b.biss_) || (b.tun === 'bringt' && !T.fliegt)) b.befohlen || b.tun === 'bringt' ? (b.pause = T.pause * halb) : (b.schnauf = (T.schnauf || 0) * halb); b.biss_ = false; b.tun = b.last.length ? 'bringt' : 'folgt'; b.z = null; b.t = 0; b.steck = 0; },
   /* Beute und Heilkraut in der Nähe */
   suche(b) {
     const T = this.A(b), L = [], nah = (q, wert) => { const d = q.distanceTo(P1.pos); if (d < T.suche && d > 3 && Math.abs(q.y - W.hoehe(q.x, q.z)) < 1.2) L.push([d + wert, q]); return L[L.length - 1]; }, dazu = (q, wert, da, nimm) => { const n = L.length; nah(q, wert); if (L.length > n) Object.assign(L[n], { da, nimm }); };
@@ -112,13 +112,13 @@ const BEGL = {
   bring(b) { for (const f of b.last) f(); b.last = []; this.getan.holt++; this.folge(b); },
   /* Erlegtes Wild: Hasen bringt er mit, Größeres bleibt für dich liegen */
   erlegt(b, t) {
-    if (t.art === 'hase') { t.leer = true; b.last.push(() => { P1.stat.haeute++; P1.stat.hase = (P1.stat.hase || 0) + 1; UI.meldung(nominativ(b.art) + ' bringt: ' + Object.entries(t.d.beute).map(([k, n]) => { P1.gib(k, n); return n + ' ' + DING[k][0]; }).join(', ')); }); b.pause = this.A(b).pause || 0; b.tun = 'bringt'; b.z = null; b.t = 0; } else { UI.meldung(`${nominativ(b.art)} hat einen ${t.d.name === 'Kojote' ? 'Kojoten' : t.d.name} erlegt`); this.folge(b); }
+    if (t.art === 'hase') { t.leer = true; b.last.push(() => { P1.stat.haeute++; P1.stat.hase = (P1.stat.hase || 0) + 1; UI.meldung(nominativ(b.art) + ' bringt: ' + Object.entries(t.d.beute).map(([k, n]) => { P1.gib(k, n); return n + ' ' + DING[k][0]; }).join(', ')); }); b.pause = (this.A(b).pause || 0) * (b.froh > 0 ? 0.5 : 1); b.tun = 'bringt'; b.z = null; b.t = 0; } else { UI.meldung(`${nominativ(b.art)} hat einen ${t.d.name === 'Kojote' ? 'Kojoten' : t.d.name} erlegt`); this.folge(b); }
   },
 
   /* ---------- jedes Bild ---------- */
   update(dt) {
     this.wildUpdate(dt); if (E.neu.KeyZ || E.neu.KeyY) this.befehl(); const mit = P1.mit && !(this.wild && this.wild.art === P1.mit) ? P1.mit : ''; if (this.da && this.da.art !== mit) { W.scene.remove(this.da.m.root); this.da = null; }
-    if (!mit) return; if (!this.da) { if ((this.ht = (this.ht || 0) - dt) < 0) { this.ht = 1; this.hole(); } return; } const b = this.da; b.t += b.tun === 'ruht' ? -dt : dt; b.pause = Math.max(0, b.pause - dt); b.schnauf = Math.max(0, (b.schnauf || 0) - dt); b.biss -= dt; if (b.z && b.tun !== 'bringt' && (b.z.weg || (b.z.tot && b.tun !== 'greift'))) this.folge(b); this.A(b).fliegt ? this.flieg(b, dt) : this.lauf(b, dt);
+    if (!mit) return; if (!this.da) { if ((this.ht = (this.ht || 0) - dt) < 0) { this.ht = 1; this.hole(); } return; } const b = this.da; b.t += b.tun === 'ruht' ? -dt : dt; b.pause = Math.max(0, b.pause - dt); b.schnauf = Math.max(0, (b.schnauf || 0) - dt); b.froh = Math.max(0, (b.froh || 0) - dt); b.genug = Math.max(0, (b.genug || 0) - dt); b.biss -= dt; if (b.z && b.tun !== 'bringt' && (b.z.weg || (b.z.tot && b.tun !== 'greift'))) this.folge(b); this.A(b).fliegt ? this.flieg(b, dt) : this.lauf(b, dt);
   },
 
   /* ---------- am Boden ---------- */
@@ -128,11 +128,11 @@ const BEGL = {
     b.pos.y = damp(b.pos.y, Math.max(W.boden(b.pos.x, b.pos.z, b.pos.y), WASSER - 0.42), 16, dt);
   },
   lauf(b, dt) {
-    const T = this.A(b), p = P1.pos, d = b.pos.distanceTo(p), oben = P1.zug || P1.boot || P1.schwimmt; b.m.root.visible = d < 200 && b.tun !== 'ruht';
+    const T = this.A(b), p = P1.pos, d = b.pos.distanceTo(p), oben = P1.zug || P1.boot || P1.schwimmt; b.m.root.visible = d < 200 && b.tun !== 'ruht'; if (P1.streich && P1.streich.b === b) return this.haelt(b, dt);
     if (b.tun === 'ruht') { if (b.t <= 0) { b.hp = T.hp; b.t = 0; b.tun = 'folgt'; const q = this.hinter(16); if (q) b.pos.copy(q); UI.meldung(nominativ(b.art) + ' ist wieder bei Kräften'); } return; }
     if (b.tun === 'folgt') {
       b.hp = Math.min(T.hp, b.hp + dt * 4); if ((d > 62 || (b.steck > 3.5 && d > 14)) && !oben) { const q = this.hinter(d > 62 ? 20 : 9); if (q) { b.pos.copy(q); b.steck = 0; b.v = 4; } }
-      const s = Math.sin(P1.yaw), c = Math.cos(P1.yaw), zur = P1.pferd ? 4.5 : 1.3 + Math.min(2, P1.tempo * 0.3), x = p.x + c * 2 + s * zur, z = p.z - s * 2 + c * zur, e = dist2d(x, z, b.pos.x, b.pos.z); b.an = e > (b.an ? 0.7 : 2.4); const schleich = P1.duck && e < 9; const wart = W.hoehe(p.x, p.z) < WASSER - 0.1 && W.hoehe(b.pos.x, b.pos.z) > WASSER - 0.4 && [1.2, 1.2 + b.v * 0.45].some(l => W.hoehe(b.pos.x + ((x - b.pos.x) / (e || 1)) * l, b.pos.z + ((z - b.pos.z) / (e || 1)) * l) < WASSER); /* ist der Spieler im Wasser, bleibt er am Ufer und kommt nach, sobald drüben jemand steht */ this.geh(b, dt, x, z, b.an && !wart && !(oben && d > 40) ? clamp(e * 1.6, 1.2, P1.pferd ? 18 : schleich ? 3 : T.lauf) : 0);
+      const s = Math.sin(P1.yaw), c = Math.cos(P1.yaw), zur = P1.pferd ? 4.5 : 1.3 + Math.min(2, P1.tempo * 0.3), x = p.x + c * 2 + s * zur, z = p.z - s * 2 + c * zur, e = dist2d(x, z, b.pos.x, b.pos.z); const bleibt = d < 3.6 && P1.tempo < 0.3 && !P1.pferd && !oben && !FORT.trennt(b.pos, p) && Math.abs(b.pos.y - p.y) < 1.5; /* steht der Spieler, bleibt er stehen und schaut ihn an, auch wenn der sich umdreht */ b.an = !bleibt && e > (b.an ? 0.7 : 2.4); const schleich = P1.duck && e < 9; const wart = W.hoehe(p.x, p.z) < WASSER - 0.1 && W.hoehe(b.pos.x, b.pos.z) > WASSER - 0.4 && [1.2, 1.2 + b.v * 0.45].some(l => W.hoehe(b.pos.x + ((x - b.pos.x) / (e || 1)) * l, b.pos.z + ((z - b.pos.z) / (e || 1)) * l) < WASSER); /* ist der Spieler im Wasser, bleibt er am Ufer und kommt nach, sobald drüben jemand steht */ bleibt ? this.geh(b, dt, p.x, p.z, 0) : this.geh(b, dt, x, z, b.an && !wart && !(oben && d > 40) ? clamp(e * 1.6, 1.2, P1.pferd ? 18 : schleich ? 3 : T.lauf) : 0);
       if ((T.selbst || G.tiere.some(t => t.herr)) && !(b.schnauf > 0) && !(b.pause > 0) && (b.denk = (b.denk || 0) - dt) < 0) { b.denk = 0.4; if (!oben && !(Auftrag.akt && Auftrag.akt.fest)) { let best = null, bd = T.selbst || 18; /* der Kojote stellt sich von selbst nur Tieren der Banditen */ for (const g of [...G.gegner, ...G.tiere]) if (!g.tot && (T.selbst || g.herr) && !g.duell && !g.bord && !FORT.trennt(b.pos, g.pos) && (g instanceof Gegner ? g.zust === 'kampf' && !g.fest : g.art === 'wolf' && g.zust === 'jagd')) { const q = g.pos.distanceTo(p); if (q < bd && Math.abs(g.pos.y - p.y) < 5) { bd = q; best = g; } } if (best) { b.z = best; b.tun = 'greift'; b.t = 0; b.befohlen = false; } } }
     } else if (b.tun === 'greift') {
       const z = b.z; if (!z || z.weg) return this.folge(b); if (z.tot) { if (z instanceof Tier) return this.erlegt(b, z); return this.folge(b); } const e = dist2d(z.pos.x, z.pos.z, b.pos.x, b.pos.z), dy = Math.abs(z.pos.y - b.pos.y); this.geh(b, dt, z.pos.x, z.pos.z, e > 1.25 ? T.lauf + (z.pferd ? 1.5 : 0) : 0);
@@ -148,11 +148,11 @@ const BEGL = {
     /* wer nicht fällt, schlägt zurück */ if (kampf) { this.verletzt(b, rand(5, 13)); }
   },
   verletzt(b, n) { b.hp -= n; if (b.hp <= 0) { b.tun = 'ruht'; b.t = this.A(b).ruhe; b.z = null; b.last = []; FX.staub(b.pos, V3(0, 1, 0), 8); UI.meldung(`${nominativ(b.art)} ist verletzt und zieht sich zurück`); } },
-  zeig(b, dt) { const m = b.m; m.root.position.copy(b.pos); m.root.rotation.y = b.yaw; m.pose(dt, b.v, {}); this.tuchSitz(m); },
+  zeig(b, dt, froh = 0) { const m = b.m; m.root.position.copy(b.pos); m.root.rotation.y = b.yaw; m.pose(dt, b.v, { froh }); this.tuchSitz(m); },
 
   /* ---------- in der Luft ---------- */
   flieg(b, dt) {
-    const T = this.A(b), p = P1.pos; let Z, v, zieh = 2.4, sturz = false, greif = 0; const ueber = (x, z) => Math.max(W.hoehe(x, z), p.y); if (b.pos.distanceTo(p) > 170) { b.pos.set(p.x + 12, ueber(p.x, p.z) + 15, p.z + 12); if (b.tun !== 'folgt') this.folge(b); }
+    const T = this.A(b), p = P1.pos; let Z, v, zieh = 2.4, sturz = false, greif = 0; if (P1.streich && P1.streich.b === b) return this.haelt(b, dt); const ueber = (x, z) => Math.max(W.hoehe(x, z), p.y); if (b.pos.distanceTo(p) > 170) { b.pos.set(p.x + 12, ueber(p.x, p.z) + 15, p.z + 12); if (b.tun !== 'folgt') this.folge(b); }
     if (b.tun === 'folgt') { b.w += dt * (T.v * 0.42 / T.kreis); const x = p.x + Math.cos(b.w) * T.kreis, z = p.z + Math.sin(b.w) * T.kreis; Z = V3(x, ueber(x, z) + T.hoch + Math.sin(G.t * 0.4) * 1.2, z); v = clamp(b.pos.distanceTo(Z) * 1.1, T.v * 0.4, T.v); }
     else if (b.tun === 'spaeht') { b.w += dt * 1.05; const R = T.kreis * 1.9, x = p.x + Math.cos(b.w) * R, z = p.z + Math.sin(b.w) * R; Z = V3(x, ueber(x, z) + T.hoch * 2.4, z); v = T.v * 0.85; this.spaehe(b, T); }
     else if (b.tun === 'bringt') { Z = V3(p.x, p.y + 2.1, p.z); v = clamp(b.pos.distanceTo(Z) * 1.8, 5, T.v); zieh = 5; if (b.pos.distanceTo(Z) < 2.6 || b.t > 12) this.bring(b); }
@@ -169,6 +169,45 @@ const BEGL = {
     this.getan.stoss++; Ton.play('falke', b.pos); const r = b.vel.clone().setY(0).normalize(); for (let i = 0; i < 7; i++) FX.p(b.pos, V3(rand(-2, 2), rand(0, 2), rand(-2, 2)), FEDERN[b.art].rueck, 0.05, 0.9, { g: 1.5, a: 0.9, z: 2 });
     if (!(z instanceof Gegner)) { z.schaden(T.dmg || 40, r); if (z.tot) return this.erlegt(b, z); if (z.art === 'hirsch') UI.meldung('Der Hirsch ist angeschlagen'); return; }
     if (T.dmg) { if (z.pferd && !z.boss) z.absteigen(); z.schaden(T.dmg * (z.boss ? 0.6 : 1), r, { leise: true }); FX.blut(z.pos.clone().add(V3(0, 1.5, 0)), r); UI.treffer(false, z.tot); } if (!z.tot) { z.wirr = Math.max(z.wirr || 0, T.wirr * (z.boss ? 0.35 : 1)); if (!T.dmg) UI.meldung(z.zust === 'kampf' ? 'Er sieht nichts mehr, jetzt!' : 'Er ist abgelenkt, schleich dich an'); }
+  },
+
+  /* ---------- Streicheln: P1.streich ersetzt solange die Bewegung des Spielers ---------- */
+  FROH: 120, FROHFEUER: 300, /* Sekunden, in denen er nur halb so lange Pausen braucht */
+  amFeuer: () => W.rast.some(r => dist2d(r.x, r.z, P1.pos.x, P1.pos.z) < 6),
+  /* Kojote und Wolf: ansehen. Falke und Adler: am Feuer stehen oder nach oben schauen */
+  streichbar() {
+    const b = this.da, p = P1; if (!b || G.art !== 'story' || b.tun !== 'folgt' || b.last.length || b.genug > 0 || p.hp <= 0 || p.pferd || p.boot || p.zug || p.schwimmt || p.luft || p.tempo > 0.5 || p.ladenT > 0 || p.heilT > 0 || E.rechts || SEE.nass(p) || G.gegner.some(g => !g.tot && g.zust === 'kampf' && g.pos.distanceTo(p.pos) < 90)) return false;
+    if (this.A(b).fliegt) return p.pitch > 0.35 || this.amFeuer(); const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z; return Math.hypot(dx, dz) < 3.3 && Math.abs(b.pos.y - p.pos.y) < 1 && Math.abs(wrapAngle(Math.atan2(-dx, -dz) - p.yaw)) < 0.6;
+  },
+  streichle() { const b = this.da, p = P1, vogel = !!this.A(b).fliegt; p.streich = { b, vogel, t: 0, s: 0, da: false, hp: p.hp, duck: p.duck, yaw: vogel ? p.yaw : Math.atan2(-(b.pos.x - p.pos.x), -(b.pos.z - p.pos.z)), ton: 0 }; p.vel.set(0, 0, 0); if (vogel) Ton.play('pfiff'); },
+  /* false = abgebrochen, der Spieler bewegt sich wieder selbst */
+  streichSchritt(dt) {
+    const p = P1, a = p.streich, b = a.b, t = E.t; a.t += dt;
+    if (b !== this.da || b.tun !== 'folgt' || p.hp < a.hp || p.drohne || p.pferd || E.linksNeu || E.rechts || Math.abs(TOUCH.vor) + Math.abs(TOUCH.seit) > 0.3 || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].some(k => t[k]) || (!a.da && a.t > 5) || G.gegner.some(g => !g.tot && g.zust === 'kampf' && g.pos.distanceTo(p.pos) < 90)) { this.streichAus(); return false; }
+    p.tempo = 0; p.sprint = false; p.vel.set(0, 0, 0); p.ruhe += dt; p.schussT += dt; p.takt = Math.max(p.takt, 0.15); p.hieb = Math.max(0, p.hieb - dt); p.wechsel -= dt; p.ziel = damp(p.ziel, 0, 13, dt); p.duck = !a.vogel; p.hoeheA = damp(p.hoeheA || 1.64, a.vogel ? 1.64 : 1.12, 6, dt); p.yaw = dampAngle(p.yaw, a.yaw, 7, dt);
+    const A = p.auge(), K = a.vogel ? this.faust().add(V3(0, 0.12, 0)) : this.fell(b, 0.4); p.pitch = damp(p.pitch, clamp(Math.atan2(K.y - A.y, Math.max(0.3, Math.hypot(K.x - A.x, K.z - A.z))) + (a.vogel ? 0.12 : 0.1), -1.1, 0.4), 6, dt);
+    if (!a.da) { a.da = a.vogel ? b.pos.distanceTo(this.faust()) < 0.12 : a.bereit; return true; } a.s += dt; if ((a.ton -= dt) < 0) { a.ton = 1.1; Ton.play(a.vogel ? 'gurr' : 'hechel', b.pos); }
+    if (a.s > 3.2) { const f = this.amFeuer(); b.pause = b.schnauf = 0; b.hp = this.A(b).hp || 1; b.froh = f ? this.FROHFEUER : this.FROH; b.genug = 20; UI.meldung(`${nominativ(b.art)} ist zufrieden und braucht ${f ? 'fünf' : 'zwei'} Minuten lang nur halb so lange Pausen${f ? '' : '. Am Lagerfeuer hält es länger an'}`); this.streichAus(); }
+    return true;
+  },
+  streichAus() { const a = P1.streich; P1.streich = null; if (!a) return; P1.duck = a.duck; if (a.vogel) a.b.vel.set(0, 5, 0); },
+  /* das Tier während des Streichelns */
+  haelt(b, dt) {
+    const a = P1.streich, p = P1; if (!a.vogel) { const x = p.pos.x - Math.sin(a.yaw) * 1.02, z = p.pos.z - Math.cos(a.yaw) * 1.02, e = dist2d(x, z, b.pos.x, b.pos.z); if (!a.nah && (e < 0.22 || (a.t > 2 && b.pos.distanceTo(p.pos) < 1.7))) a.nah = true; a.nah ? this.geh(b, dt, p.pos.x, p.pos.z, 0) : this.geh(b, dt, x, z, clamp(e * 2, 0.7, 2.4)); if (a.nah) { b.v = damp(b.v, 0, 12, dt); if (Math.abs(wrapAngle(Math.atan2(-(p.pos.x - b.pos.x), -(p.pos.z - b.pos.z)) - b.yaw)) < 0.35) a.bereit = true; } return this.zeig(b, dt, a.da ? 1 : 0); }
+    const Z = this.faust(), l = b.pos.distanceTo(Z), m = b.m, sitzt = l < 0.5; if (sitzt) { for (const k of ['x', 'y', 'z']) b.pos[k] = damp(b.pos[k], Z[k], 9, dt); b.yaw = dampAngle(b.yaw, p.yaw - 2, 6, dt); } else { const r = Z.clone().sub(b.pos).multiplyScalar(clamp(l * 2.2, 3, 14) / l); for (const k of ['x', 'y', 'z']) b.vel[k] = damp(b.vel[k], r[k], 7, dt); b.pos.addScaledVector(b.vel, dt); b.yaw = dampAngle(b.yaw, Math.atan2(-b.vel.x, -b.vel.z), 7, dt); }
+    m.root.visible = true; m.root.position.copy(b.pos); m.root.rotation.y = b.yaw; m.pose(dt, { sitz: sitzt, schlag: sitzt ? 0 : 0.9, greif: l < 3 ? 1 : 0 });
+  },
+  /* Punkte in der Welt: linke Faust, auf der der Vogel sitzt; Fell zwischen Kopf (0) und Schulter (1) */
+  faust() { const p = P1, s = Math.sin(p.yaw), c = Math.cos(p.yaw), gross = p.streich && p.streich.b.art === 'adler', x = gross ? -0.27 : -0.18, z = gross ? -0.64 : -0.54; return V3(p.pos.x + c * x + s * z, p.pos.y + (gross ? 1.06 : 1.3), p.pos.z - s * x + c * z); },
+  fell(b, f) { const m = b.m, H = m.H, id = H.F.id; m.koerper.updateWorldMatrix(true, false); return m.koerper.localToWorld(H.P[id.Head].clone().lerp(H.P[id.Spine2], f)).add(V3(0, lerp(0.1, 0.13, f), 0)); },
+  hand(b) { const a = P1.streich, w = 0.5 - 0.5 * Math.cos(a.s * 3.9); if (!a.vogel) { /* an der Wange entlang zum Hals, links vom Spieler aus */ const q = this.fell(b, 0.05 + w * 0.55), s = 0.11; return q.add(V3(-Math.cos(P1.yaw) * s, -0.09, Math.sin(P1.yaw) * s)); } /* vorn über die Brust */ const k = FEDERN[b.art].dick, r = b.yaw; return b.pos.clone().add(V3(-Math.sin(r) * 0.085 * k, (0.29 - w * 0.12) * k, -Math.cos(r) * 0.085 * k)); },
+  flach: i => (i ? paarDreh(HAND[1].f, HAND[1].n, V3(0.1, 0.45, -0.9), V3(0.9, -0.35, 0)) : paarDreh(HAND[0].f, HAND[0].n, V3(-0.55, 0.6, -0.6), V3(-0.8, -0.2, 0.2))), halte: () => paarDreh(HAND[1].f, HAND[1].n, V3(0.75, 0.1, -0.6), V3(0, -1, 0)),
+  /* Schulterblick, gerufen aus Mensch.folge */
+  figur(H, leib) { const a = P1.streich; if (!a) return; leib.updateWorldMatrix(true, false); const zu = p => leib.worldToLocal(p); if (a.vogel) armLoesen(H, 1, zu(this.faust().add(V3(0, -0.03, 0))), this.halte(), V3(-0.8, -1, 0.3)); if (a.da) { const i = a.vogel ? 0 : 1; armLoesen(H, i, zu(this.hand(a.b)), this.flach(i), V3(i ? -0.8 : 0.8, -0.6, 0.3)); } },
+  /* Ego-Sicht: die Arme haben eine eigene Kamera mit engerem Blickwinkel */
+  arme(EA, A, V, V2, cam) {
+    const a = P1.streich, q = cam.quaternion.clone().invert(), k = Math.tan(MAIN.vmCam.fov * Math.PI / 360) / Math.tan(cam.fov * Math.PI / 360), zu = p => { const r = p.sub(cam.position).applyQuaternion(q); r.x *= k; r.y *= k; return r.multiplyScalar(0.5 / Math.max(0.3, -r.z)); /* gleiche Stelle im Bild, aber in Reichweite */ }, dreh = r => q.clone().multiply(QT().setFromAxisAngle(YA, P1.yaw)).multiply(r); if (a.vogel) { V.visible = V2.visible = false; EA.setze(1, V3(-0.24, -0.34, 0.02), zu(this.faust().add(V3(0, -0.03, 0))), dreh(this.halte()), V3(-0.8, -1, 0.3)); }
+    const i = a.vogel ? 0 : 1, s = i ? -1 : 1, f = smooth(0, 0.35, a.s); EA.setze(i, a.vogel ? V3(0.3, -0.42, -0.08) : V3(-0.24, -0.36, -0.04), V3(s * 0.3, -0.6, -0.15).lerp(zu(this.hand(a.b)), f), dreh(this.flach(i)), V3(s * 0.8, -1, 0.2));
   },
 
   /* ---------- Zähmen: geduckt nähern, füttern, nicht erschrecken ---------- */
@@ -196,6 +235,7 @@ const BEGL = {
   },
   /* Taste E, aufgerufen aus findeAktion */
   aktion(add) {
+    /* mit Abstand 3 kommt alles andere zuerst dran */ if (this.streichbar()) add({ x: P1.pos.x + 3, y: P1.pos.y, z: P1.pos.z }, 3.1, `${this.da.art === 'adler' ? 'Den Adler' : this.da.art === 'wolf' ? 'Den Wolf' : this.da.art === 'falke' ? 'Den Falken' : 'Den Kojoten'} streicheln`, () => this.streichle());
     const w = this.wild; for (const s of this.spuren) if (s.offen && !s.da) add(s.pos, 2.4, 'Spur untersuchen', () => { s.da = true; Ton.play('haut'); UI.meldung(s.text); }, 0.6);
     if (!w || !w.offen || w.flug || w.friss > 0 || w.zutrauen >= w.n || !P1.duck || !(P1.inv.fleisch > 0)) return; add(w.pos, 2.9, 'Füttern', () => { P1.inv.fleisch--; w.zutrauen++; w.scheu = 0; w.friss = 1.6; Ton.play('haut', w.pos); if (w.zutrauen < w.n) { UI.meldung(w.zutrauen === 1 ? 'Er frisst, bleibt aber wachsam' : 'Er fasst Vertrauen'); setTimeout(() => { if (this.wild === w && w.offen && !w.flug && w.zutrauen < w.n) this.ausweichen(w, true); }, 1700); } }, 1.3);
   },
@@ -218,9 +258,9 @@ const BEGL = {
   schrittBefehl: (art, text, was, gruppe, stell) => ({ text: () => (BEGL.da && BEGL.da.tun === 'ruht' ? nominativ(art) + ' ruht sich kurz aus' : text), ziel: () => { const g = G.gegner.find(g => g.gruppe === gruppe && !g.tot); return g && g.pos; }, start() { if (P1.zahm[art]) P1.mit = art; this.alt = BEGL.getan[was]; if (!lebt(gruppe)) stell(); }, /* es muss immer jemand da sein, an dem man üben kann */ immer() { if (!lebt(gruppe)) stell(); }, fertig() { return BEGL.getan[was] > this.alt; } }),
 
   /* ---------- Anzeigen ---------- */
-  anzeige() { const b = this.da; if (!P1.mit) return ''; const n = TIERART[P1.mit].name; return !b ? '' : b.tun === 'ruht' ? `${n} ruht ${Math.ceil(b.t)} s` : b.tun !== 'folgt' ? n + { spaeht: ' späht', stoss: ' greift an', greift: ' greift an', holt: ' sucht', bringt: ' kommt' }[b.tun] : b.pause > 0 ? `${n} ${Math.ceil(b.pause)} s` : n + (TOUCH.an ? ' bereit' : ' bereit (Y)'); },
+  anzeige() { const b = this.da; if (!P1.mit) return ''; const n = TIERART[P1.mit].name; return !b ? '' : b.tun === 'ruht' ? `${n} ruht ${Math.ceil(b.t)} s` : P1.streich ? n + ' ♥' : b.tun !== 'folgt' ? n + { spaeht: ' späht', stoss: ' greift an', greift: ' greift an', holt: ' sucht', bringt: ' kommt' }[b.tun] : b.pause > 0 ? `${n} ${Math.ceil(b.pause)} s` : n + (b.froh > 0 ? ' ♥' : '') + (TOUCH.an ? ' bereit' : ' bereit (Y)'); },
   karten() {
     const L = Object.entries(TIERART).filter(([, t]) => t.seite === (OPT.seite === 'indianer' ? 'indianer' : 'cowboy'));
-    return `<div class="breit whinweis"><span>${TOUCH.an ? 'Der Pfoten-Knopf gibt deinem Begleiter einen Befehl' : 'Taste Y gibt deinem Begleiter einen Befehl'}: Ziele auf einen Gegner oder ein Tier, dann greift er an. Ein zweiter Befehl ruft ihn zurück.</span></div>` + L.map(([a, t]) => { const hat = P1.zahm[a], mit = P1.mit === a, i = MISSIONEN.findIndex(m => m.zahm === a); return `<div class="karte ${hat ? 'geht' : ''}"><h3>${t.name}${mit ? ' <small>dabei</small>' : ''}</h3><p>${t.kurz}</p><ul>${t.kann.map(k => `<li>${k}</li>`).join('')}</ul>${hat ? '' : `<div class="kosten"><span class="fehlt">Zähmst du in Mission ${i + 1}: ${MISSIONEN[i].titel}</span></div>`}<button data-tier="${mit ? '' : a}" ${hat ? '' : 'disabled'}>${!hat ? 'Noch wild' : mit ? 'Ausruhen lassen' : 'Mitnehmen'}</button></div>`; }).join('');
+    return `<div class="breit whinweis"><span>${TOUCH.an ? 'Der Pfoten-Knopf gibt deinem Begleiter einen Befehl' : 'Taste Y gibt deinem Begleiter einen Befehl'}: Ziele auf einen Gegner oder ein Tier, dann greift er an. Ein zweiter Befehl ruft ihn zurück. Streicheln macht ihn sofort wieder bereit, und eine Weile braucht er nur halb so lange Pausen, am Lagerfeuer am längsten: Bleib stehen und sieh ${OPT.seite === 'indianer' ? 'nach oben, am Feuer genügt es zu stehen' : 'ihn an'}, dann ${TOUCH.an ? 'tippe den Hinweis an' : 'drück E'}.</span></div>` + L.map(([a, t]) => { const hat = P1.zahm[a], mit = P1.mit === a, i = MISSIONEN.findIndex(m => m.zahm === a); return `<div class="karte ${hat ? 'geht' : ''}"><h3>${t.name}${mit ? ' <small>dabei</small>' : ''}</h3><p>${t.kurz}</p><ul>${t.kann.map(k => `<li>${k}</li>`).join('')}</ul>${hat ? '' : `<div class="kosten"><span class="fehlt">Zähmst du in Mission ${i + 1}: ${MISSIONEN[i].titel}</span></div>`}<button data-tier="${mit ? '' : a}" ${hat ? '' : 'disabled'}>${!hat ? 'Noch wild' : mit ? 'Ausruhen lassen' : 'Mitnehmen'}</button></div>`; }).join('');
   }
 };

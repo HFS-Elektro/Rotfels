@@ -300,9 +300,15 @@ const Ton = {
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     s.connect(g); g.connect(o); s.start(t); s.stop(t + dur + 0.02);
   },
+  /* ein Ton der Mundharmonika (5i-lagerleben.js) */
+  harm(pos, f, dur) {
+    if (!this.ctx || this.ctx.state !== 'running') return; const o = this.out(pos, 15, 0.35); if (!o) return; const c = this.ctx, t = c.currentTime, g = c.createGain(), l = c.createBiquadFilter(), z = c.createOscillator(), zg = c.createGain(), e = t + Math.max(0.12, dur); l.type = 'lowpass'; l.frequency.value = 2600;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.075, t + 0.05); g.gain.setValueAtTime(0.075, e - 0.05); g.gain.linearRampToValueAtTime(0.0001, e + 0.05); z.frequency.value = 5.2; zg.gain.value = 0.018; z.connect(zg); zg.connect(g.gain); z.start(t); z.stop(e + 0.05); g.connect(l); l.connect(o);
+    for (const [a, q] of [['square', 1], ['sawtooth', 1.004], ['square', 0.5]]) { const s = c.createOscillator(), v = c.createGain(); s.type = a; s.frequency.value = f * q; v.gain.value = q === 0.5 ? 0.25 : 0.6; s.connect(v); v.connect(g); s.start(t); s.stop(e + 0.06); }
+  },
   play(name, pos) {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const far = { duese: 40, surr: 20, piep: 60, drohne: 25, glocke: 90, uzi: 48, sniper: 90, hupe: 45, sirene: 60, crash: 35, reifen: 22, blaster: 45, abwehr: 25, robo: 30, robotod: 35, schwung: 12, tor: 20, schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25, platsch: 22, falke: 45, knurr: 14 }[name] || 9;
+    const far = { duese: 40, surr: 20, piep: 60, drohne: 25, glocke: 90, uzi: 48, sniper: 90, hupe: 45, sirene: 60, crash: 35, reifen: 22, blaster: 45, abwehr: 25, robo: 30, robotod: 35, schwung: 12, tor: 20, schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25, platsch: 22, falke: 45, knurr: 14, schnarch: 5, wuerfel: 7 }[name] || 9;
     const wet = { uzi: 0.35, sniper: 0.9, sirene: 0.4, blaster: 0.3, portal: 0.8, robotod: 0.3, schuss: 0.5, leicht: 0.45, gewehr: 0.6, flinte: 0.6, sharps: 0.8, bumm: 0.9, heulen: 0.9, falke: 0.6, wiehern: 0.4, pfiff: 0.4, pfeife: 0.7 }[name] || 0;
     const o = this.out(pos, far, wet); if (!o) return;
     switch (name) {
@@ -349,6 +355,10 @@ const Ton = {
       case 'heulen': this.ton(o, 'sine', 380, 640, 0.5, 0.18); this.ton(o, 'sine', 640, 420, 1.3, 0.18, 0.48); break;
       case 'falke': for (let i = 0; i < 3; i++) { this.ton(o, 'sawtooth', 2900 - i * 180, 2100 - i * 160, 0.2, 0.05, i * 0.17); this.ton(o, 'sine', 3300 - i * 200, 2300 - i * 150, 0.2, 0.08, i * 0.17); } break;
       case 'knurr': this.ton(o, 'sawtooth', 95, 70, 0.4, 0.25); this.rausch(o, 0.4, 'lowpass', 500, 200, 0.3); break;
+      case 'schnarch': this.rausch(o, 1.1, 'bandpass', 240, 420, 0.5, 0, 3); this.ton(o, 'sawtooth', 62, 78, 1, 0.07); this.rausch(o, 1.3, 'bandpass', 900, 500, 0.12, 1.4, 1); break;
+      case 'wuerfel': for (let i = 0; i < 5; i++) this.rausch(o, 0.03, 'bandpass', rand(2200, 3400), 1500, 0.6, i * 0.075 + rand(0.02), 5); break;
+      case 'hechel': for (let i = 0; i < 4; i++) this.rausch(o, 0.13, 'bandpass', i % 2 ? 1300 : 1900, i % 2 ? 900 : 1500, 0.2, i * 0.17, 1.2); break;
+      case 'gurr': for (let i = 0; i < 3; i++) this.ton(o, 'sine', 1250 + i * 90, 1050 + i * 60, 0.09, 0.06, i * 0.12); break;
       case 'glocke': for (let i = 0; i < 4; i++) for (const [f, l] of [[620, 0.22], [1240, 0.1], [1690, 0.07]]) this.ton(o, 'sine', f, f * 0.995, 0.6, l, i * 0.42); break;
       case 'alarm': this.ton(o, 'triangle', 420, 640, 0.18, 0.2); break;
       case 'erfolg': [0, 4, 7, 12].forEach((k, i) => this.zupf(220 * 2 ** (k / 12), 0.9, i * 0.13)); break;

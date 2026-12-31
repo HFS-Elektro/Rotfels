@@ -43,7 +43,7 @@ const Griff = {
     const p = P1, a = p.griff, g = a.g, f0 = a.t / a.dauer; a.t += dt; const f = a.t / a.dauer, e = smooth(0, a.art === 'sturz' ? 0.5 : 0.4, f); p.hieb = Math.max(0, p.hieb - dt); p.tempo = 0; p.sprint = false; p.vel.set(0, 0, 0); p.vy = 0; p.luft = false; p.ruhe = 0; p.takt = Math.max(p.takt, 0.15); p.ziel = damp(p.ziel, 0, 13, dt); p.hoeheA = damp(p.hoeheA || 1.64, 1.56, 11, dt);
     p.pos.set(g.pos.x + lerp(a.von.x, a.nach.x, e), g.pos.y + lerp(a.von.y, 0, e) + (a.art === 'sturz' ? Math.sin(Math.min(1, f * 2) * Math.PI) * 0.5 : 0), g.pos.z + lerp(a.von.z, a.nach.z, e)); p.yaw = dampAngle(p.yaw, Math.atan2(a.nach.x, a.nach.z), 14, dt); p.pitch = damp(p.pitch, -0.12, 10, dt);
     if (f0 < 0.3 && f >= 0.3) { p.hieb = 0.5; Ton.play('messer'); }
-    if (f0 < 0.62 && f >= 0.62 && !g.tot) { const d = V3().copy(a.nach).negate().normalize(); FX.blut(g.pos.clone().add(V3(0, 1.25, 0)), d); Ton.play('treffer'); g.schaden(99999, d, { leise: true }); UI.treffer(false, true); if (p.koennen.beute && !g.leer) { g.leer = true; beute([g.T]); } }
+    if (f0 < 0.62 && f >= 0.62 && !g.tot) { const d = V3().copy(a.nach).negate().normalize(); FX.blut(g.pos.clone().add(V3(0, g.leben ? (g.leben.art === 'schlaf' ? 0.35 : 0.9) : 1.25, 0)), d); Ton.play('treffer'); g.schaden(99999, d, { leise: true }); UI.treffer(false, true); if (p.koennen.beute && !g.leer) { g.leer = true; beute([g.T]); } }
     if (f >= 1) this.ende();
   },
   ende() {
