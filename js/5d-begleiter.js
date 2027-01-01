@@ -100,7 +100,7 @@ const BEGL = {
     if (T.fliegt) { b.tun = 'spaeht'; b.t = 0; b.liste = null; b.n = 0; Ton.play('falke', b.pos); UI.meldung(der + ' späht'); return; }
     this.suche(b);
   },
-  folge(b) { const T = this.A(b), halb = b.froh > 0 ? 0.5 : 1; /* frisch gestreichelt */ if (b.tun === 'stoss' || b.tun === 'spaeht') b.pause = T.pause * halb; /* Kojote und Wolf müssen nur verschnaufen, wenn sie wirklich gebissen oder etwas geholt haben; nach einem Angriff aus eigenem Antrieb wartet der Wolf mit dem nächsten */ else if ((b.tun === 'greift' && b.biss_) || (b.tun === 'bringt' && !T.fliegt)) b.befohlen || b.tun === 'bringt' ? (b.pause = T.pause * halb) : (b.schnauf = (T.schnauf || 0) * halb); b.biss_ = false; b.tun = b.last.length ? 'bringt' : 'folgt'; b.z = null; b.t = 0; b.steck = 0; },
+  folge(b) { const T = this.A(b), halb = (b.froh > 0 ? 0.5 : 1) * (P1.koennen.rudel && !NETZ.drin ? 2 / 3 : 1); /* frisch gestreichelt */ if (b.tun === 'stoss' || b.tun === 'spaeht') b.pause = T.pause * halb; /* Kojote und Wolf müssen nur verschnaufen, wenn sie wirklich gebissen oder etwas geholt haben; nach einem Angriff aus eigenem Antrieb wartet der Wolf mit dem nächsten */ else if ((b.tun === 'greift' && b.biss_) || (b.tun === 'bringt' && !T.fliegt)) b.befohlen || b.tun === 'bringt' ? (b.pause = T.pause * halb) : (b.schnauf = (T.schnauf || 0) * halb); b.biss_ = false; b.tun = b.last.length ? 'bringt' : 'folgt'; b.z = null; b.t = 0; b.steck = 0; },
   /* Beute und Heilkraut in der Nähe */
   suche(b) {
     const T = this.A(b), L = [], nah = (q, wert) => { const d = q.distanceTo(P1.pos); if (d < T.suche && d > 3 && Math.abs(q.y - W.hoehe(q.x, q.z)) < 1.2) L.push([d + wert, q]); return L[L.length - 1]; }, dazu = (q, wert, da, nimm) => { const n = L.length; nah(q, wert); if (L.length > n) Object.assign(L[n], { da, nimm }); };
@@ -149,7 +149,7 @@ const BEGL = {
     const kampf = z.zust === 'kampf'; if (z.pferd && T.dmg > 60 && !z.boss) z.absteigen(); z.schaden(T.dmg * (z.boss ? 0.5 : 1), r, { leise: true }); if (z.tot) return; z.wirr = Math.max(z.wirr || 0, z.boss ? 0.2 : T.wirr);
     /* wer nicht fällt, schlägt zurück */ if (kampf) { this.verletzt(b, rand(5, 13)); }
   },
-  verletzt(b, n) { b.hp -= n; if (b.hp <= 0) { b.tun = 'ruht'; b.t = this.A(b).ruhe; b.z = null; b.last = []; FX.staub(b.pos, V3(0, 1, 0), 8); UI.meldung(`${nominativ(b.art)} ist verletzt und zieht sich zurück`); } },
+  verletzt(b, n) { b.hp -= n * (P1.koennen.rudel && !NETZ.drin ? 0.6 : 1); if (b.hp <= 0) { b.tun = 'ruht'; b.t = this.A(b).ruhe; b.z = null; b.last = []; FX.staub(b.pos, V3(0, 1, 0), 8); UI.meldung(`${nominativ(b.art)} ist verletzt und zieht sich zurück`); } },
   zeig(b, dt, froh = 0) { const m = b.m; m.root.position.copy(b.pos); m.root.rotation.y = b.yaw; m.pose(dt, b.v, { froh }); this.tuchSitz(m); },
 
   /* ---------- in der Luft ---------- */

@@ -41,7 +41,7 @@ const PORTAL = {
   /* ---------- Hin und zurück ---------- */
   rein(P) {
     Auftrag.warte = true; Ton.play(P.ton || 'portal'); UI.blende(() => {
-      Auftrag.warte = false; if (P1.hp <= 0 || G.modus === 'menu' || Auftrag.akt) return; this.vor = [P.davor.x, P.davor.z, P.yaw + Math.PI]; this.innen = P; BOOT.weg();
+      Auftrag.warte = false; if (P1.hp <= 0 || G.modus === 'menu' || Auftrag.akt) return; this.vor = [P.davor.x, P.davor.z, P.yaw + Math.PI]; this.innen = P; BOOT.weg(); KNIFF.weg();
       const A = (this.aussen = { eigen: P1.eigen, cover: W.cover, tier: BEGL.da, zeit: W.zeit }); for (const k of ['gegner', 'tiere', 'pferde', 'freunde', 'wuerfe', 'braende', 'pulver', 'scheiben']) { A[k] = G[k]; G[k] = []; } this.sicht(false); P1.eigen = null;
       this.hin(P.welt(), P);
       const a = { id: P.auftrag, t: 0, P, sch: 0, hatte: { ...P1.waffen }, waffe: P1.waffe }; Auftrag.akt = a; NEBEN[P.auftrag].start(a);
@@ -53,7 +53,7 @@ const PORTAL = {
   sicht(an) { const A = this.aussen; for (const k of ['gegner', 'tiere', 'pferde', 'freunde']) for (const e of A[k]) (e.mensch || e.modell).root.visible = an; for (const w of A.wuerfe) w.m.visible = an; for (const b of A.braende) for (const m of b.m) m.visible = an; if (A.tier) A.tier.m.root.visible = an; },
   /* Zurück vor das Portal; ohne Sieg bleiben die Fundstücke drüben */
   raus(a, sieg) {
-    const P = this.innen; if (!P) return; entferne(() => true); kistenWeg(); for (const w of G.wuerfe) W.scene.remove(w.m); for (const b of G.braende) for (const m of b.m) W.scene.remove(m); P.welt().aus(); const A = this.aussen; this.innen = null;
+    const P = this.innen; if (!P) return; KNIFF.weg(); entferne(() => true); kistenWeg(); for (const w of G.wuerfe) W.scene.remove(w.m); for (const b of G.braende) for (const m of b.m) W.scene.remove(m); P.welt().aus(); const A = this.aussen; this.innen = null;
     for (const k of ['gegner', 'tiere', 'pferde', 'freunde', 'wuerfe', 'braende', 'pulver', 'scheiben']) G[k] = A[k]; W.cover = A.cover; P1.eigen = A.eigen; W.zeit = A.zeit; this.sicht(true); this.aussen = null;
     if (!sieg) { for (const k of P.waffen) if (!a.hatte[k]) delete P1.waffen[k]; if (!P1.waffen[P1.waffe]) { P1.waffe = a.waffe; P1.modell.setWaffe(a.waffe); } }
     P1.griff = null; P1.pos.set(this.vor[0], 0, this.vor[1]); P1.pos.y = W.boden(this.vor[0], this.vor[1], W.hoehe(this.vor[0], this.vor[1]) + 0.5); P1.vel.set(0, 0, 0); P1.vy = 0; P1.luft = false; P1.yaw = P.yaw + Math.PI; P1.pitch = 0;

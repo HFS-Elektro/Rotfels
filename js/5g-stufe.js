@@ -8,8 +8,8 @@ const STUFE = {
   AB: [0, 1, 3, 5, 7, 9, 12, 15, 17, 19], bisher: 0, warte: 0, t: 0,
   gilt: () => G.art === 'story' && !PORTAL.innen,
   bits(n) { let k = 0; for (n = n | 0; n; n &= n - 1) k++; return k; },
-  /* einzeln: Missionen, Lager, Nebenaufträge */
-  teile() { const s = P1.stat; return [this.bits(s.mis), this.bits(s.lag), Object.values(s.auf || {}).filter(n => n > 0).length]; },
+  /* einzeln: Missionen, Lager, Nebenaufträge, große Gesuchte */
+  teile() { const s = P1.stat; return [this.bits(s.mis), this.bits(s.lag), Object.values(s.auf || {}).filter(n => n > 0).length, this.bits(s.gefasst)]; },
   erfolge() { return this.teile().reduce((a, b) => a + b, 0); },
   wert(n = this.erfolge()) { let l = 1; while (l < this.AB.length && n >= this.AB[l]) l++; return l; },
   /* Stände von vor den Leveln: aus Mission und Lagern nachrechnen */
@@ -30,5 +30,5 @@ const STUFE = {
     const neu = Object.values(PORTALE).some(P => P.stufe > this.bisher && P.stufe <= l && !P.frei()); this.bisher = l; Ton.play('erfolg'); UI.gross('Level ' + l, neu ? 'Irgendwo im Tal summt seit heute die Luft …' : l === 3 ? 'Im Tal reiten jetzt Revolverhelden: in jeder Hand eine Waffe' : l === 4 ? 'Die Banden rüsten auf: Achte auf Männer mit Eisenplatte' : l === 5 ? 'Die Banden werfen jetzt mit Dynamit' : 'Die Banditen nehmen dich ernster'); if (neu) Ton.play('portal');
   },
   /* Karte über den Fähigkeiten */
-  karte() { if (G.art !== 'story') return ''; const n = this.erfolge(), l = this.wert(n), ziel = this.AB[l], [m, g, a] = this.teile(); return `<div class="breit whinweis"><b>Level ${l}</b><span>${ziel === undefined ? 'Höher geht es nicht. ' : `Noch ${ziel - n} ${ziel - n === 1 ? 'Erfolg' : 'Erfolge'} bis Level ${l + 1}. `}Bisher: ${m} ${m === 1 ? 'Mission' : 'Missionen'}, ${g} befreite Lager, ${a} verschiedene Aufträge. Jeder Erfolg zählt einmal. Mit dem Level werden die Banden stärker, und im Tal tauchen Dinge auf, die vorher nicht da waren.</span></div>`; }
+  karte() { if (G.art !== 'story') return ''; const n = this.erfolge(), l = this.wert(n), ziel = this.AB[l], [m, g, a, s] = this.teile(); return `<div class="breit whinweis"><b>Level ${l}</b><span>${ziel === undefined ? 'Höher geht es nicht. ' : `Noch ${ziel - n} ${ziel - n === 1 ? 'Erfolg' : 'Erfolge'} bis Level ${l + 1}. `}Bisher: ${m} ${m === 1 ? 'Mission' : 'Missionen'}, ${g} befreite Lager, ${a} verschiedene Aufträge${s ? `, ${s} von 6 großen Gesuchten` : ''}. Jeder Erfolg zählt einmal. Mit dem Level werden die Banden stärker, und im Tal tauchen Dinge auf, die vorher nicht da waren.</span></div>`; }
 };

@@ -308,7 +308,7 @@ const Ton = {
   },
   play(name, pos) {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const far = { duese: 40, surr: 20, piep: 60, drohne: 25, glocke: 90, uzi: 48, sniper: 90, hupe: 45, sirene: 60, crash: 35, reifen: 22, blaster: 45, abwehr: 25, robo: 30, robotod: 35, schwung: 12, tor: 20, schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25, platsch: 22, falke: 45, knurr: 14, schnarch: 5, wuerfel: 7 }[name] || 9;
+    const far = { duese: 40, surr: 20, piep: 60, drohne: 25, glocke: 90, uzi: 48, sniper: 90, hupe: 45, sirene: 60, crash: 35, reifen: 22, blaster: 45, abwehr: 25, robo: 30, robotod: 35, schwung: 12, tor: 20, schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25, platsch: 22, falke: 45, knurr: 14, schnarch: 5, wuerfel: 7, lasso: 12, zurr: 12, zisch: 26, kiesel: 16, donner: 400 }[name] || 9;
     const wet = { uzi: 0.35, sniper: 0.9, sirene: 0.4, blaster: 0.3, portal: 0.8, robotod: 0.3, schuss: 0.5, leicht: 0.45, gewehr: 0.6, flinte: 0.6, sharps: 0.8, bumm: 0.9, heulen: 0.9, falke: 0.6, wiehern: 0.4, pfiff: 0.4, pfeife: 0.7 }[name] || 0;
     const o = this.out(pos, far, wet); if (!o) return;
     switch (name) {
@@ -334,6 +334,12 @@ const Ton = {
       case 'portal': this.ton(o, 'sine', 60, 420, 1.4, 0.5); this.ton(o, 'triangle', 240, 1300, 1.3, 0.16, 0.1); this.rausch(o, 1.5, 'bandpass', 300, 3600, 0.6, 0, 1); break;
       case 'tor': this.rausch(o, 0.5, 'bandpass', 500, 1500, 0.6, 0, 1); this.ton(o, 'sine', 90, 60, 0.4, 0.4); this.rausch(o, 0.08, 'lowpass', 900, 200, 0.7, 0.42); break;
       case 'summ': this.ton(o, 'sine', 82, 80, 1.3, 0.3); this.ton(o, 'triangle', 164, 167, 1.3, 0.09); break;
+      case 'lasso': for (const t of [0, 0.13]) this.rausch(o, 0.18, 'bandpass', 500, 1500, 0.35, t, 2); break;
+      case 'zurr': this.rausch(o, 0.16, 'bandpass', 1900, 500, 0.5, 0, 3); this.ton(o, 'triangle', 190, 90, 0.12, 0.25); break;
+      case 'zisch': this.rausch(o, 1.5, 'highpass', 2600, 900, 0.35); this.rausch(o, 0.25, 'lowpass', 500, 120, 0.7); break;
+      case 'kiesel': for (const t of [0, 0.11, 0.18]) this.rausch(o, 0.04, 'bandpass', rand(2000, 3000), 1400, 0.7 - t * 2, t, 5); break;
+      case 'zieh': this.rausch(o, 0.1, 'bandpass', 900, 3600, 0.3, 0, 2); this.ton(o, 'sine', 520, 260, 0.5, 0.1); break;
+      case 'donner': this.rausch(o, 0.5, 'lowpass', 900, 200, 0.8); this.rausch(o, 3.2, 'lowpass', 240, 50, 1, 0.12); this.ton(o, 'sine', 52, 26, 2.2, 0.5, 0.1); break;
       case 'klick': this.rausch(o, 0.03, 'bandpass', 3800, 2500, 0.5, 0, 3); break;
       case 'laden': this.rausch(o, 0.04, 'bandpass', 2600, 1800, 0.5, 0, 4); this.ton(o, 'triangle', 1900, 1200, 0.05, 0.12, 0.03); break;
       case 'hebel': this.rausch(o, 0.05, 'bandpass', 1900, 1400, 0.6, 0, 3); this.rausch(o, 0.05, 'bandpass', 2700, 2000, 0.7, 0.14, 3); break;

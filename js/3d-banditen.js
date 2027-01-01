@@ -35,7 +35,15 @@ const BANDEXTRA = {
   ezra: ['sakko', 0x9a90a0, 'zylinder', 0x121014, 0x5a1420, { platte: 1, mantel: 0x1c1a20 }, {}],
   schlaeger: ['bart', 0xffffff, 'melone', 0x16120f, 0x3a1410, { platte: 1 }, { hemd: 'schwarz', hose: 'braun' }],
   doppel: ['weste', 0xffffff, 'flach', 0x121010, 0xa8341f, { gurt: 1, mantel: 0x2a2024 }, { hemd: 'schwarz', hose: 'schwarz' }],
-  werfer: ['weste', 0xffffff, 'kappe', 0x7a2a1c, 0xb0862c, { dynamit: 1, rolle: 0x8a7a5a }, { hemd: 'sand', hose: 'gruen' }]
+  werfer: ['weste', 0xffffff, 'kappe', 0x7a2a1c, 0xb0862c, { dynamit: 1, rolle: 0x8a7a5a }, { hemd: 'sand', hose: 'gruen' }],
+  /* die sechs großen Gesuchten (6g-steckbriefe.js) */
+  s_amos: ['jeans', 0xffffff, 'flach', 0x5a564e, 0x3f4a3a, { mantel: 0x55584a, rolle: 0x6a5a44 }, { hemd: 'gruen', hose: 'braun' }, { haar: 'grau', bart: 'lang' }],
+  s_ned: ['hemd', 0xffffff, 'kappe', 0x0f0e10, 0x0f0e10, { maske: 1 }, { hemd: 'schwarz', hose: 'schwarz' }],
+  s_frieda: ['weste', 0xffffff, 'melone', 0x8a2a1a, 0xd09a30, { dynamit: 1, gurt: 1, maske: 1 }, { hemd: 'rot', hose: 'sand' }, { haar: 'rot' }],
+  s_juno: ['weste', 0xffffff, 'sombrero', 0xd8c8a4, 0x7a2a5a, { mantel: 0xc8b48c, maske: 1 }, { hemd: 'lila', hose: 'weiss' }],
+  s_barnaby: ['bart', 0xffffff, 'kappe', 0x6a5238, 0x8a7a5a, { mantel: 0x4a3c2e }, { hemd: 'braun', hose: 'gruen' }],
+  s_abel: ['sakko', 0x7a8090, 'zylinder', 0x1a1c24, 0x3a5a8a, { gurt: 1 }, {}],
+  s_ruben: ['sakko', 0xa07a70, 'zylinder', 0x2c1a16, 0xa8341f, { gurt: 1 }, {}]
 };
 const BANDKLEID = {};
 {

@@ -8,14 +8,22 @@ const KOENNEN = {
   baer: { art: 'Griffe', name: 'Bärengriff', text: 'Angeschlagene Gegner im Kampf niederringen (unter halber Gesundheit).', preis: 2 },
   beute: { art: 'Griffe', name: 'Flinke Finger', text: 'Wen du mit einem Griff ausschaltest, den durchsuchst du dabei gleich.', preis: 1 },
   tiefe: { art: 'Griffe', name: 'Aus der Tiefe', text: 'Vom Wasser aus ahnungslose Gegner am Ufer packen, auch aus vier Metern. Im Wasser wirst du viel schlechter bemerkt.', preis: 1 },
+  lasso: { art: 'Griffe', name: 'Lasso', text: 'Mit der Wurftaste bis 12 Meter weit. Ahnungslose ziehst du lautlos zu dir heran und schaltest sie aus, Reiter reißt du vom Pferd, im Kampf liegt der Gegner drei Sekunden am Boden. Anführer und Eisenbrüste reißen sich los.', preis: 2, allein: true },
+  fesseln: { art: 'Griffe', name: 'Fesseln', text: 'Wer am Lasso am Boden liegt, den kannst du fesseln: lautlos und ohne Toten.', preis: 1, braucht: 'lasso', allein: true },
   leise: { art: 'Sinne', name: 'Leiser Schritt', text: 'Geduckt bist du schneller und Gegner bemerken dich ein Drittel schlechter.', preis: 1 },
   spuren: { art: 'Sinne', name: 'Fährtenleser', text: 'Geduckt markierst du alle Gegner im Umkreis von 30 Metern.', preis: 1 },
   lupe: { art: 'Sinne', name: 'Klarer Blick', text: 'Nach jedem Griff läuft die Zeit 3 Sekunden lang langsamer.', preis: 2 },
-  ruhig: { art: 'Überleben', name: 'Ruhige Hand', text: 'Alle Waffen treffen 30 % genauer.', preis: 1 },
+  ablenken: { art: 'Sinne', name: 'Ablenken', text: 'Mit der Wurftaste ein Steinchen werfen, so oft du willst: Gegner im Umkreis von 18 Metern sehen dort nach, ohne Alarm. Der zweite Stein kurz danach macht sie misstrauisch.', preis: 1, allein: true },
+  rauch: { art: 'Sinne', name: 'Rauchbombe', text: 'Im Handwerk aus Schwarzpulver und Stoff. Acht Sekunden lang sieht niemand durch die Wolke, Verfolger verlieren dich, und lautlose Griffe gehen darin auch mitten im Kampf.', preis: 2, allein: true },
+  ruhig: { art: 'Schütze', name: 'Ruhige Hand', text: 'Alle Waffen treffen 30 % genauer.', preis: 1 },
+  ziehen: { art: 'Schütze', name: 'Schnelles Ziehen', text: 'Sind Gegner nah und du wechselst zu Revolver oder Bogen, läuft die Zeit eine Sekunde langsamer und der erste Schuss sitzt genau. Danach 12 Sekunden Pause.', preis: 2, allein: true },
+  faecher: { art: 'Schütze', name: 'Fächern', text: 'Revolver ohne Zielen: Schusstaste halten leert die Trommel rasend schnell, aber ungenau. Nicht mit zwei Revolvern.', preis: 2, allein: true },
   zaeh: { art: 'Überleben', name: 'Zähe Haut', text: 'Du steckst 15 % weniger Schaden ein.', preis: 2 },
   wund: { art: 'Überleben', name: 'Wundkunde', text: 'Ein Verband heilt 80 statt 50 Gesundheit.', preis: 1 },
   lunge: { art: 'Überleben', name: 'Perlentaucher', text: 'Deine Luft reicht 50 statt 30 Sekunden, und du schwimmst schneller.', preis: 1 },
-  /* fund = nicht zu kaufen: lernt man in den Portalen (P1.lern) und sieht es erst danach */
+  rudel: { art: 'Begleiter', name: 'Rudelführer', text: 'Dein Tier braucht ein Drittel kürzere Pausen und hält deutlich mehr aus.', preis: 2, allein: true },
+  /* braucht = erst danach zu lernen, allein = nicht in der gemeinsamen Runde.
+     fund = nicht zu kaufen: lernt man in den Portalen (P1.lern) und sieht es erst danach */
   zweiuzi: { art: 'Aus fremden Welten', name: 'Zwei Uzis', text: 'In jeder Hand eine Uzi: fast doppelt so schnell und doppelt so viel Schuss, aber ungenauer. Nur zu Fuß. Wechsel mit der Waffentaste oder im Waffenrad.', preis: 0, fund: true },
   klingeblaster: { art: 'Aus fremden Welten', name: 'Klinge und Blaster', text: 'Rechts das Laserschwert, links der Blaster. Die Schusstaste schießt, und wer nah vor dir steht, bekommt die Klinge. Abwehren geht weiter. Nur zu Fuß. Wechsel mit der Taste des Schwerts oder im Waffenrad.', preis: 0, fund: true }
 };
@@ -27,17 +35,17 @@ const Griff = {
   ziel() {
     const p = P1, K = p.koennen; if (NETZ.drin || p.hp <= 0 || p.pferd || p.boot || p.kutsche || p.griff || p.hieb > 0 || (Auftrag.akt && Auftrag.akt.fest)) return null; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let best = null, bd = 9; const nass = K.tiefe && SEE.nass(p);
     for (const g of G.gegner) {
-      if (g.tot || g.boss) continue; const dx = g.pos.x - p.pos.x, dz = g.pos.z - p.pos.z, d = Math.hypot(dx, dz); if (d > 5.5 || d >= bd) continue; const dy = p.pos.y - g.pos.y, ahnt = g.zust === 'kampf'; if (d > 0.7 && (-s * dx - c * dz) / d < 0.5) continue; let art = null;
+      if (g.tot || g.boss || g.steckbrief || (g.liegt && g.liegt.zug)) continue; const dx = g.pos.x - p.pos.x, dz = g.pos.z - p.pos.z, d = Math.hypot(dx, dz); if (d > 5.5 || d >= bd) continue; const dy = p.pos.y - g.pos.y, ahnt = g.zust === 'kampf'; if (d > 0.7 && (-s * dx - c * dz) / d < 0.5) continue; let art = null;
       if (nass && !ahnt && !g.pferd && d < 4 && Math.abs(dy) < 2.9) art = 'tiefe';
       else if (g.pferd) { if (K.reiter && d < 2.7 && Math.abs(dy) < 1.6) art = 'reiter'; }
       else if (dy > 1.6) { if (K.sturz && !ahnt && dy < 9 && d < 4.5) art = 'sturz'; }
-      else if (Math.abs(dy) < 1.3) { if (this.kette > 0 && K.matt) art = 'matt'; else if (d < 2.6) art = !ahnt ? 'griff' : g.wirr > 0 || g.ruecken(p) ? 'hinten' : K.baer && g.hp < g.maxHp * 0.5 ? 'baer' : null; }
+      else if (Math.abs(dy) < 1.3) { if (this.kette > 0 && K.matt) art = 'matt'; else if (d < 2.6) art = !ahnt || g.liegt ? 'griff' : g.wirr > 0 || g.ruecken(p) || KNIFF.drin(g.pos) ? 'hinten' : K.baer && g.hp < g.maxHp * 0.5 ? 'baer' : null; }
       if (art && W.sicht(p.auge(), g.auge())) { best = { g, art }; bd = d; }
     } return best;
   },
   aktion() { const z = this.ziel(); return z && { d: 0, text: this.TEXT[z.art], dauer: 0, fn: () => this.los(z) }; },
   los({ g, art }) {
-    if (art !== 'matt') this.zahl = 0; this.zahl++; this.kette = 0; if (g.pferd) { const y = g.pos.y; g.absteigen(); g.pos.y = Math.max(g.pos.y, y - 1); }
+    if (art !== 'matt') this.zahl = 0; this.zahl++; this.kette = 0; if (g.liegt) KNIFF.auf(g); if (g.pferd) { const y = g.pos.y; g.absteigen(); g.pos.y = Math.max(g.pos.y, y - 1); }
     const v = V3().subVectors(P1.pos, g.pos), n = V3(v.x, 0, v.z); if (n.lengthSq() < 0.01) n.set(Math.sin(P1.yaw), 0, Math.cos(P1.yaw)); n.normalize(); const sitzt = g.leben ? (g.leben.art === 'schlaf' ? 2 : 1) : 0; P1.leiter = null;
     P1.griff = { g, art, tief: sitzt, t: 0, dauer: art === 'matt' ? 1.05 : 1.4, von: v, nach: n.multiplyScalar(sitzt || g.T.roboter ? 0.72 : 0.44), still: g.zust !== 'kampf' }; g.imGriff = true; P1.ladenT = 0; P1.heilT = 0; P1.vel.set(0, 0, 0); P1.duck = false; if (P1.schwimmt || art === 'tiefe') SEE.platsch(P1.pos, 0.8); P1.schwimmt = false; Ton.play('schritt'); this.cam = null;
   },
@@ -89,7 +97,7 @@ const Griff = {
   /* Karten im Inventarfenster */
   karten() {
     let art = ''; return STUFE.karte() + `<div class="breit whinweis"><b>${P1.punkte} ${P1.punkte === 1 ? 'Punkt' : 'Punkte'} frei</b><span>${NETZ.tal ? 'Punkte gibt es für befreite Lager.' : NETZ.schiff ? 'Punkte gibt es für jeden gewonnenen Kampf an Bord.' : NETZ.stadt ? 'Einen Punkt gibt es für jede zweite besiegte Bande.' : NETZ.gegen ? 'Einen Punkt gibt es, wenn du fünfmal jemanden erwischt hast' + (NETZ.wellen ? ', und nach jeder zweiten Welle.' : '.') : NETZ.drin ? 'Punkte gibt es nach jeder zweiten Welle.' : `Punkte gibt es für Missionen, befreite Lager und Nebenaufträge. Ahnungslose Gegner kannst du von Anfang an lautlos ausschalten: nah heran und ${TOUCH.an ? 'den Hinweis im Bild antippen' : 'E drücken'}. Auch im Kampf klappt es von hinten und bei jedem, den dein Begleiter gerade ablenkt. Wer dich entdeckt, ruft erst nach einem Augenblick Hilfe (gelbes Ausrufezeichen): Schalte ihn vorher leise aus, dann merken die anderen nichts.`}</span></div>` +
-      Object.entries(KOENNEN).filter(([id, k]) => (!k.fund || P1.koennen[id]) && (!NETZ.drin || (k.art !== 'Griffe' && id !== 'lupe'))).map(([id, k]) => { const hat = P1.koennen[id], ok = !hat && P1.punkte >= k.preis, t = k.art !== art ? `<h3 class="breit">${(art = k.art)}</h3>` : ''; return t + `<div class="karte ${hat ? 'hat' : ok ? 'geht' : ''}"><h3>${k.name}</h3><p>${k.text}</p><div class="kosten"><span class="${hat || ok ? 'da' : 'fehlt'}">${k.fund ? 'Nicht von hier' : `${k.preis} ${k.preis === 1 ? 'Punkt' : 'Punkte'}`}</span></div><button data-lern="${id}" ${ok ? '' : 'disabled'}>${hat ? 'Gelernt' : 'Lernen'}</button></div>`; }).join('');
+      Object.entries(KOENNEN).filter(([id, k]) => (!k.fund || P1.koennen[id]) && (!NETZ.drin || (k.art !== 'Griffe' && id !== 'lupe' && !k.allein))).map(([id, k]) => { const hat = P1.koennen[id], vor = k.braucht && !P1.koennen[k.braucht], ok = !hat && !vor && P1.punkte >= k.preis, t = k.art !== art ? `<h3 class="breit">${(art = k.art)}</h3>` : ''; return t + `<div class="karte ${hat ? 'hat' : ok ? 'geht' : ''}"><h3>${k.name}</h3><p>${k.text}</p><div class="kosten"><span class="${hat || ok ? 'da' : 'fehlt'}">${k.fund ? 'Nicht von hier' : `${k.preis} ${k.preis === 1 ? 'Punkt' : 'Punkte'}${vor ? `, erst ${KOENNEN[k.braucht].name}` : ''}`}</span></div><button data-lern="${id}" ${ok ? '' : 'disabled'}>${hat ? 'Gelernt' : 'Lernen'}</button></div>`; }).join('');
   },
-  lerne(id) { const k = Object.hasOwn(KOENNEN, id) && KOENNEN[id]; if (!k || k.fund || P1.koennen[id] || P1.punkte < k.preis) return; P1.punkte -= k.preis; P1.koennen[id] = 1; Ton.play('erfolg'); Mission.speichern(Mission.pause > 0); }
+  lerne(id) { const k = Object.hasOwn(KOENNEN, id) && KOENNEN[id]; if (!k || k.fund || P1.koennen[id] || P1.punkte < k.preis || (k.braucht && !P1.koennen[k.braucht]) || (k.allein && NETZ.drin)) return; P1.punkte -= k.preis; P1.koennen[id] = 1; Ton.play('erfolg'); Mission.speichern(Mission.pause > 0); }
 };

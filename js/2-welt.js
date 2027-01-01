@@ -261,12 +261,12 @@ const Himmel = {
     u.glow.value.copy(C(0xfff0cf)).lerp(C(0xff8a3a), gold).multiplyScalar(smooth(-0.2, 0.05, el));
     u.wolke.value.copy(C(0x1a2030)).lerp(C(0xffffff), tag).lerp(C(0xf3b488), gold * 0.8);
     u.nacht.value = 1 - tag; u.t.value += dt;
-    this.nacht = 1 - tag;
+    this.nacht = 1 - tag; WETTER.himmel(u);
     const mond = el < 0.02, L = mond ? V3(-dir.x, Math.max(0.45, -dir.y), 0.5).normalize() : V3(dir.x, Math.max(dir.y, 0.1), dir.z).normalize();
     this.sonne.color.copy(mond ? C(0x8fa9e0) : C(0xfff1dc).lerp(C(0xff9a50), gold));
     this.sonne.intensity = mond ? 1.7 * smooth(0.02, -0.15, el) : 3.6 * smooth(0.0, 0.25, el);
     this.hemi.intensity = lerp(0.95, 0.35, tag); this.hemi.color.copy(u.hor.value).lerp(C(0x8fa9e0), 1 - tag);
-    this.scene.fog.color.copy(u.hor.value).lerp(u.zen.value, 0.12);
+    this.scene.fog.color.copy(u.hor.value).lerp(u.zen.value, 0.12); WETTER.licht(this);
     const r = 116 / this.sonne.shadow.mapSize.x, fx = Math.round(fokus.x / r) * r, fz = Math.round(fokus.z / r) * r;
     this.sonne.target.position.set(fx, fokus.y, fz); this.sonne.position.set(fx, fokus.y, fz).addScaledVector(L, 200);
     if (extra) { extra.color.copy(this.sonne.color); extra.intensity = this.sonne.intensity; extra.position.copy(L); }
