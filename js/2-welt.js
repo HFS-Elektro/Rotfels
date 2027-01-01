@@ -359,7 +359,7 @@ function bauePflanzen(scene) {
 function grasUpdate(px, pz) {
   if (W.ebene !== null) return;
   if (dist2d(px, pz, W.grasX, W.grasZ) < 7) return; const FS = FORT.g && FORT.S; W.grasX = px; W.grasZ = pz; stufenUpdate(px, pz);
-  const S = 1.45, N = TOUCH.an ? 24 : 40, m = W.grasMesh, ox = Math.round(px / S), oz = Math.round(pz / S), o = new THREE.Object3D(), c = new THREE.Color(), c1 = new THREE.Color(0xc9b27a), c2 = new THREE.Color(0x9aa060); let n = 0;
+  const S = 1.45, N = TOUCH.an ? 24 : 40, m = W.grasMesh, ox = Math.round(px / S), oz = Math.round(pz / S), o = new THREE.Object3D(), c = new THREE.Color(), insel = WELT.fern && INSEL.seite({ x: px }), /* auf der Pirateninsel ist es grün */ c1 = new THREE.Color(insel ? 0x6f9a3c : 0xc9b27a), c2 = new THREE.Color(insel ? 0x47782c : 0x9aa060); let n = 0;
   for (let i = -N; i <= N; i++) for (let k = -N; k <= N; k++) {
     if (i * i + k * k > N * N || n >= 6400) continue; const a = ox + i, b = oz + k, h1 = hash2(a, b, 1), x = (a + h1) * S, z = (b + hash2(a, b, 2)) * S;
     if (hash2(a, b, 3) > W.grasAn(x, z) * RUF.gras(x, z) || (FS && dist2d(x, z, FS.x, FS.z) < 24 && FORT.drin(x, z))) continue; const s = (0.55 + hash2(a, b, 4) * 0.8) * (1 - smooth(N * 0.8, N, Math.hypot(i, k)) * 0.8);

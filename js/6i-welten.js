@@ -43,7 +43,7 @@ const WELT = {
     const H = HALTE[this.halt], x = H.mitte + 2, z = GLEIS.z + 3, neben = dx => { const q = V3(H.mitte + dx, 0, GLEIS.z + 7); W.schieben(q, 0.7); q.y = W.boden(q.x, q.z, W.hoehe(q.x, q.z) + 0.4); return q; }; return { x, y: W.boden(x, z, GLEIS.y(x) + 1.2), z, yaw: Math.PI, pferd: neben(-16), tier: neben(-14.5) };
   },
   /* still zurück ins Tal: vor dem Aufräumen für Hauptmenü, neues Spiel und gemeinsame Runde */
-  heim() { if (!this.fern) return; if (P1.pferd) P1.absitzen(); entferne(() => true); kistenWeg(); SEGLER.neu(); for (const w of G.wuerfe) W.scene.remove(w.m); G.wuerfe = []; for (const b of G.braende) for (const m of b.m) W.scene.remove(m); G.braende = []; for (const q of G.pferde) W.scene.remove(q.modell.root); G.pferde = []; P1.eigen = P1.pferd = null; BEGL.weg(); KNIFF.weg(); this.tausche('tal'); this.cp = this.vor = null; },
+  heim() { if (!this.fern) return; if (P1.pferd) P1.absitzen(); entferne(() => true); kistenWeg(); SEGLER.neu(); INSEL.neu(); for (const w of G.wuerfe) W.scene.remove(w.m); G.wuerfe = []; for (const b of G.braende) for (const m of b.m) W.scene.remove(m); G.braende = []; for (const q of G.pferde) W.scene.remove(q.modell.root); G.pferde = []; P1.eigen = P1.pferd = null; BEGL.weg(); KNIFF.weg(); this.tausche('tal'); this.cp = this.vor = null; },
 
   /* ---------- Fahrkarte ---------- */
   /* Kapitel 2: erst wenn die Geschichte auf dieser Seite zu Ende ist */
@@ -70,12 +70,12 @@ const WELT = {
   },
   /* nach einem Tod in der Ferne: am Kontrollpunkt dort, das Tal bleibt, wie es ist */
   nochmal() {
-    SEGLER.tod(); entferne(() => true); kistenWeg(); KNIFF.weg(); for (const w of G.wuerfe) W.scene.remove(w.m); G.wuerfe = []; const c = this.cp, m = P1.modell; P1.reset(); P1.hp = 100; m.fall = 0; m.tr = null; m.leib.rotation.set(0, 0, 0); m.leib.position.set(0, 0, 0); m.kopf.rotation.set(0, 0, 0);
+    SEGLER.tod(); INSEL.neu(); entferne(() => true); kistenWeg(); KNIFF.weg(); for (const w of G.wuerfe) W.scene.remove(w.m); G.wuerfe = []; const c = this.cp, m = P1.modell; P1.reset(); P1.hp = 100; m.fall = 0; m.tr = null; m.leib.rotation.set(0, 0, 0); m.leib.position.set(0, 0, 0); m.kopf.rotation.set(0, 0, 0);
     P1.pos.set(c.x, W.boden(c.x, c.z, this.da.hoch(c.x, c.z)), c.z); P1.vel.set(0, 0, 0); P1.vy = 0; P1.yaw = c.yaw; P1.verband = Math.max(2, P1.verband); P1.gibMun('rev', Math.max(0, 24 - P1.mun.rev)); if (P1.waffen.gewehr) P1.gibMun('gew', Math.max(0, 24 - P1.mun.gew)); pferdHer();
   },
 
   /* ---------- Spielstand: pos bleibt ein Platz im Tal, k2 sagt, wo man wirklich ist ---------- */
-  speicher() { if (!this.fern) return undefined; const p = P1.pos, schiff = SEGLER.speicher(), ok = !P1.schwimmt && !P1.deck && this.h(p.x, p.z, p.y) > WASSER, c = this.cp; if (ok) this.cp = { x: p.x, z: p.z, yaw: P1.yaw }; return { ort: this.ort, halt: this.halt, pos: P1.deck ? Object.values(SEGLER.kai()) : ok || !c ? [p.x, p.z, P1.yaw] : [c.x, c.z, c.yaw], ...(schiff ? { schiff } : {}) }; },
+  speicher() { if (!this.fern) return undefined; if (PORTAL.innen) return { ort: this.ort, halt: this.halt, pos: [...PORTAL.vor] }; /* Höhle: vor dem Eingang */ const p = P1.pos, schiff = SEGLER.speicher(), ok = !P1.schwimmt && !P1.deck && this.h(p.x, p.z, p.y) > WASSER, c = this.cp; if (ok) this.cp = { x: p.x, z: p.z, yaw: P1.yaw }; return { ort: this.ort, halt: this.halt, pos: P1.deck ? Object.values(SEGLER.kai()) : ok || !c ? [p.x, p.z, P1.yaw] : [c.x, c.z, c.yaw], ...(schiff ? { schiff } : {}) }; },
   pruefe(k, z) { return k && typeof k.ort === 'string' && k.ort !== 'tal' && Object.hasOwn(WELTEN, k.ort) && Array.isArray(k.pos) ? { ort: k.ort, halt: k.halt === 'bahnhof' ? 'bahnhof' : 'stadt', pos: [z(k.pos[0], -360, 360, 0), z(k.pos[1], -360, 360, 0), z(k.pos[2], -1e4, 1e4, 0)], ...(Array.isArray(k.schiff) ? { schiff: [z(k.schiff[0], -340, 340, 0), z(k.schiff[1], -340, 340, 0), z(k.schiff[2], -1e4, 1e4, 0), z(k.schiff[3], 1, 120, 120)] } : {}) } : undefined; },
   laden(k) { const o = this.pruefe(k, (v, a, b, s) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : s)); if (!o || !this.frei()) return false; this.halt = o.halt; this.vor = [P1.pos.x, P1.pos.z, P1.yaw]; this.wechsle(o.ort, o.pos); SEGLER.neu(); SEGLER.laden(o.schiff); return true; },
 
@@ -83,5 +83,5 @@ const WELT = {
   /* Platz hinter dem Spieler für einen Begleiter, auch auf einem Steg */
   hinter(d) { const p = P1.pos; if (P1.deck) d = Math.min(d, 4); for (let i = 0; i < 16; i++) { const a = P1.yaw + Math.PI + rand(-0.3, 0.3) * i, r = d * (1 - i * 0.045), q = V3(p.x - Math.sin(a) * r, 0, p.z - Math.cos(a) * r); q.y = this.h(q.x, q.z, p.y + 0.3); if (q.y > WASSER + 0.1 && Math.abs(q.y - p.y) < 4 && !W.schieben(q, 0.5)) return q; } return null; },
   /* Platz fürs Pferd neben dem Spieler, sonst am festen Platz der Welt */
-  pferdPlatz() { const p = P1.pos; if (W.hoehe(p.x, p.z) > 0.2) { const q = freiePos(p.x + Math.cos(P1.yaw) * 5, p.z - Math.sin(P1.yaw) * 5, 5); if (W.hoehe(q.x, q.z) > 0 && !W.schieben(q.clone(), 0.7)) return q; } return this.da.pferd(); }
+  pferdPlatz() { const p = P1.pos; if (W.hoehe(p.x, p.z) > 0.2 && !(this.da.ohnePferd && this.da.ohnePferd(p))) { const q = freiePos(p.x + Math.cos(P1.yaw) * 5, p.z - Math.sin(P1.yaw) * 5, 5); if (W.hoehe(q.x, q.z) > 0 && !W.schieben(q.clone(), 0.7)) return q; } return this.da.pferd(); }
 };

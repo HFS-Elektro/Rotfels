@@ -24,7 +24,7 @@ const KUESTE = (WELTEN.kueste = {
     /* Trasse vor dem Tunnel, Stadt und Leuchtturm sind eben */
     if (x > -304 && x < -240) h = lerp(KUEH, h, smooth(4, 20, Math.abs(z + 62)));
     const d = Math.hypot(Math.max(0, -252 - x), Math.max(0, Math.abs(z - 2) - 88)); if (s < -1) h = lerp(KUEH, h, smooth(2, 26, d));
-    return lerp(TURM.h, h, smooth(8, 17, dist2d(x, z, TURM.x, TURM.z)));
+    return x > 50 ? Math.max(h, INSEL.form(x, z)) : lerp(TURM.h, h, smooth(8, 17, dist2d(x, z, TURM.x, TURM.z)));
   },
   /* Wege: Abstand zur nächsten Strecke */
   WEG: [[-245, 0, -123, 0], [-133, -88, -133, 92], [-216, -54, -212, -30], [-212, -30, -212, 0], [-133, 92, -150, 150], [-133, -88, -112, -128], [-112, -128, TURM.x, TURM.z + 6]],
@@ -36,11 +36,11 @@ const KUESTE = (WELTEN.kueste = {
   gelaende(scene) {
     const R = SEG + 1, H = W.H; for (let iz = 0; iz < R; iz++) for (let ix = 0; ix < R; ix++) H[iz * R + ix] = this.form(ix * CELL - HALF, iz * CELL - HALF); W.H0 = H;
     const g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, SEG, SEG); g.rotateX(-Math.PI / 2); const P = g.attributes.position, N0 = P.count; for (let i = 0; i < N0; i++) P.setY(i, H[i]); g.computeVertexNormals();
-    const C = h => new THREE.Color(h), sand = C(0xe6d3a4), duene = C(0xbfae78), gruen = C(0x8a9454), staub = C(0xcdb692), fels = C(0x9a8a78), fels2 = C(0x6f655c), nass = C(0x9c8a64), grund = C(0x8fa08a), tief = C(0x3f5a5c), c = C(0), col = new Float32Array(N0 * 3), N = g.attributes.normal;
+    const C = h => new THREE.Color(h), sand = C(0xe6d3a4), duene = C(0xbfae78), gruen = C(0x8a9454), staub = C(0xcdb692), fels = C(0x9a8a78), fels2 = C(0x6f655c), nass = C(0x9c8a64), grund = C(0x8fa08a), tief = C(0x3f5a5c), IF = { sand, nass, fels, fels2, blatt: C(0x5d7a3c), moos: C(0x43622f), erde: C(0xa98e62) }, c = C(0), col = new Float32Array(N0 * 3), N = g.attributes.normal;
     for (let i = 0; i < N0; i++) {
       const x = P.getX(i), z = P.getZ(i), h = H[i], s = x - this.ufer(z), n1 = fbm(x * 0.022 + 5, z * 0.022 + 5, 4, 63), st = this.stadt(x, z), w = this.weg(x, z), strand = smooth(97, 118, z) * smooth(-44, -26, s), f = smooth(0.88, 0.72, N.getY(i)) * smooth(-2, 1, h);
       c.copy(duene).lerp(gruen, smooth(0.36, 0.6, n1) * 0.85).lerp(sand, strand); const pfad = Math.max(1 - smooth(2, 5, w), (1 - smooth(-1, 7, st)) * (0.45 + smooth(0.62, 0.4, n1) * 0.45)); c.lerp(staub, pfad * 0.85 * (1 - strand)); c.lerp(Math.sin(h * 1.3 + n1 * 6) > 0 ? fels : fels2, f); c.lerp(nass, smooth(-0.3, -1.2, h)); c.lerp(grund, smooth(-1.6, -4, h)).lerp(tief, smooth(-6, -13, h)); c.toArray(col, i * 3);
-      W.gras[i] = clamp((0.3 + smooth(0.34, 0.56, n1) * 0.8) * (1 - pfad * 1.4) * (1 - strand) * (1 - f * 1.6) * smooth(0.2, 1.4, h), 0, 1);
+      W.gras[i] = clamp((0.3 + smooth(0.34, 0.56, n1) * 0.8) * (1 - pfad * 1.4) * (1 - strand) * (1 - f * 1.6) * smooth(0.2, 1.4, h), 0, 1); if (x > 100 && h > -7) { const g_ = INSEL.farbe(c, IF, x, z, h, N.getY(i)); c.toArray(col, i * 3); W.gras[i] = g_; }
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); const U = g.attributes.uv; for (let i = 0; i < N0; i++) U.setXY(i, P.getX(i) / 5, -P.getZ(i) / 5); bodenKacheln(scene, g, W.bodenMat);
     /* Meer: reicht bis in den Dunst; darunter dunkler Grund jenseits der Karte */
@@ -57,7 +57,7 @@ const KUESTE = (WELTEN.kueste = {
     for (let w = 0; w < 15; w++) { const a = w * 0.419 + (w % 2) * 0.2; for (let i = 0; i < 6; i++) for (const q of [-1, 1]) { const A = v(a, i / 6, 0), B = v(a, (i + 1) / 6, 0), D = v(a, i / 6, q), E = v(a, (i + 1) / 6, q); for (const t of [A, B, D, B, E, D]) { pos.push(...t); nor.push(0.2 * Math.cos(a), 0.95, 0.2 * Math.sin(a)); const hell = 0.7 + 0.5 * (i / 6); farb.push(0.085 * hell, 0.17 * hell, 0.035 * hell); } } }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); wg.setAttribute('color', new THREE.Float32BufferAttribute(farb, 3)); const wm = windMat(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }), 0.013);
     const PA = [...streu(46, -230, -126, 104, 250, (x, y, z) => y > 0.7 && y < 9 && this.frei(x, z, 1) && flach(x, z), (x, y, z) => ({ x, y, z, s: 0.8 + r() * 0.5, r: r() * 6.28 })), ...[[-139, -14], [-139, 15], [-139, -88], [-139, 86], [-226, 12], [-246, -12], [-212, -50]].map(([x, z]) => ({ x, y: W.hoehe(x, z), z, s: 1 + r() * 0.3, r: r() * 6.28 }))];
-    inst(scene, S.geometry(), M.wood, PA); inst(scene, wg, wm, PA); for (const p of PA) W.cyl(p.x, p.z, 0.2 * p.s, 5 * p.s, p.y);
+    const SG = S.geometry(); this.palme = (L) => { inst(scene, SG, M.wood, L); inst(scene, wg, wm, L); for (const p of L) W.cyl(p.x, p.z, 0.2 * p.s, 5 * p.s, p.y); }; /* auch für die Insel */ inst(scene, SG, M.wood, PA); inst(scene, wg, wm, PA); for (const p of PA) W.cyl(p.x, p.z, 0.2 * p.s, 5 * p.s, p.y);
     inst(scene, karten(11, 0.5, 0.95, 3).geometry(), M.busch, streu(420, -380, -90, -330, 330, (x, y, z) => y > 1 && this.frei(x, z) && flach(x, z, 0.8), (x, y, z) => ({ x, y: y + 0.28, z, s: 0.6 + r() * 1.1, r: r() * 6.28, c: pick([0xffffff, 0xd8e0a8, 0xb8c890]) })));
     /* Felsen: an der Klippe, im Hinterland und unter Wasser */
     for (let k = 0; k < 2; k++) { const F = [...streu(70, -380, -60, -340, 330, (x, y, z) => y > 0.5 && this.frei(x, z, 1), (x, y, z) => ({ x, y: y - 0.1, z, s: r() < 0.25 ? 1.5 + r() * 2.2 : 0.3 + r() * 0.8, r: r() * 6.28, c: pick([0xa89a88, 0x8a7e70, 0xb8a890]) })), ...streu(34, -125, -45, -260, -100, (x, y, z) => y < 1 && y > -5 && dist2d(x, z, TURM.x, TURM.z) > 14, (x, y, z) => ({ x, y: y - 0.2, z, s: 1.2 + r() * 2.4, r: r() * 6.28, c: pick([0x7a7268, 0x686058]) })), ...streu(60, -112, 20, -90, 250, (x, y, z) => y < -3.5 && !(x < -66 && Math.abs(z) < 50), (x, y, z) => ({ x, y: y - 0.1, z, s: 0.3 + r() * 1.1, r: r() * 6.28, c: pick([0x8a8a70, 0x74806c]) }))]; inst(scene, weiss(steinGeo(k + 6)), M.rock, F, true, null, 200); for (const p of F) if (p.s > 0.6) { W.cyl(p.x, p.z, p.s * 0.82, p.s * 0.68, p.y, 'stein'); if (p.s > 0.9 && p.s < 2.6 && p.y > 0) W.cover.push({ x: p.x, z: p.z, r: p.s * 0.85 }); } }
@@ -116,10 +116,10 @@ const KUESTE = (WELTEN.kueste = {
   },
   /* Steg auf Pfählen in Höhe des Kais; darunter kann man hindurchschwimmen */
   steg(o, S, D) {
-    const l = S.x1 - KAI, mx = KAI + l / 2, bohlen = (x0, x1, z0, z1) => { for (let x = x0 + 0.2; x < x1; x += 0.4) o.box('wood', 0.36, 0.09, z1 - z0, 0x94795a, x + D, 0.02, (z0 + z1) / 2, { vary: 0.16 }); o.col(x1 - x0, 0.3, z1 - z0, (x0 + x1) / 2 + D, -0.09, (z0 + z1) / 2); for (const q of [z0 + 0.2, z1 - 0.2]) o.box('wood', x1 - x0, 0.22, 0.2, 0x6a5238, (x0 + x1) / 2 + D, -0.13, q); };
-    bohlen(KAI, S.x1, S.z - S.b / 2, S.z + S.b / 2); const pf = (x, z, hoch) => { const y = W.hoehe(x, z) - KUEH - 0.5; o.geo('wood', new THREE.CylinderGeometry(0.16, 0.18, hoch - y, 9), 0x5a4a38, x + D, (hoch + y) / 2, z); W.cyl(x, z, 0.18, hoch - y, KUEH + y + 1); };
-    for (let x = KAI + 4; x <= S.x1 - 0.3; x += 6) for (const s of [-1, 1]) pf(x, S.z + s * (S.b / 2 + 0.12), 0.75); if (S.kopf) { const a = S.z - S.kopf / 2, b = S.z + S.kopf / 2; bohlen(S.x1 - 5, S.x1, a, S.z - S.b / 2); bohlen(S.x1 - 5, S.x1, S.z + S.b / 2, b); for (const x of [S.x1 - 4.8, S.x1 - 0.1]) for (const z of [a + 0.3, b - 0.3]) pf(x, z, 0.9); }
-    for (const x of [mx - 8, S.x1 - 2]) { o.box('wood', 0.12, 2.5, 0.12, 0x5a4a38, x + D, 1.25, S.z + S.b / 2 - 0.3); o.laterne(x + D, 2.65, S.z + S.b / 2 - 0.3); } o.kiste(S.x1 - 3 + D, S.z - S.b / 2 + 0.7, 0.8, 0.065); o.fass(S.x1 - 4.2 + D, S.z - S.b / 2 + 0.6, 0.065);
+    const A = S.x0 ?? KAI, w = Math.sign(S.x1 - A), l = S.x1 - A, mx = A + l / 2, laengs = (a, b, z0, z1) => bohlen(Math.min(a, b), Math.max(a, b), z0, z1), bohlen = (x0, x1, z0, z1) => { for (let x = x0 + 0.2; x < x1; x += 0.4) o.box('wood', 0.36, 0.09, z1 - z0, 0x94795a, x + D, 0.02, (z0 + z1) / 2, { vary: 0.16 }); o.col(x1 - x0, 0.3, z1 - z0, (x0 + x1) / 2 + D, -0.09, (z0 + z1) / 2); for (const q of [z0 + 0.2, z1 - 0.2]) o.box('wood', x1 - x0, 0.22, 0.2, 0x6a5238, (x0 + x1) / 2 + D, -0.13, q); };
+    laengs(A, S.x1, S.z - S.b / 2, S.z + S.b / 2); const pf = (x, z, hoch) => { const y = W.hoehe(x, z) - KUEH - 0.5; o.geo('wood', new THREE.CylinderGeometry(0.16, 0.18, hoch - y, 9), 0x5a4a38, x + D, (hoch + y) / 2, z); W.cyl(x, z, 0.18, hoch - y, KUEH + y + 1); };
+    for (let t = 4; t <= Math.abs(l) - 0.3; t += 6) for (const s of [-1, 1]) pf(A + w * t, S.z + s * (S.b / 2 + 0.12), 0.75); if (S.kopf) { const a = S.z - S.kopf / 2, b = S.z + S.kopf / 2; laengs(S.x1 - 5 * w, S.x1, a, S.z - S.b / 2); laengs(S.x1 - 5 * w, S.x1, S.z + S.b / 2, b); for (const x of [S.x1 - 4.8 * w, S.x1 - 0.1 * w]) for (const z of [a + 0.3, b - 0.3]) pf(x, z, 0.9); }
+    for (const x of [mx - 8 * w, S.x1 - 2 * w]) { o.box('wood', 0.12, 2.5, 0.12, 0x5a4a38, x + D, 1.25, S.z + S.b / 2 - 0.3); o.laterne(x + D, 2.65, S.z + S.b / 2 - 0.3); } o.kiste(S.x1 - 3 * w + D, S.z - S.b / 2 + 0.7, 0.8, 0.065); o.fass(S.x1 - 4.2 * w + D, S.z - S.b / 2 + 0.6, 0.065);
   },
   turm(scene) {
     const o = new Ort(TURM.x, TURM.z), T = 11; o.geo('rock', new THREE.CylinderGeometry(2.0, 2.6, 12, 26), 0xe8e2d4, 0, 6, 0); for (const y of [3, 7.4]) o.geo('rock', new THREE.CylinderGeometry(lerp(2.64, 2.04, (y + 0.8) / 12), lerp(2.64, 2.04, (y - 0.8) / 12), 1.6, 26), 0x9a2e22, 0, y, 0); W.cyl(TURM.x, TURM.z, 2.35, 15, TURM.h);
@@ -157,10 +157,10 @@ const KUESTE = (WELTEN.kueste = {
     da('sheriff', 'Wachmann', -127.5, -28, E_ / 2, [['Der Steg ist frei. Noch.'], ['Wer hier etwas ablädt, zahlt beim Zoll. Auch bei Nacht. Gerade bei Nacht.']]);
     da('buerger', 'Turmwärter', TURM.x - 5, TURM.z + 7, 0.6, [['Hundertmal habe ich die Lampe geputzt, diesen Monat. Steig hinauf, oben siehst du, warum.'], ['Bei klarem Wetter liegt dort draußen Land. Auf meiner Karte ist da nichts.']]);
   },
-  karte(g) { const f = v => (v + HALF) / CELL; g.fillStyle = '#4a2c1c'; g.fillRect(f(-306), f(-62) - 0.35, 91 / CELL, 0.7); for (let x = f(-306); x < f(-215); x += 2.4) g.fillRect(x, f(-62) - 1.1, 0.7, 2.2); g.fillStyle = '#7a5c40'; for (const S of STEGE) { g.fillRect(f(KAI), f(S.z - S.b / 2), (S.x1 - KAI) / CELL, S.b / CELL); if (S.kopf) g.fillRect(f(S.x1 - 5), f(S.z - S.kopf / 2), 5 / CELL, S.kopf / CELL); } g.fillStyle = '#9a2e22'; g.beginPath(); g.arc(f(TURM.x), f(TURM.z), 1.4, 0, 7); g.fill(); },
+  karte(g) { const f = v => (v + HALF) / CELL; g.fillStyle = '#4a2c1c'; g.fillRect(f(-306), f(-62) - 0.35, 91 / CELL, 0.7); for (let x = f(-306); x < f(-215); x += 2.4) g.fillRect(x, f(-62) - 1.1, 0.7, 2.2); g.fillStyle = '#7a5c40'; for (const S of STEGE) { g.fillRect(f(KAI), f(S.z - S.b / 2), (S.x1 - KAI) / CELL, S.b / CELL); if (S.kopf) g.fillRect(f(S.x1 - 5), f(S.z - S.kopf / 2), 5 / CELL, S.kopf / CELL); } { const S = INSEL.STEG; g.fillRect(f(S.x1), f(S.z - S.b / 2), (S.x0 - S.x1) / CELL, S.b / CELL); g.fillRect(f(S.x1), f(S.z - S.kopf / 2), 5 / CELL, S.kopf / CELL); } g.fillStyle = '#9a2e22'; g.beginPath(); g.arc(f(TURM.x), f(TURM.z), 1.4, 0, 7); g.fill(); },
 
   baue(scene) {
-    this.gelaende(scene); this.bahnhof(); this.strasse(); this.hafen(); this.turm(scene); this.schiffe(scene); SEGLER.baue(); this.pflanzen(scene); this.moeweBau(scene); this.leute();
+    this.gelaende(scene); this.bahnhof(); this.strasse(); this.hafen(); this.turm(scene); this.schiffe(scene); INSEL.baue(scene); SEGLER.baue(); this.pflanzen(scene); INSEL.pflanzen(scene, this.palme); this.palme = null; this.moeweBau(scene); this.leute(); INSEL.leute();
     for (const f of W.feuer) { const q = new THREE.Mesh(W.flammeGeo, M.flamme); q.position.copy(f); scene.add(q); } for (const c of W.cover) c.y = W.hoehe(c.x, c.z); karteZeichnen(g => this.karte(g));
   },
 
@@ -169,23 +169,25 @@ const KUESTE = (WELTEN.kueste = {
   hoch(x, z) { const h = W.hoehe(x, z); return h > 0 ? h + 1.2 : KUEH + 0.5; },
   pferd() { const q = V3(-243, 0, -54); W.schieben(q, 0.7); q.y = W.hoehe(q.x, q.z); return q; },
   ankunft(pos) {
-    if (pos) { const q = V3(pos[0], 0, pos[1]); q.y = W.boden(q.x, q.z, this.hoch(q.x, q.z)); W.schieben(q, 0.4); q.y = W.boden(q.x, q.z, this.hoch(q.x, q.z)); if (q.y > WASSER) { const l = W.hoehe(q.x, q.z) > 0.2; return { x: q.x, y: q.y, z: q.z, yaw: pos[2], pferd: l ? freiePos(q.x, q.z, 6) : this.pferd(), tier: l ? freiePos(q.x, q.z, 5) : q.clone() }; } }
+    if (pos) { const q = V3(pos[0], 0, pos[1]); q.y = W.boden(q.x, q.z, this.hoch(q.x, q.z)); W.schieben(q, 0.4); q.y = W.boden(q.x, q.z, this.hoch(q.x, q.z)); if (q.y > WASSER) { const l = W.hoehe(q.x, q.z) > 0.2; return { x: q.x, y: q.y, z: q.z, yaw: pos[2], pferd: l && !INSEL.seite(q) ? freiePos(q.x, q.z, 6) : this.pferd(), tier: l ? freiePos(q.x, q.z, 5) : q.clone() }; } }
     const x = -223.5, z = -59; return { x, y: W.boden(x, z, KUEH + 1.2), z, yaw: -2.55, pferd: this.pferd(), tier: V3(-240.5, KUEH, -55.2) };
   },
   gruss() { if (!this.begruesst) { this.begruesst = true; UI.dialog([['Du', 'Salz in der Luft. Und Wasser, so weit man sieht.'], ['Du', 'Hier sind Ezras Gewehre an Land gekommen. Sehen wir uns den Hafen an.']]); } },
-  grenze(p) { if (SEGLER.halte(p)) return; if (p.x > -22) p.x = -22; },
+  grenze(p) { if (SEGLER.halte(p) || p.x <= -22) return; if (INSEL.seite(p)) INSEL.grenze(p); else p.x = -22; },
+  /* auf der Insel bleibt das Pferd im Hafen */ ohnePferd: p => INSEL.seite(p),
   /* nächste Stelle, an der ein Pferd ohne Reiter aus dem Wasser kommt: am Strand südlich vom Kai */
   ufer_(p) { if (p.x > -124 && p.z < 104) { if (p.x > -75) return p.z < -12 && p.x > -72 ? V3(-54, 0, -8) /* um das Schiff am Nordsteg herum */ : p.z < 42 ? V3(-64, 0, 46) : V3(-100, 0, 124); if (p.z < -42 && Math.abs(p.x + 84.5) > 2.5) return V3(-84.5, 0, -46); if (p.z < -20) return V3(-84.5, 0, -18); return p.z < 38 ? V3(-79, 0, 41) : V3(-100, 0, 124); } return V3(-160, 0, Math.max(132, p.z)); },
   ORTE: [['Hafenbahnhof', -232, -56], ['Salzhafen', -188, 0], ['Hafen', -104, 0], ['Leuchtturm', TURM.x, TURM.z], ['Muschelstrand', -150, 150]],
-  namen() { return this.ORTE.map(([name, x, z]) => ({ name, x, z })); },
-  punkte(P, s) { P(this.tafel, '#e8dcc0', s); SEGLER.punkte(P, s); }, ziel: () => SEGLER.ziel(),
-  text: () => SEGLER.text() || 'Kapitel 2, Salzhafen: Sieh dich im Hafen um oder geh am Nordsteg an Bord. Zurück ins Tal geht es mit dem Zug',
+  namen() { return [...this.ORTE, ...INSEL.orte()].map(([name, x, z]) => ({ name, x, z })); },
+  punkte(P, s) { P(this.tafel, '#e8dcc0', s); INSEL.punkte(P, s); SEGLER.punkte(P, s); }, ziel: () => SEGLER.ziel() || INSEL.ziel(),
+  text: () => SEGLER.text() || INSEL.text() || 'Kapitel 2, Salzhafen: Sieh dich im Hafen um oder geh am Nordsteg an Bord. Zurück ins Tal geht es mit dem Zug',
 
   update(dt) {
     for (const b of this.boote) { b.t += dt; const k = b.k || 1; b.g.position.y = b.y + Math.sin(b.t * 0.9) * 0.07 * k; b.g.rotation.set(Math.sin(b.t * 0.8) * 0.045 * k, b.r, Math.sin(b.t * 0.63 + 1) * 0.03 * k); }
     for (const m of this.moewen) { m.a += dt * m.v; const s = Math.sin(m.a * 2.3) > 0.1 ? 1 : 0.15; m.s = damp(m.s || 0, s, 2, dt); m.g.position.set(m.x + Math.cos(m.a) * m.R, m.h + Math.sin(m.a * 1.7) * 1.4 + (m.z === TURM.z ? 14 : 0), m.z + Math.sin(m.a) * m.R); m.g.rotation.set(0, Math.PI - m.a, 0.2, 'YXZ'); const f = Math.sin(G.t * 8 + m.a * 9) * 0.55 * m.s + 0.12; m.f[0].rotation.z = f; m.f[1].rotation.z = -f; }
     const n = smooth(0.35, 0.8, Himmel.nacht || 0); this.licht.visible = n > 0.01; this.kegelMat.opacity = n * 0.2; this.licht.rotation.y += dt * 0.55;
+    INSEL.update(dt);
     /* Brandung und Möwen */
-    const p = P1.pos, s = p.x - this.ufer(p.z); if ((this.brandT -= dt) < 0) { this.brandT = rand(3.4, 5.2); if (s > -90) Ton.play('brandung', V3(Math.max(p.x, this.ufer(p.z)) + 4, WASSER, p.z + rand(-8, 8))); } if ((this.moeweT -= dt) < 0) { this.moeweT = rand(5, 13); const m = pick(this.moewen); if (m.g.position.distanceTo(p) < 80 && !(Himmel.nacht > 0.7)) Ton.play('moewe', m.g.position); }
+    const p = P1.pos, s = p.x - this.ufer(p.z); if ((this.brandT -= dt) < 0) { this.brandT = rand(3.4, 5.2); const i = INSEL.seite(p) ? INSEL.d(p.x, p.z) : 0; if (i > 0) { const M_ = INSEL.M, l = dist2d(p.x, p.z, M_.x, M_.z) || 1, k = (l + i + 3) / l; if (i < 45) Ton.play('brandung', V3(M_.x + (p.x - M_.x) * k, WASSER, M_.z + (p.z - M_.z) * k)); } else if (s > -90) Ton.play('brandung', V3(Math.max(p.x, this.ufer(p.z)) + 4, WASSER, p.z + rand(-8, 8))); } if ((this.moeweT -= dt) < 0) { this.moeweT = rand(5, 13); const m = pick(this.moewen); if (m.g.position.distanceTo(p) < 80 && !(Himmel.nacht > 0.7)) Ton.play('moewe', m.g.position); }
   }
 });

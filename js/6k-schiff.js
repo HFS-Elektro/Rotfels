@@ -143,7 +143,8 @@ class Segler {
 }
 
 const SEGLER = {
-  L: [], eigen: null, feind: null, kugeln: [], sicht: 'fern', LIEG: { x: -68.1, z: -32 }, ANKER: { x: 120, z: -90, yaw: 0.9 }, WEIT: 125, zurueckT: 0,
+  L: [], eigen: null, feind: null, kugeln: [], sicht: 'fern', /* Liegeplätze: land = Seite, auf der der Steg liegt (-1 Westen, 1 Osten), kai = Platz auf dem Steg vor der Planke. S.ort merkt sich, welcher gilt */
+  LIEG: { hafen: { x: -68.1, z: -32, land: -1, kai: [-75.2, -30.6, -Math.PI / 2], name: 'Nordsteg von Salzhafen' }, insel: { x: 114.1, z: 70, land: 1, kai: [121.2, 71.4, Math.PI / 2], name: 'Steg von Kielwasser' } }, ANKER: { x: 120, z: -90, yaw: 0.9 }, WEIT: 125, zurueckT: 0,
   sag(t) { if (this.sagT > G.t && this.sagT < G.t + 9) return; this.sagT = G.t + 4; UI.meldung(t); },
 
   baue() {
@@ -154,7 +155,8 @@ const SEGLER = {
   },
   /* alles auf Anfang: eigenes Schiff am Steg, Gegner vor Anker. Nur rufen, wenn man an der Küste ist */
   neu() { if (!this.eigen) return; P1.steuer = P1.deck = null; for (const k of this.kugeln) W.scene.remove(k.m); this.kugeln = []; this.ring.visible = false; this.heimholen(); this.feindNeu(); },
-  heimholen() { const S = this.eigen; Object.assign(S, { hp: S.hpMax, v: 0, gas: 0, ruder: 0, wend: 0, sx: 0, sz: 0, anl: null, salve: [], sinkt: 0, off: false, fest: 'steg', lad: [0, 0] }); S.setz(this.LIEG.x, this.LIEG.z, 0); S.planke(0); if (this.feind && this.feind.fest) this.feind.fest = ''; },
+  /* immer an den Steg, auf dessen Seite der Spieler ist: Sonst säße er auf der Insel fest */
+  heimholen() { const S = this.eigen, o = INSEL.seite(P1.pos) ? 'insel' : 'hafen', L = this.LIEG[o]; Object.assign(S, { ort: o, hp: S.hpMax, v: 0, gas: 0, ruder: 0, wend: 0, sx: 0, sz: 0, anl: null, salve: [], sinkt: 0, off: false, fest: 'steg', lad: [0, 0] }); S.setz(L.x, L.z, 0); S.planke(L.land > 0 ? 1 : 0); if (this.feind && this.feind.fest) this.feind.fest = ''; },
   feindNeu() { const F = this.feind, A = this.ANKER; for (const g of F.mann || []) g.weg = true; for (const k of KISTEN.filter(k => F.anBord(k.pos))) kisteWeg(k); if (G.gegner.some(g => g.weg)) aufraeumen(); Object.assign(F, { mann: null, hp: F.hpMax, v: 0, gas: 0, ruder: 0, wend: 0, sx: 0, sz: 0, anl: null, salve: [], sinkt: 0, off: false, fest: '', anker: true, lahm: false, leer: false, tun: 'anker', lad: [0, 3], weg: 0 }); F.g.visible = true; F.planke(-1); F.setz(A.x, A.z, A.yaw); },
 
   /* ---------- jedes Bild, vor P1.update ---------- */
@@ -162,9 +164,10 @@ const SEGLER = {
     const S = this.eigen, F = this.feind, p = P1; if (!S) return; if (p.hp <= 0) p.steuer = null; if (!p.steuer) S.gas = S.ruder = 0;
     for (const A of this.L) if (A.anl) this.gleite(A, dt);
     if (S.sinkt) { S.sinkt += dt; S.hub -= dt * 0.7; S.roll += dt * 0.05; S.setz(S.x, S.z, S.yaw, dt); } else if (!S.anl) S.fest ? S.setz(S.x, S.z, S.yaw, dt) : S.fahr(dt); this.feindTu(F, dt); for (const A of this.L) { A.zeig(dt); A.schuesse(dt); } this.fliege(dt);
-    p.deck = p.pferd || p.schwimmt ? null : this.L.find(A => A.anBord(p.pos)) || null; if (p.deck && E.neu.KeyH) { E.neu.KeyH = false; UI.meldung('Dein Pferd wartet am Hafen'); }
+    p.deck = p.pferd || p.schwimmt ? null : this.L.find(A => A.anBord(p.pos)) || null; if (E.neu.KeyH && (p.deck || INSEL.seite(p.pos))) { E.neu.KeyH = false; UI.meldung('Dein Pferd wartet am Hafen'); }
     for (const a of S.mann) { const q = S.welt(a.x, a.y, a.z), d = q.distanceTo(p.pos); a.m.root.visible = d < 130 && !S.sinkt; a.m.root.position.copy(q); a.m.root.rotation.y = S.yaw + a.r; if (d < 130) a.m.pose(dt, {}); }
-    if (S.fest !== 'steg' && !S.sinkt && !S.anl && !p.deck && !p.schwimmt && p.hp > 0 && dist2d(S.x, S.z, p.pos.x, p.pos.z) > 45) { this.heimholen(); UI.meldung('Der Hafenmeister hat die Sturmschwalbe zurück an den Steg geholt'); } /* herrenlos */
+    if (S.fest !== 'steg' && !S.sinkt && !S.anl && !p.deck && !p.schwimmt && p.hp > 0 && dist2d(S.x, S.z, p.pos.x, p.pos.z) > 45) { this.heimholen(); WELT.cp = this.kai(); UI.meldung(S.ort === 'insel' ? 'Die Leute von Kielwasser haben die Sturmschwalbe an ihren Steg geholt' : 'Der Hafenmeister hat die Sturmschwalbe zurück an den Steg geholt'); } /* herrenlos */
+    /* vertäut am falschen Ufer, etwa nach einem Tod: still herüberholen */ if (S.fest === 'steg' && !p.deck && !p.schwimmt && (S.ort === 'insel') !== INSEL.seite(p.pos)) this.heimholen();
     if (!p.steuer) this.ring.visible = false; if (S.fest === 'steg' && S.hp < S.hpMax) S.hp = Math.min(S.hpMax, S.hp + dt * 12);
   },
 
@@ -186,7 +189,7 @@ const SEGLER = {
     if (TOUCH.an && OPT.hilfe && !F.off && !F.sinkt && dist2d(T.x, T.z, F.x, F.z) < 20) { const t = k / 47; T.set(F.x - Math.sin(F.yaw) * F.v * t, WASSER + 1.8, F.z - Math.cos(F.yaw) * F.v * t); } /* Zielhilfe am Handy */
     const [x, z] = S.lok(T.x, T.z); this.T = T; this.seite = x > 0 ? 1 : 0; this.quer = Math.abs(x) / (Math.hypot(x, z) || 1) > 0.6; const R = this.ring; R.visible = this.quer; R.position.set(T.x, WASSER + 0.25, T.z); R.scale.setScalar(1 + k / 70); R.material.color.set(S.lad[this.seite] > 0 ? 0xd8603a : 0xffe9b8); R.material.opacity = S.lad[this.seite] > 0 ? 0.45 : 0.85;
   },
-  breitseite(S) { if (S.fest === 'steg') return this.sag('Nicht im Hafen! Erst ablegen'); if (!this.quer) return this.sag('Die Kanonen schießen nur zur Seite'); if (S.fest) return this.sag('Zu nah für die Kanonen'); if (!S.feuer(this.seite, this.T)) { Ton.play('klick'); return; } const F = this.feind; if (F.tun === 'anker' && dist2d(F.x, F.z, this.T.x, this.T.z) < 40) this.wecke(); },
+  breitseite(S) { if (S.fest === 'steg') return this.sag('Nicht am Steg! Erst ablegen'); if (!this.quer) return this.sag('Die Kanonen schießen nur zur Seite'); if (S.fest) return this.sag('Zu nah für die Kanonen'); if (!S.feuer(this.seite, this.T)) { Ton.play('klick'); return; } const F = this.feind; if (F.tun === 'anker' && dist2d(F.x, F.z, this.T.x, this.T.z) < 40) this.wecke(); },
   /* Kamera hinter dem Schiff; true = erledigt */
   kamera(p, cam, dt) {
     if (!p.steuer || this.sicht !== 'fern' || p.hp <= 0) return false; const S = p.steuer, w = G.wackel; G.wackel *= Math.exp(-5 * dt); UI.optik(''); MAIN.vmAn = false; cam.fov = damp(cam.fov, E.rechts ? 34 : 68, 9, dt); cam.updateProjectionMatrix(); cam.rotation.set(p.pitch + rand(-1, 1) * w * 0.02, p.yaw + rand(-1, 1) * w * 0.02, rand(-1, 1) * w * 0.02, 'YXZ');
@@ -198,16 +201,17 @@ const SEGLER = {
   /* sanft an einen Platz ziehen */
   gleite(A, dt) { const a = A.anl, k = Math.min(1, (a.t += dt) / a.d), s = k * k * (3 - 2 * k), y = Math.min(1, k * 1.6), e = y * y * (3 - 2 * y); A.v = 0; A.wend = 0; A.setz(lerp(a.x0, a.x, s), lerp(a.z0, a.z, s), a.y0 + wrapAngle(a.yaw - a.y0) * e, dt); if (k >= 1) { A.anl = null; a.fn(); } },
   zieh(A, x, z, yaw, d, fn) { A.gas = A.ruder = 0; A.anl = { t: 0, d, x0: A.x, z0: A.z, y0: A.yaw, x, z, yaw, fn }; },
-  amSteg() { const S = this.eigen, L = this.LIEG; return dist2d(S.x, S.z, L.x, L.z) < 25 && S.x > L.x - 2; },
+  /* Liegeplatz in Reichweite: 'hafen', 'insel' oder '' */
+  amSteg() { const S = this.eigen; for (const k in this.LIEG) { const L = this.LIEG[k]; if (dist2d(S.x, S.z, L.x, L.z) < 25 && (L.x - S.x) * L.land > -2) return k; } return ''; },
   anlegen() {
-    const S = this.eigen, y = Math.abs(wrapAngle(S.yaw)) < Math.PI / 2 ? 0 : Math.PI; if (Math.abs(S.v) > 4.5) return this.sag('Zu schnell zum Anlegen, nimm Fahrt weg'); if (Math.abs(wrapAngle(S.yaw - y)) > 1.05) return this.sag('Leg dich längs an den Steg');
-    this.zieh(S, this.LIEG.x, this.LIEG.z, y, 3.4, () => { S.fest = 'steg'; S.yaw = y; S.planke(y ? 1 : 0); P1.steuer = null; Ton.play('bau'); UI.meldung('Angelegt. Die Werft flickt den Rumpf'); WELT.cp = this.kai(); Mission.speichern(false); });
+    const S = this.eigen, k = this.amSteg(), L = this.LIEG[k], y = Math.abs(wrapAngle(S.yaw)) < Math.PI / 2 ? 0 : Math.PI; if (!L) return; if (Math.abs(S.v) > 4.5) return this.sag('Zu schnell zum Anlegen, nimm Fahrt weg'); if (Math.abs(wrapAngle(S.yaw - y)) > 1.05) return this.sag('Leg dich längs an den Steg');
+    this.zieh(S, L.x, L.z, y, 3.4, () => { S.fest = 'steg'; S.ort = k; S.yaw = y; S.planke((y ? 1 : 0) ^ (L.land > 0 ? 1 : 0)); P1.steuer = null; Ton.play('bau'); UI.meldung(k === 'insel' ? 'Angelegt. Die Leute von Kielwasser flicken den Rumpf' : 'Angelegt. Die Werft flickt den Rumpf'); WELT.cp = this.kai(); Mission.speichern(false); });
   },
   /* Platz auf dem Steg vor der Planke */
-  kai() { return { x: -75.2, z: -30.6, yaw: -Math.PI / 2 }; },
+  kai() { const [x, z, yaw] = this.LIEG[this.eigen.ort].kai; return { x, z, yaw }; },
   ab() {
     const S = this.eigen, F = this.feind, war = S.fest; if (!war) return; const c = Math.cos(S.yaw), s = Math.sin(S.yaw); S.fest = ''; S.planke(-1); Ton.play('bau'); WELT.cp = this.kai();
-    if (war === 'steg') { S.sx = 1.5; UI.gross('Leinen los', this.unterwegs ? 'Kurs aufs offene Meer' : 'Das Meer liegt im Osten'); this.unterwegs = true; return; }
+    if (war === 'steg') { S.sx = -1.5 * this.LIEG[S.ort].land; UI.gross('Leinen los', S.ort === 'insel' ? 'Salzhafen liegt im Westen' : this.unterwegs ? 'Kurs aufs offene Meer' : 'Das Meer liegt im Osten'); this.unterwegs = true; return; }
     const [lx] = S.lok(F.x, F.z), q = lx > 0 ? -1 : 1; S.sx = c * q * 1.6; S.sz = -s * q * 1.6; F.fest = ''; F.planke(-1); if (F.leer) { this.sinke(F); UI.meldung('Die Krähe läuft voll und sinkt'); }
   },
   kannEntern() { const S = this.eigen, F = this.feind; return F.lahm && !F.sinkt && !F.off && !F.fest && !F.anl && dist2d(S.x, S.z, F.x, F.z) < 34; }, /* Bug an Heck liegen die Mitten fast 30 m auseinander */
@@ -246,7 +250,7 @@ const SEGLER = {
   treffer(S, q, d, von) {
     for (let i = 0; i < 3; i++) FX.splitter(q, d.clone().negate(), 0x8a6238); for (let i = 0; i < 12; i++) FX.p(q, V3(rand(-5, 5), rand(1, 7), rand(-5, 5)), 0x6a4a2c, rand(0.08, 0.2), rand(0.7, 1.4), { g: 11, a: 1, z: 0.4 }); FX.staub(q, V3(0, 1, 0), 7, 0x8a7a68, 1.6); Ton.play('crash', q); if (S.sinkt) return;
     if (S.schonT > G.t && S.schonT < G.t + 4) return; for (const g of G.gegner) if (!g.tot && g.deck === S && g.pos.distanceTo(q) < 2.6) g.schaden(140, d, { laut: true, knall: true }); S.hp -= von.eigen ? 8 : 5 * G.schwer;
-    if (S.eigen) { if (P1.deck === S) { G.wackel = Math.max(G.wackel, 0.45); UI.richtung(Math.atan2(-(von.x - P1.pos.x), -(von.z - P1.pos.z))); if (P1.pos.distanceTo(q) < 2.6) P1.schaden(14 * G.schwer, q); } if (S.hp < S.hpMax * 0.3 && !(this.warnT > G.t)) { this.warnT = G.t + 25; UI.meldung('Der Rumpf hält nicht mehr lange! Zurück zum Hafen'); } if (S.hp <= 0) this.untergang(); return; }
+    if (S.eigen) { if (P1.deck === S) { G.wackel = Math.max(G.wackel, 0.45); UI.richtung(Math.atan2(-(von.x - P1.pos.x), -(von.z - P1.pos.z))); if (P1.pos.distanceTo(q) < 2.6) P1.schaden(14 * G.schwer, q); } if (S.hp < S.hpMax * 0.3 && !(this.warnT > G.t)) { this.warnT = G.t + 25; UI.meldung('Der Rumpf hält nicht mehr lange! Zurück an den Steg'); } if (S.hp <= 0) this.untergang(); return; }
     UI.treffer(false, S.hp <= 0); if (S.tun === 'anker') this.wecke(); if (!S.lahm && S.hp <= S.hpMax * 0.32) { S.hp = Math.max(S.hp, 24); S.schonT = G.t + 3; /* der Rest derselben Breitseite versenkt sie nicht */ S.lahm = true; S.tun = 'lahm'; UI.gross('Mast und Ruder getroffen', 'Fahr nah heran und entere die Krähe'); } else if (S.hp <= 0 && !S.fest && !S.anl) { this.sinke(S); P1.geld += 30; UI.gross('Versenkt', 'Die Truhe ist mit untergegangen. Treibgut: +30 $'); } else S.hp = Math.max(S.hp, 1);
   },
   sinke(S) { S.sinkt = 0.01; S.gas = 0; S.fest = ''; S.lahm = true; Ton.play('bumm', S.g.position); for (const g of S.mann || []) if (!g.tot) g.schaden(9999, V3(1, 0, 0), { leise: true }); },
@@ -263,7 +267,7 @@ const SEGLER = {
   /* nach einem Tod: die Krähe liegt wieder vor Anker, das eigene Schiff am Steg */
   tod() { const S = this.eigen; if (!S) return; const see = S.fest !== 'steg'; this.neu(); if (see) WELT.cp = this.kai(); },
   /* fünf Mann, erst in der Nähe gebaut */
-  mannschaft(F) { F.mann = [['revolver', -1.8, -8.2], ['gewehr', 1.2, -3.9], ['flinte', -1.1, 1.6], ['revolver', 1.3, 3.1], ['gewehr', 0.9, 7.6]].map(([t, x, z]) => { const y = z > SHZ ? SD + SH : SD, q = F.welt(x, y, z), g = new Gegner(t, q.x, q.z, { y: q.y + 0.3, gruppe: 'kraehe' }); g.deck = F; g.yaw = F.yaw + (x > 0 ? -1.57 : 1.57); return g; }); },
+  mannschaft(F) { F.mann = [['revolver', -1.8, -8.2], ['gewehr', 1.2, -3.9], ['flinte', -1.1, 1.6], ['revolver', 1.3, 3.1], ['gewehr', 0.9, 7.6]].map(([t, x, z]) => { const y = z > SHZ ? SD + SH : SD, q = F.welt(x, y, z), g = new Gegner(t, q.x, q.z, { y: q.y + 0.3, gruppe: 'kraehe', ...kraehenLook(x * 10 + z * 3) }); g.deck = F; g.yaw = F.yaw + (x > 0 ? -1.57 : 1.57); return g; }); },
   /* Gegner an Bord stehen auf ihrem Posten, bis geentert wird oder der Spieler nah an das lahme Schiff kommt; true = nichts weiter zu tun */
   mann(g, dt) { const F = g.deck; if (F.wach_ || F.sinkt) return false; if (F.lahm && g.pos.distanceTo(P1.pos) < 38) { this.los_(); return false; } g.zust = 'wache'; g.wach = 0; g.ruf = 0; g.sieht = false; g.v.set(0, 0, 0); g.pos.y = W.boden(g.pos.x, g.pos.z, g.pos.y); g.pose(dt, 0, 0); return true; },
   los_() { const F = this.feind; if (F.wach_) return; F.wach_ = true; for (const g of F.mann || []) if (!g.tot) { g.dauer = true; g.alarm(P1.pos, false); } },
@@ -275,16 +279,16 @@ const SEGLER = {
     if (F.lahm) { if (pd > 260) return this.feindNeu(); return F.fahr(dt); }
     if (F.tun === 'anker') { if (auf && d < this.WEIT) this.wecke(); F.v = 0; return F.setz(F.x, F.z, F.yaw, dt); }
     let w; if (F.tun === 'jagd' && (d > 290 || S.fest || S.sinkt)) { F.tun = 'heim'; if (!S.sinkt) UI.meldung('Die Krähe dreht ab'); } if (F.tun === 'heim' && auf && d < this.WEIT * 0.8) F.tun = 'jagd';
-    const zu = Math.atan2(-(S.x - F.x), -(S.z - F.z));
-    if (F.tun === 'heim') { const l = dist2d(F.x, F.z, A.x, A.z); F.hp = Math.min(F.hpMax, F.hp + dt * 2); if (l < 8) { F.tun = 'anker'; F.anker = true; F.v = 0; return; } w = Math.atan2(-(A.x - F.x), -(A.z - F.z)); F.gas = l < 30 ? 0.5 : 1; }
+    /* Kurs auf ein Ziel, um die Insel herum */ const um = T => { const [x, z] = INSEL.umweg(F.x, F.z, T.x, T.z); return Math.atan2(-(x - F.x), -(z - F.z)); }, zu = um(S);
+    if (F.tun === 'heim') { const l = dist2d(F.x, F.z, A.x, A.z); F.hp = Math.min(F.hpMax, F.hp + dt * 2); if (l < 8) { F.tun = 'anker'; F.anker = true; F.v = 0; return; } w = um(A); F.gas = l < 30 ? 0.5 : 1; }
     else { /* herankommen, dann quer legen und im Bogen um den Gegner fahren */ if ((F.seiteT = (F.seiteT || 0) - dt) < 0) { F.seiteT = 9; F.um = wrapAngle(F.yaw - zu) > 0 ? 1 : -1; } w = d > 85 ? zu : zu + F.um * lerp(1.95, 1.15, smooth(32, 75, d)); F.gas = d > 85 ? 1.3 : d < 32 ? 1.1 : 0.85; this.schiesst(F, S, d); }
-    /* Land und Rand der Karte voraus: aufs offene Meer zurück */ const vx = F.x - Math.sin(F.yaw) * 34, vz = F.z - Math.cos(F.yaw) * 34; if (Math.hypot(vx, vz) > 325 || W.hoehe(vx, vz) > WASSER - 3 || vx < -30) w = Math.atan2(-(A.x - F.x), -(A.z - F.z)); F.ruder = clamp(-wrapAngle(w - F.yaw) * 1.8, -1, 1); F.fahr(dt);
+    /* Land und Rand der Karte voraus: aufs offene Meer zurück */ const vx = F.x - Math.sin(F.yaw) * 34, vz = F.z - Math.cos(F.yaw) * 34; if (Math.hypot(vx, vz) > 325 || W.hoehe(vx, vz) > WASSER - 3 || vx < -30) w = um(F.tun === 'jagd' && INSEL.d(vx, vz) > -12 ? S : A); F.ruder = clamp(-wrapAngle(w - F.yaw) * 1.8, -1, 1); F.fahr(dt);
   },
   schiesst(F, S, d) { if (d > 112 || P1.hp <= 0) return; const [x, z] = F.lok(S.x, S.z), i = x > 0 ? 1 : 0; if (F.lad[i] > 0 || Math.abs(x) / (Math.hypot(x, z) || 1) < 0.72) return; const t = d / 47, s = (2.5 + d * 0.075) / Math.sqrt(G.schwer), e = () => (Math.random() + Math.random() - 1) * s; F.feuer(i, V3(S.x - Math.sin(S.yaw) * S.v * t + e(), WASSER + 1.7, S.z - Math.cos(S.yaw) * S.v * t + e())); },
 
   /* ---------- Grenze im Wasser ---------- */
   /* darf dieser Punkt jenseits der Strömung sein? Schwimmer bleiben in der Nähe ihres Schiffs */
-  halte(p) { const S = this.eigen; if (!S || p !== P1.pos) return false; if (P1.deck || P1.steuer) return true; for (const A of this.L) if (!A.off) { const d = dist2d(p.x, p.z, A.x, A.z); if (d < 48) { if (d > 44 && p.x > -22) { p.x = A.x + ((p.x - A.x) / d) * 44; p.z = A.z + ((p.z - A.z) / d) * 44; } return true; } } return false; },
+  halte(p) { const S = this.eigen; if (!S || p !== P1.pos) return false; if (P1.deck || P1.steuer || INSEL.nah(p)) return true; for (const A of this.L) if (!A.off) { const d = dist2d(p.x, p.z, A.x, A.z); if (d < 48) { if (d > 44 && p.x > -22) { p.x = A.x + ((p.x - A.x) / d) * 44; p.z = A.z + ((p.z - A.z) / d) * 44; } return true; } } return false; },
 
   /* ---------- Spielstand ---------- */
   /* [x, z, yaw, hp], wenn der Spieler auf See ist */
@@ -294,7 +298,7 @@ const SEGLER = {
   /* ---------- Anzeige ---------- */
   text() {
     const S = this.eigen, F = this.feind; if (!S || (!P1.deck && !P1.steuer)) return ''; if (F.fest) return F.leer ? 'Zurück auf die Sturmschwalbe, ans Ruder und Leinen los' : F.mann && F.mann.some(g => !g.tot) ? 'Besiege die Mannschaft der Krähe' : 'Öffne die Truhe auf dem Achterdeck der Krähe'; if (F.lahm && !F.sinkt && !F.off) return 'Fahr längsseits an die Krähe und entere sie'; if (this.kampf()) return 'Breitseite! Dreh der Krähe die Seite zu, die geladen ist';
-    return S.fest === 'steg' ? 'An Bord der Sturmschwalbe: Geh ans Ruder auf dem Achterdeck und setz Segel' : 'Auf See. Anlegen kannst du am Nordsteg von Salzhafen';
+    return S.fest === 'steg' ? 'An Bord der Sturmschwalbe: Geh ans Ruder auf dem Achterdeck und setz Segel' : 'Auf See. Anlegen kannst du am Nordsteg von Salzhafen und in der Bucht der Insel im Osten';
   },
   ziel() { const S = this.eigen, F = this.feind; if (!S || !P1.deck) return null; if (F.fest && !F.leer && !(F.mann && F.mann.some(g => !g.tot))) return F.welt(0, SD + SH, 11.5); if (F.fest && F.leer) return S.welt(0, SD + SH, 8.9); if (S.fest === 'steg') return P1.steuer ? null : S.welt(0, SD + SH, 8.9); return F.lahm && !F.sinkt && !F.off && !F.fest ? F.g.position : null; },
   punkte(P, s) { const S = this.eigen; if (!S) return; P(S, '#5fd0c8', s * 1.2); const F = this.feind; if (!F.off && !F.sinkt) P(F, F.tun === 'anker' ? '#8a8078' : '#e2492e', s * 1.2); },

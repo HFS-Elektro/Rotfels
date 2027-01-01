@@ -15,11 +15,11 @@ class Stollen {
   /* Platz im Modell (ohne o) */
   m(c, r) { return [(c + 0.5) * this.C, (r + 0.5) * this.C]; }
   baue() {
-    const C = this.C, F = [0xa58a78, 0x9a7f6e, 0x8e7566], r = seeded(this.k.length * 77); this.g = new THREE.Group(); this.g.position.set(...this.o); this.B = {}; W.scene.add(this.g);
+    const C = this.C, F = this.fels || [0xa58a78, 0x9a7f6e, 0x8e7566], r = seeded(this.k.length * 77); this.g = new THREE.Group(); this.g.position.set(...this.o); this.B = {}; W.scene.add(this.g);
     const offen = (c, q) => this.feld(c, q) !== '#', lauf = (q, ok, fn) => { for (let c = 0; c < this.b; c++) if (ok(c, q)) { const a = c, k = this.hoch(c, q); while (c + 1 < this.b && ok(c + 1, q) && this.hoch(c + 1, q) === k) c++; fn(a, c, k); } };
     for (let q = 0; q < this.t; q++) {
       const z = (q + 0.5) * C; lauf(q, (c, y) => !offen(c, y) && [-1, 0, 1].some(i => [-1, 0, 1].some(k => offen(c + i, y + k))), (a, e) => this.kasten('rock', (e - a + 1) * C, 6, C, pick(F), ((a + e + 1) / 2) * C, 2.9, z));
-      lauf(q, offen, (a, e, h) => { const w = (e - a + 1) * C, x = ((a + e + 1) / 2) * C; this.kasten('rock', w, 0.6, C, 0x8e7460, x, -0.3, z, true, { vary: 0.03 }); this.kasten('rock', w, 6.2 - h, C, 0x84705f, x, h + (6.2 - h) / 2, z, true); });
+      lauf(q, offen, (a, e, h) => { const w = (e - a + 1) * C, x = ((a + e + 1) / 2) * C; this.kasten('rock', w, 0.6, C, this.grund || 0x8e7460, x, -0.3, z, true, { vary: 0.03 }); this.kasten('rock', w, 6.2 - h, C, this.fels ? F[2] : 0x84705f, x, h + (6.2 - h) / 2, z, true); });
     }
     /* Felsnasen an Wänden und Decken, nur zum Ansehen */
     for (let q = 0; q < this.t; q++) for (let c = 0; c < this.b; c++) if (offen(c, q)) {
@@ -32,14 +32,15 @@ class Stollen {
     this.extra(); for (const k in this.B) this.g.add(this.B[k].mesh(M[k], k !== 'licht')); this.B = {};
     for (const o of this.cols) o.off = true;
   }
-  /* Etwas, das den Weg versperrt und verschwinden kann: gitter oder geroell */
+  /* Etwas, das den Weg versperrt und verschwinden kann: gitter, geroell oder balken (beschlagene Bohlen) */
   tor(id, c, q, art) {
     const [x, z] = this.m(c, q), b = new Batch(), e = new Batch(), h = this.hoch(c, q), r = seeded(c * 9 + q), quer = this.feld(c, q - 1) !== '#' || this.feld(c, q + 1) !== '#', g = new THREE.Group();
     if (art === 'geroell') { for (let i = 0; i < 17; i++) b.add(steinGeo(i % 9, 1), pick([0x94604a, 0x85523c, 0xa5664a]), (r() - 0.5) * (quer ? 2.6 : 1.5), 0.3 + (i / 17) * 2.5, (r() - 0.5) * (quer ? 1.5 : 2.6), r() * 6, r() * 6, 0, 0.6 + r() * 0.45); g.add(b.mesh(M.rock)); }
+    else if (art === 'balken') { for (let i = 0; i < 7; i++) b.box(quer ? 3.1 : 0.3, 0.42, quer ? 0.3 : 3.1, pick([0x6a4a30, 0x5c3f28, 0x775436]), 0, 0.23 + i * 0.44, 0, { rz: quer ? (r() - 0.5) * 0.05 : 0 }); for (const s of [-1, 1]) { e.box(quer ? 0.16 : 0.42, 3, quer ? 0.42 : 0.16, 0x4a4644, quer ? s * 0.95 : 0, 1.55, quer ? 0 : s * 0.95); for (let y = 0.25; y < 3; y += 0.44) e.add(new THREE.SphereGeometry(0.045, 8, 6), 0x8a8480, quer ? s * 0.95 : 0.21, y, quer ? 0.21 : s * 0.95); } g.add(b.mesh(M.wood), e.mesh(M.metal)); }
     else { for (let i = -3; i <= 3; i++) e.add(new THREE.CylinderGeometry(0.04, 0.04, h, 8), 0x4a4440, quer ? i * 0.45 : 0, h / 2, quer ? 0 : i * 0.45); for (const y of [0.5, 1.6, 2.7]) e.box(quer ? 3 : 0.09, 0.1, quer ? 0.09 : 3, 0x5a5048, 0, y, 0); g.add(e.mesh(M.metal)); }
     g.position.set(x, 0, z); this.g.add(g); this.tore[id] = { c, q, h, g, art, zu: true, k: 0, col: this.col(quer ? 3 : art === 'geroell' ? 1.8 : 0.3, 3.1, quer ? (art === 'geroell' ? 1.8 : 0.3) : 3, x, 1.55, z, art === 'geroell' ? 'stein' : 'eisen') };
   }
-  sperr(id, zu, sofort) { const t = this.tore[id]; if (!sofort && t.zu !== zu) { if (t.art === 'geroell') { const p = this.p(t.c, t.q, 1.2); for (let i = 0; i < 5; i++) FX.staub(p.clone().add(V3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), V3(0, 1, 0), 8, 0xa07a60, 2); } Ton.play(t.art === 'geroell' ? 'crash' : 'tor', this.p(t.c, t.q)); } t.zu = zu; t.col.off = !zu; if (t.art === 'geroell') t.g.visible = zu; else if (sofort) t.g.position.y = zu ? 0 : 3.3; this.felder = null; }
+  sperr(id, zu, sofort) { const t = this.tore[id]; const weich = t.art !== 'gitter'; if (!sofort && t.zu !== zu) { if (weich) { const p = this.p(t.c, t.q, 1.2); for (let i = 0; i < 5; i++) FX.staub(p.clone().add(V3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), V3(0, 1, 0), 8, 0xa07a60, 2); } Ton.play(weich ? 'crash' : 'tor', this.p(t.c, t.q)); } t.zu = zu; t.col.off = !zu; if (weich) t.g.visible = zu; else if (sofort) t.g.position.y = zu ? 0 : 3.3; this.felder = null; }
   tick(dt) { for (const k in this.tore) { const t = this.tore[k]; if (t.art === 'gitter') t.g.position.y = damp(t.g.position.y, t.zu ? 0 : Math.min(3.3, t.h + 0.1), 3, dt); } }
   /* Truhe mit der Waffe der Mine und der Schacht nach draußen */
   fund(c, q, bild, rot = 0) { const [x, z] = this.m(c, q); this.kasten('wood', 1.3, 0.55, 0.75, 0x6a4128, x, 0.28, z); for (const s of [-0.5, 0.5]) this.kasten('metal', 0.07, 0.6, 0.8, 0xb08a40, x + s, 0.3, z, false); this.fundM = bild; bild.position.set(x, 0.85, z); bild.rotation.set(0, rot, 0.25); bild.scale.setScalar(1.5); this.g.add(bild); this.fundP = this.p(c, q); }
@@ -156,7 +157,7 @@ function mineEnde(k, tor, cp, chef, mit, rede, fund) {
   const S = MINEN[k]; return [
     { cp, text: () => `Besiege ${GTYP[chef[0]].name.replace('Der ', 'den ')}` + (_mineZahl() > 1 ? ` und seine Leute: noch ${_mineZahl()}` : ''), ziel: a => (!a.boss || a.boss.tot || a.boss.pos.distanceTo(P1.pos) < 14 ? null : a.boss.pos), start(a) { S.sperr(tor, false); entferne(g => g.gruppe === 'mine' && !g.tot); a.boss = S.gegner(...chef); _trupp(S, mit); a.da = false; }, immer(a) { if (!a.da && a.boss.zust === 'kampf') { a.da = true; UI.gross(a.boss.T.name, ''); UI.dialog([[a.boss.T.name, rede]]); } }, fertig: a => a.boss.tot && !_mineZahl() },
     { cp, text: 'Öffne die Truhe am Ende der Kammer', ziel: () => S.fundP, start(a) { a.nahm = false; S.fundM.visible = true; }, aktion(a, add) { add(S.fundP, 2.6, 'Truhe öffnen', () => { a.nahm = true; S.fundM.visible = false; fund.gib(); }, 0.6); }, fertig: a => a.nahm },
-    { cp, text: 'Klettere durch den Schacht zurück ans Tageslicht', ziel: () => S.schachtP, start() {}, aktion(a, add) { add(S.schachtP, 2.3, 'Nach draußen klettern', () => { if (Auftrag.warte) return; Auftrag.warte = true; UI.blende(() => { Auftrag.warte = false; if (Auftrag.akt === a) Auftrag.ende(true, a.neu ? fund.text : 'Die Mine ist wieder still', a.neu ? 80 : 40); }); }); }, fertig: () => false }
+    { cp, text: 'Klettere durch den Schacht zurück ans Tageslicht', ziel: () => S.schachtP, start() {}, aktion(a, add) { add(S.schachtP, 2.3, 'Nach draußen klettern', () => { if (Auftrag.warte) return; Auftrag.warte = true; UI.blende(() => { Auftrag.warte = false; if (Auftrag.akt === a) Auftrag.ende(true, a.neu ? fund.text : fund.still || 'Die Mine ist wieder still', a.neu ? 80 : 40); }); }); }, fertig: () => false }
   ];
 }
 const MINESCHRITTE = {
@@ -192,18 +193,20 @@ const MINESCHRITTE = {
 /* Waten bremst nicht, aber wer mit dem Kopf unter Wasser ist, bekommt keine Luft */
 function mineNass(S, a, dt) { const kopf = S.o[1] + S.nass - P1.pos.y > (P1.duck ? 1.05 : 1.6); if (S.nass > 1.2 && !a.warn) { a.warn = true; UI.meldung('Das Wasser steht dir bis zum Hals. Beeil dich!'); } if (S.nass < 1) a.warn = false; if (!kopf) { a.luft = 6; return; } a.luft = (a.luft === undefined ? 6 : a.luft) - dt; if (a.luft < 0) { a.luft = 1; P1.schaden(14); } }
 
-for (const B of BERGE) {
-  const k = B.k, S = MINEN[k], L = MINESCHRITTE[k]; NEBEN['mine_' + k] = {
-    portal: 'mine_' + k, name: S.name, sieg: 'Zurück am Tageslicht', einsatz: 0, info: () => '',
-    start(a) { a.neu = k === 'adler' ? !P1.up.tomahawk : !P1.waffen[S.waffen[0]]; a.axt = P1.up.tomahawk; a.wurf = P1.wurf; for (const t in S.tore) S.sperr(t, true, true); S.fundM.visible = true; this.setz(a, L[0].cp); UI.gross(S.name, ''); L[0].start(a); },
+/* Auftrag zu einem Stollen: id in NEBEN, L = Schritte, neu() = das Fundstück fehlt noch. Auch für die Höhle auf der Pirateninsel (6l-insel.js) */
+function stollenAuftrag(id, S, L, neu, raus = 'Die Mine verlassen') {
+  NEBEN[id] = {
+    portal: id, name: S.name, sieg: 'Zurück am Tageslicht', einsatz: 0, info: () => '',
+    start(a) { a.neu = neu(); a.axt = P1.up.tomahawk; a.wurf = P1.wurf; for (const t in S.tore) S.sperr(t, true, true); S.fundM.visible = true; this.setz(a, L[0].cp); UI.gross(S.name, ''); L[0].start(a); },
     setz(a, [c, q, yaw]) { P1.pos.copy(S.p(c, q)); P1.vel.set(0, 0, 0); P1.vy = 0; P1.luft = P1.duck = P1.schwimmt = P1.getaucht = false; P1.yaw = yaw; P1.pitch = 0; },
     nochmal(a) { const s = L[a.sch]; this.setz(a, s.cp); s.start(a); },
     update(a, dt) { S.tick(dt); const s = L[a.sch]; if (s.immer) s.immer(a, dt); if (P1.pos.y < S.o[1] - 6) this.setz(a, s.cp); if (Auftrag.akt === a && P1.hp > 0 && s.fertig(a)) { Ton.play('erfolg'); a.sch++; L[a.sch].start(a); } },
     text(a) { const t = L[a.sch].text; return typeof t === 'function' ? t(a) : t; }, ziel(a) { return L[a.sch].ziel(a); }, knall(a, pos) { if (S.knall) S.knall(pos); },
-    aktion(a, add) { const s = L[a.sch]; if (s.aktion) s.aktion(a, add); if (!(S.tore.ein && S.tore.ein.zu)) add(S.p(L[0].cp[0], S.t - 2 + 0.2), 2.2, 'Die Mine verlassen', () => { if (Auftrag.warte) return; Auftrag.warte = true; UI.blende(() => { Auftrag.warte = false; if (Auftrag.akt === a) Auftrag.abbruch(); }); }, 0.8); },
+    aktion(a, add) { const s = L[a.sch]; if (s.aktion) s.aktion(a, add); if (!(S.tore.ein && S.tore.ein.zu)) add(S.p(L[0].cp[0], S.t - 2 + 0.2), 2.2, raus, () => { if (Auftrag.warte) return; Auftrag.warte = true; UI.blende(() => { Auftrag.warte = false; if (Auftrag.akt === a) Auftrag.abbruch(); }); }, 0.8); },
     weg(a, sieg) { if (!sieg && !a.axt) { delete P1.up.tomahawk; delete P1.inv.tomahawk; P1.wurf = a.wurf; } PORTAL.raus(a, sieg); }
   };
 }
+for (const { k } of BERGE) stollenAuftrag('mine_' + k, MINEN[k], MINESCHRITTE[k], () => (k === 'adler' ? !P1.up.tomahawk : !P1.waffen[MINEN[k].waffen[0]]));
 
 /* ---------- Schatzkarten ---------- */
 /* P1.stat.karten = gefundene Karten, P1.stat.schatz = ausgegrabene, beides Bitmasken. hin = was auf der Karte geschrieben steht */

@@ -43,12 +43,23 @@ const BANDEXTRA = {
   s_juno: ['weste', 0xffffff, 'sombrero', 0xd8c8a4, 0x7a2a5a, { mantel: 0xc8b48c, maske: 1 }, { hemd: 'lila', hose: 'weiss' }],
   s_barnaby: ['bart', 0xffffff, 'kappe', 0x6a5238, 0x8a7a5a, { mantel: 0x4a3c2e }, { hemd: 'braun', hose: 'gruen' }],
   s_abel: ['sakko', 0x7a8090, 'zylinder', 0x1a1c24, 0x3a5a8a, { gurt: 1 }, {}],
-  s_ruben: ['sakko', 0xa07a70, 'zylinder', 0x2c1a16, 0xa8341f, { gurt: 1 }, {}]
+  s_ruben: ['sakko', 0xa07a70, 'zylinder', 0x2c1a16, 0xa8341f, { gurt: 1 }, {}],
+  /* Pirateninsel (6l-insel.js): der Steuermann der Krähe und zwei Outfits für die Leute von Kielwasser */
+  steuermann: ['jacke', 0xffffff, 'flach', 0x14141a, 0x8c1f1a, { mantel: 0x20242e, gurt: 1 }, { hemd: 'weiss', hose: 'schwarz', muster: 'streif' }, { haar: 'grau', bart: 'voll' }],
+  insler0: ['hemd', 0xffffff, 'sombrero', 0xc8a868, 0x3a8a8a, {}, { hemd: 'weiss', hose: 'blau' }],
+  insler1: ['weste', 0xffffff, 'kopftuch', 0x2f8a86, 0xd8b04a, {}, { hemd: 'sand', hose: 'braun' }]
 };
+/* Die Leute der Krähe: an Bord und auf der Insel. Sie heißen bande24, 25, 26, damit Gegner sie über look bekommen. BANDROH bleibt, wie es ist, sonst sähen alle anderen Banditen anders aus */
+const BANDKRAEHE = [
+  ['hemd', 0xffffff, 'kopftuch', 0x8c1f1a, 0x14141a, { gurt: 1 }, { hemd: 'weiss', hose: 'schwarz', muster: 'streif' }],
+  ['bart', 0xffffff, 'kopftuch', 0x1a1a20, 0x8c1f1a, { klappe: 1 }, { hemd: 'rot', hose: 'blau', muster: 'streif' }],
+  ['weste', 0xffffff, 'kopftuch', 0x26324a, 0xb9a06a, { rolle: 0x4a4a50 }, { hemd: 'weiss', hose: 'blau', muster: 'streif' }]
+];
+const kraehenLook = n => ({ look: BANDROH.length + (Math.abs(Math.floor(n)) % BANDKRAEHE.length) });
 const BANDKLEID = {};
 {
   const dazu = (id, [modell, ton, hutart, hut, tuch, extra, kleid = {}, kopf]) => { PALETTEN[id] = { ...PALETTEN.bandit1, hut, tuch, hutart, ...extra, extra: !!(extra.gurt || extra.klappe || extra.rolle || extra.platte || extra.dynamit), mantel: extra.mantel ? 1 : 0, weste: extra.mantel || 0x3f3a30 }; LOOK[id] = [modell, ton, '']; BANDKLEID[id] = { kleid, kopf }; };
-  BANDROH.forEach((r, i) => dazu('bande' + i, r)); for (const k in BANDEXTRA) dazu(k, BANDEXTRA[k]);
+  [...BANDROH, ...BANDKRAEHE].forEach((r, i) => dazu('bande' + i, r)); for (const k in BANDEXTRA) dazu(k, BANDEXTRA[k]);
 }
 const BANDLOOK = {
   n: BANDROH.length,
@@ -78,6 +89,7 @@ function hutBau(F, p, neu, modell) {
   /* w = Breite der Krempe, auf = wie weit sie außen hochsteht, quer = seitlich aufgebogen */
   const krempe = (w, auf, quer, lang = 1.1) => { const r = f => 0.07 + (w - 0.07) * f, g = lathe([[0.07, 0.004], [r(0.42), 0], [r(0.83), 0.002 + auf * 0.4], [w, 0.008 + auf], [r(0.83), 0.012 + auf * 0.4], [r(0.42), 0.012], [0.07, 0.016]], 36), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i); q.setY(i, q.getY(i) + x * x * quer - z * z * quer * 0.3); q.setX(i, x * 0.92 * sx); q.setZ(i, z * lang * sz); } g.computeVertexNormals(); b.add(g, p.hut, k.x, y + 0.188, k.z, 0.05); };
   if (p.hutart === 'kappe') { /* Feldmütze mit Schirm, nach vorn geneigt */ const X = k.rx + 0.009, Z = k.rz + 0.009; b.add(vloft([[top - 0.105, X, Z, k.x, k.z], [top - 0.06, X, Z, k.x, k.z], [top + 0.012, X * 0.95, Z * 0.9, k.x, k.z - 0.012], [top + 0.03, X * 0.8, Z * 0.76, k.x, k.z - 0.02], [top + 0.032, 0.01, 0.01, k.x, k.z - 0.02]], 22), p.hut).add(new THREE.CylinderGeometry(1, 1, 0.008, 22, 1, false, Math.PI / 2, Math.PI), band, k.x, top - 0.1, k.z - Z * 0.62, 0.2, 0, 0, X * 0.9, 1, Z * 0.95).add(vloft([[top - 0.106, X + 0.002, Z + 0.002, k.x, k.z], [top - 0.084, X + 0.002, Z + 0.002, k.x, k.z]], 22, 1), band); return; }
+  if (p.hutart === 'kopftuch') { /* eng am Kopf, hinten geknotet, zwei Zipfel */ const X = k.rx + 0.008, Z = k.rz + 0.008, hi = k.z + Z; b.add(vloft([[top - 0.088, X, Z, k.x, k.z], [top - 0.05, X, Z, k.x, k.z], [top - 0.012, X * 0.95, Z * 0.95, k.x, k.z], [top + 0.012, X * 0.72, Z * 0.74, k.x, k.z], [top + 0.02, X * 0.4, Z * 0.42, k.x, k.z], [top + 0.022, 0.01, 0.01, k.x, k.z]], 24), p.hut).add(vloft([[top - 0.09, X + 0.003, Z + 0.003, k.x, k.z], [top - 0.068, X + 0.003, Z + 0.003, k.x, k.z]], 24, 1), p.tuch).add(new THREE.SphereGeometry(0.02, 10, 8), p.hut, k.x, top - 0.085, hi + 0.008); for (const s of [-1, 1]) b.add(new THREE.ConeGeometry(0.02, 0.13, 6), p.hut, k.x + s * 0.022, top - 0.15, hi + 0.018, Math.PI + 0.12, 0, s * 0.25, 1, 1, 0.4); return; }
   if (p.hutart === 'sombrero') { krempe(0.315, 0.05, 0.25, 1.02); b.add(dreh([[0.18, 0.088, 0.106], [0.24, 0.08, 0.098], [0.32, 0.055, 0.068], [0.375, 0.034, 0.04], [0.39, 0.01, 0.012]]), p.hut).add(dreh([[0.192, 0.09, 0.109], [0.226, 0.086, 0.104]], 22, 1), p.tuch); }
   else if (p.hutart === 'melone') { krempe(0.152, 0.018, 0.9); b.add(dreh([[0.18, 0.089, 0.107], [0.225, 0.09, 0.108], [0.27, 0.08, 0.097], [0.3, 0.056, 0.07], [0.314, 0.028, 0.036], [0.317, 0.006, 0.008]]), p.hut).add(dreh([[0.192, 0.0905, 0.1095], [0.214, 0.092, 0.111]], 22, 1), band); }
   else if (p.hutart === 'zylinder') { krempe(0.16, 0.014, 0.8); b.add(dreh([[0.18, 0.088, 0.106], [0.25, 0.084, 0.101], [0.34, 0.088, 0.105], [0.352, 0.084, 0.101], [0.353, 0.01, 0.012]]), p.hut).add(dreh([[0.192, 0.0895, 0.1085], [0.226, 0.0875, 0.1065]], 22, 1), p.tuch); }
