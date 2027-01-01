@@ -347,10 +347,11 @@ const HEUTE = {
 /* ---------- Gegner der Gegenwart ---------- */
 Object.assign(GTYP, {
   gang: { hp: 100, w: 'uzi', dmg: 2.8, pause: [0.8, 1.7], nah: 13, mag: 20, salve: 4, pal: ['gang0', 'gang1', 'gang2'], name: 'Harlans Wachmann' },
+  gangzwei: { hp: 110, w: 'uzi', dmg: 2.5, pause: [0.9, 1.7], nah: 11, mag: 40, salve: 7, zwei: true, pal: ['gang0', 'gang1', 'gang2'], name: 'Harlans Schütze' },
   hecke: { hp: 85, w: 'sniper', dmg: 21, pause: [3, 4.4], nah: 70, mag: 5, weit: 130, pal: ['gang0', 'gang2'], name: 'Scharfschütze' },
   viktor: { hp: 1300, w: 'uzi', dmg: 4, pause: [0.5, 1], nah: 13, mag: 30, salve: 6, boss: true, pal: 'viktor', name: 'Viktor Harlan' }
 });
-const BEN = 'Ben Cole', heuteTrupp = (typ, x, z, o = {}) => { const p = HEUTE.p(x, o.y || 0.15, z); W.schieben(p, 0.4); return new Gegner(typ, p.x, p.z, { gruppe: 'heute', ...o, y: p.y + 0.3 }); };
+const BEN = 'Ben Cole', heuteTrupp = (typ, x, z, o = {}) => { const p = HEUTE.p(x, o.y || 0.15, z); W.schieben(p, 0.4); /* ab und zu einer mit zwei Uzis */ if (typ === 'gang' && P1.waffen.uzi && Math.random() < 0.2) typ = 'gangzwei'; return new Gegner(typ, p.x, p.z, { gruppe: 'heute', ...o, y: p.y + 0.3 }); };
 /* Auto der Bande: fährt vor, dann steigen n Leute aus */
 const heuteBande = (a, P, n) => AUTO.strecke('gelaende', 0x17181b, P, { soll: 17, mit: { bande: true, fertig(w) { a.kam++; Ton.play('tor'); const s = Math.sin(w.yaw), c = Math.cos(w.yaw); for (let i = 0; i < n; i++) { const x = (i % 2 ? 1.7 : -1.7), z = i < 2 ? -0.4 : 1.4, p = [w.pos.x + c * x + s * z - HEUTE.o[0], w.pos.z - s * x + c * z - HEUTE.o[2]]; heuteTrupp('gang', ...p, { jagd: true }); } w.frech = false; } } });
 const heuteRein = () => { for (const a of [...AUTO.L]) if (a.bande && a !== P1.auto) AUTO.weg(a); entferne(() => true); };

@@ -40,7 +40,7 @@ const PORTAL = {
   },
   /* ---------- Hin und zurück ---------- */
   rein(P) {
-    Auftrag.warte = true; Ton.play('portal'); UI.blende(() => {
+    Auftrag.warte = true; Ton.play(P.ton || 'portal'); UI.blende(() => {
       Auftrag.warte = false; if (P1.hp <= 0 || G.modus === 'menu' || Auftrag.akt) return; this.vor = [P.davor.x, P.davor.z, P.yaw + Math.PI]; this.innen = P; BOOT.weg();
       const A = (this.aussen = { eigen: P1.eigen, cover: W.cover, tier: BEGL.da, zeit: W.zeit }); for (const k of ['gegner', 'tiere', 'pferde', 'freunde', 'wuerfe', 'braende', 'pulver', 'scheiben']) { A[k] = G[k]; G[k] = []; } this.sicht(false); P1.eigen = null;
       this.hin(P.welt(), P);

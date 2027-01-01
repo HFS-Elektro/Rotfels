@@ -45,14 +45,14 @@ class Mitspieler {
     m.pose(dt, { vor: still ? 0 : z[6], seit: still ? 0 : z[7], duck: this.duck, aim: ziel ? 1 : 0, pitch: this.pitch, sitz: sitz || kj, boot: kj, paddel: pd ? z[23] : undefined, lenk: kw && kw !== KUTSCHE.post && !ks && !ziel && !(B & NB.lade) ? (au ? z[28] : 0) : undefined, drehung: ziel ? dreh : dreh * 0.3, galopp: sitz ? hv / 13 : 0, lade: B & NB.lade ? 1 : 0, tot: this.hp <= 0, schwimm: B & NB.nass ? (B & NB.tauch || Math.abs(z[6]) > 0.8 ? 1 : 0.4) : 0, zug: G.t * 0.8 % 1, ohneWaffe: !!(B & NB.nass) || !!pd || (!!au && !ziel && !(B & NB.lade)) });
     /* Rennen hören die Banditen im Lager auch bei Gästen */ if ((NETZ.tal || NETZ.schiff) && NETZ.host && !sitz && !im && this.tempo > 5 && (this.lautT = (this.lautT || 0) + dt) > 0.35) { this.lautT = 0; laerm(this.pos, 9); }
     /* Schüsse der anderen: Blitz, Knall und Leuchtspur; die Treffer meldet ihr eigenes Gerät */
-    if (this.schuss !== null && z[11] > this.schuss) { const w = WAFFEN[W_], leise = !!(B & NB.leise) || w.still; if (NETZ.host) laerm(this.pos, leise ? 14 : 90); if (nah) { m.kick = 1; if (w.sound) Ton.play(leise ? 'sehne' : w.sound, this.pos); if (!w.nah && W_ !== 'bogen') { const c = Math.cos(this.pitch), d = V3(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c), mu = m.mund(), o = this.auge(), r = W.strahl(o, d, w.reichw), p = o.addScaledVector(d, r.t); FX.muendung(mu, d, leise ? 0.35 : 1, w.strahl); if (r.t > 4) FX.leucht(mu, p, w.strahl); if (r.n) FX.staub(p, r.n, 3); } } } this.schuss = z[11];
+    if (this.schuss !== null && z[11] > this.schuss) { const w = WAFFEN[W_], leise = !!(B & NB.leise) || w.still; if (NETZ.host) laerm(this.pos, leise ? 14 : 90); if (nah) { m.kick = 1; if (w.sound) Ton.play(leise ? 'sehne' : w.sound, this.pos); if (!w.nah && W_ !== 'bogen' && !w.pfeil) { const c = Math.cos(this.pitch), d = V3(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c), mu = m.mund(), o = this.auge(), r = W.strahl(o, d, w.reichw), p = o.addScaledVector(d, r.t); FX.muendung(mu, d, leise ? 0.35 : 1, w.strahl); if (r.t > 4) FX.leucht(mu, p, w.strahl); if (r.n) FX.staub(p, r.n, 3); } } } this.schuss = z[11];
   }
 }
 
 /* ---------- Gegner beim Gast ----------
    Der Gastgeber rechnet die Gegner und schickt zehnmal je Sekunde ihre Lagen. Hier stehen sie als Nachbild in G.gegner, damit Schüsse,
    Anzeigen und Karte sie finden. Ein Nachbild denkt nicht, es folgt den Lagen; Treffer gehen als Meldung an den Gastgeber. */
-const NETZTYP = ['revolver', 'gewehr', 'flinte', 'scharf', 'jack', 'harlan', 'robo', 'robostark', 'waechter', 'blasterer', 'gang', 'hecke', 'schlaeger', 'werfer', 'ezra', 'dorn'], NETZWURF = ['dynamit', 'brand', 'messer', 'koeder', 'pfeil'];
+const NETZTYP = ['revolver', 'gewehr', 'flinte', 'scharf', 'jack', 'harlan', 'robo', 'robostark', 'waechter', 'blasterer', 'gang', 'hecke', 'schlaeger', 'werfer', 'ezra', 'dorn', 'doppel', 'gangzwei'], NETZWURF = ['dynamit', 'brand', 'messer', 'koeder', 'pfeil'];
 /* Kopf der Weltnachricht (NGK Felder): Uhr, Nummer, Welle, Pause (zehntel s), lebende Gegner, Nachschub, Nummer der Runde, vorbei
    Felder je Gegner: Nummer, Art und Farbe, Ort (cm), Blick (hundertstel), Tempo vor/seit (zehntel), Schalter, Leben (tausendstel), Pferd (Richtung, Tempo, Farbe) */
 const NGF = 14, NGK = 8, NG = { duck: 1, kampf: 2, pferd: 4, lade: 8, vorn: 16, /* freies Tal: wie wach (3 Bit ab WACH) und auf wen (3 Bit ab WEN) */ WACH: 5, WEN: 8 };
@@ -293,7 +293,7 @@ const NETZ = {
 
   /* Schüsse der Gegner, wie sie der Gastgeber gerechnet hat: P = Einschlagpunkte */
   zeigSchuss(g, P) {
-    const w = WAFFEN[g.T.w], m = g.mensch.mund(), A = P1.auge(); let nah = false; g.mensch.kick = 1; Ton.play(w.sound, g.pos);
+    const w = WAFFEN[g.T.w], links = g.T.zwei && (g.links = !g.links), m = g.mensch.mund(links), A = P1.auge(); let nah = false; g.mensch[links ? 'kick2' : 'kick'] = 1; Ton.play(w.sound, g.pos);
     for (let i = 0; i + 2 < P.length && i < 36; i += 3) { const p = this.ort(P[i], P[i + 1], P[i + 2]), l = p.distanceTo(m), d = p.clone().sub(m).normalize(); if (!i) FX.muendung(m, d, 1, g.T.strahl); if (l > (g.T.strahl ? 0.5 : 3)) FX.leucht(m, p, g.T.strahl); if (p.distanceTo(A) > 1.4) { FX.staub(p, d.clone().negate(), 3); if (!i && p.distanceTo(A) < 45) Ton.play('einschlag', p); const t = d.dot(A.clone().sub(m)); if (t > 0 && t < l + 2 && m.clone().addScaledVector(d, t).distanceTo(A) < 2.2) nah = true; } } if (nah) Ton.play('zisch');
   },
   /* ---------- Explosionen, Würfe, Feuer: das Gerät des Werfers rechnet, die anderen sehen sie ---------- */

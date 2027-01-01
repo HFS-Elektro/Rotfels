@@ -123,6 +123,8 @@ const BEGL = {
 
   /* ---------- am Boden ---------- */
   geh(b, dt, x, z, v) {
+    /* zwischen drinnen und draußen liegt die Palisade: erst vor das offene Tor, dann gerade hindurch */
+    if (v > 0 && FORT.torCol && FORT.tor.auf && !TIERART[b.art].fliegt) { const r = FORT.drin(b.pos.x, b.pos.z); if (r !== FORT.drin(x, z)) { const [lx, lz] = FORT.lok(b.pos.x, b.pos.z), q = lx < 0 ? -1 : 1, t = r ? (Math.abs(lx) > 1.3 && lz < 14.1 ? [0, 12.8] : [0, 17.5]) : lz < -14 && Math.abs(lx) < 18.6 ? [q * 19.5, lz] : lz < 15.9 ? [q * 19.5, 17.5] : Math.abs(lx) > 1.3 ? [0, 17.2] : [0, 12.5], o = FORT.p(t[0], 0, t[1]); x = o.x; z = o.z; } }
     const T = this.A(b), tor = FORT.lenk(b, x, z); if (tor) [x, z] = tor; /* ins Fort und hinaus nur durch das Tor */ let w = Math.atan2(-(x - b.pos.x), -(z - b.pos.z)); if (b.um > 0) { b.um -= dt; w += b.umS * 1.25; } b.yaw = dampAngle(b.yaw, w, v > 0 ? 8 : 3, dt); b.v = damp(b.v, v, 4.5, dt); const o = V3(-Math.sin(b.yaw), 0, -Math.cos(b.yaw)), ox = b.pos.x, oz = b.pos.z; bewege(b.pos, o.x * b.v * dt, o.z * b.v * dt, T.r, 0.8);
     if (v > 1 && dist2d(ox, oz, b.pos.x, b.pos.z) < b.v * dt * 0.35) { b.steck = (b.steck || 0) + dt; if (!(b.um > 0)) { b.um = rand(0.5, 1.1); b.umS = Math.random() < 0.3 ? -(b.umS || 1) : b.umS || 1; } } else b.steck = Math.max(0, (b.steck || 0) - dt * 0.5);
     b.pos.y = damp(b.pos.y, Math.max(W.boden(b.pos.x, b.pos.z, b.pos.y), WASSER - 0.42), 16, dt);

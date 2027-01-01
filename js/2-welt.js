@@ -176,7 +176,7 @@ function baueGelaende(scene) {
     const w = wegDist(x, z); h = lerp(w.h + rough * 0.5, h, smooth(5, 24, w.d));
     for (const k in ORTE) { const o = ORTE[k]; h = lerp(o.h, h, smooth(o.r, o.r * 1.6 + 6, dist2d(x, z, o.x, o.z))); }
     h = lerp(-2.4, h, smooth(4, 25, Math.abs(z - flussZ(x))));
-    H0[iz * R + ix] = h; H[iz * R + ix] = FORT.form(x, z, SEE.form(x, z, GLEIS.form(x, z, h, rough)));
+    H0[iz * R + ix] = h; H[iz * R + ix] = BERG.form(x, z, FORT.form(x, z, SEE.form(x, z, GLEIS.form(x, z, h, rough))));
   }
   const g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, SEG, SEG); g.rotateX(-Math.PI / 2);
   const P = g.attributes.position, col = new Float32Array(P.count * 3), C = h => new THREE.Color(h);
@@ -189,7 +189,7 @@ function baueGelaende(scene) {
     c.lerp(gruen, (1 - smooth(14, 44, fd)) * 0.75);
     const fels = smooth(0.9, 0.74, ny), band = Math.sin(h * 1.15 + n1 * 5) * 0.5 + 0.5;
     if (fels > 0) c.lerp(C(0).copy(rot).lerp(band > 0.5 ? hell : rot2, Math.abs(band - 0.5) * 1.5), fels);
-    let ort = x < GLEIS.ost ? 1.2 * (1 - smooth(2.4, 5, Math.abs(z - GLEIS.z))) * smooth(GLEIS.west - 8, GLEIS.west, x) : 0; for (const k in ORTE) { const o = ORTE[k]; ort = Math.max(ort, 1 - smooth(o.r * 0.7, o.r * 1.15, dist2d(x, z, o.x, o.z))); }
+    let ort = x < GLEIS.ost ? 1.2 * (1 - smooth(2.4, 5, Math.abs(z - GLEIS.z))) * smooth(GLEIS.west - 8, GLEIS.west, x) : 0; for (const k in ORTE) { const o = ORTE[k]; ort = Math.max(ort, 1 - smooth(o.r * 0.7, o.r * 1.15, dist2d(x, z, o.x, o.z))); } ort = Math.max(ort, BERG.pfad(x, z) * 1.2);
     const pfad = Math.max(1 - smooth(1.8, 5.5, w.d), ort * 0.8); c.lerp(staub, pfad * 0.75 * (1 - fels));
     c.lerp(nass, smooth(0.6, -0.8, h));
     col.set([c.r, c.g, c.b], i * 3);
@@ -318,7 +318,7 @@ function bauePflanzen(scene) {
     if (Math.hypot(x, z) > 385 || wegDist(x, z).d < 6 + pad) return false;
     for (const k in ORTE) { const o = ORTE[k]; if (dist2d(x, z, o.x, o.z) < o.r + 3 + pad) return false; } return true;
   };
-  const streu = (n, ok, fn) => { const L = [], neu = W.H; let g = 0; W.H = W.H0; while (L.length < n && g++ < n * 40) { const x = (r() - 0.5) * 780, z = (r() - 0.5) * 780; if (!frei(x, z)) continue; const y = W.hoehe(x, z), ny = W.normale(x, z).y; if (ok(x, y, z, ny)) L.push(fn(x, y, z)); } for (const p of L) p.y -= W.hoehe(p.x, p.z); W.H = neu; for (const p of L) p.y += W.hoehe(p.x, p.z); return L.filter(p => !GLEIS.nah(p.x, p.z, p.s * 1.3) && !SEE.nah(p.x, p.z) && !FORT.nah(p.x, p.z, p.s)); };
+  const streu = (n, ok, fn) => { const L = [], neu = W.H; let g = 0; W.H = W.H0; while (L.length < n && g++ < n * 40) { const x = (r() - 0.5) * 780, z = (r() - 0.5) * 780; if (!frei(x, z)) continue; const y = W.hoehe(x, z), ny = W.normale(x, z).y; if (ok(x, y, z, ny)) L.push(fn(x, y, z)); } for (const p of L) p.y -= W.hoehe(p.x, p.z); W.H = neu; for (const p of L) p.y += W.hoehe(p.x, p.z); return L.filter(p => !GLEIS.nah(p.x, p.z, p.s * 1.3) && !SEE.nah(p.x, p.z) && !FORT.nah(p.x, p.z, p.s) && !BERG.nah(p.x, p.z, p.s)); };
   /* Felsen */
   for (let k = 0; k < 3; k++) {
     const L = streu(150, (x, y, z, n) => y > -1.6, (x, y, z) => ({ x, y: y - 0.1, z, s: r() < 0.22 ? 1.6 + r() * 2.6 : 0.25 + r() * 0.8, r: r() * 6.28, c: pick([0xb07a58, 0xa5664a, 0xc09372, 0x94705a]) }));
@@ -591,7 +591,7 @@ function baueFeuer(scene) {
   const g = new THREE.PlaneGeometry(1.2, 1.5); g.translate(0, 0.55, 0); for (const f of W.feuer) { const q = new THREE.Mesh(g, m); q.position.copy(f); scene.add(q); } M.flamme = m; W.flammeGeo = g;
 }
 function baueWelt(scene, renderer) {
-  W.scene = scene; buildTextures(); baueMaterialien(); baueGelaende(scene); Himmel.init(scene, renderer); baueStadt(); baueLager('kojote', 11); baueLager('geier', 23); baueLager('fluss', 37); baueRest(); baueDorf(); baueBahnhof(); baueStrecke(); bauePflanzen(scene); SEE.baue(scene); BOOT.baue(scene); baueFeuer(scene);
+  W.scene = scene; buildTextures(); baueMaterialien(); baueGelaende(scene); Himmel.init(scene, renderer); baueStadt(); baueLager('kojote', 11); baueLager('geier', 23); baueLager('fluss', 37); baueRest(); baueDorf(); baueBahnhof(); baueStrecke(); BERG.baue(); bauePflanzen(scene); SEE.baue(scene); BOOT.baue(scene); baueFeuer(scene);
   for (const c of W.cover) c.y = W.hoehe(c.x, c.z);
   /* Karte zeichnen */
   const c = W.karte = document.createElement('canvas'); c.width = c.height = SEG + 1; const g = c.getContext('2d'), im = g.createImageData(SEG + 1, SEG + 1), C = W.boden3d.children[0].geometry.attributes.color, N = W.boden3d.children[0].geometry.attributes.normal;

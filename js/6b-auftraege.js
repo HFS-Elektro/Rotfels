@@ -133,7 +133,7 @@ const NEBEN = {
     },
     update(a) {
       const rest = G.gegner.filter(g => g.kopf && !g.tot).length; if (a.ph === 'jagd' && a.z.tot && !a.da) { a.da = true; UI.meldung(a.w.name + ' ist erledigt'); } if (a.ph === 'jagd' && !rest) { a.ph = 'lohn'; Ton.play('erfolg'); UI.meldung('Hol dir das Kopfgeld am Anschlagbrett ab'); }
-      if (a.ph === 'lohn' && dist2d(P1.pos.x, P1.pos.z, a.brett.x, a.brett.z) < 6) Auftrag.ende(true, a.w.name, a.w.lohn);
+      if (a.ph === 'lohn' && dist2d(P1.pos.x, P1.pos.z, a.brett.x, a.brett.z) < 6) Auftrag.ende(true, a.w.name, a.w.lohn), SCHATZ.finde();
     },
     text(a) { const n = G.gegner.filter(g => g.kopf && !g.tot).length; return a.ph === 'lohn' ? 'Hol dir das Kopfgeld am Anschlagbrett ab' : a.z.tot ? `Schalte die übrige Bande aus, noch ${n}` : `Finde und stelle ${a.w.name}`; },
     ziel(a) { if (a.ph === 'lohn') return a.brett.pos; if (P1.pos.distanceTo(a.pos) > 45) return a.pos; const g = a.z.tot ? G.gegner.find(q => q.kopf && !q.tot) : a.z; return g ? g.pos : a.pos; },

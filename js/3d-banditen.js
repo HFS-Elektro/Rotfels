@@ -34,6 +34,7 @@ const BANDROH = [
 const BANDEXTRA = {
   ezra: ['sakko', 0x9a90a0, 'zylinder', 0x121014, 0x5a1420, { platte: 1, mantel: 0x1c1a20 }, {}],
   schlaeger: ['bart', 0xffffff, 'melone', 0x16120f, 0x3a1410, { platte: 1 }, { hemd: 'schwarz', hose: 'braun' }],
+  doppel: ['weste', 0xffffff, 'flach', 0x121010, 0xa8341f, { gurt: 1, mantel: 0x2a2024 }, { hemd: 'schwarz', hose: 'schwarz' }],
   werfer: ['weste', 0xffffff, 'kappe', 0x7a2a1c, 0xb0862c, { dynamit: 1, rolle: 0x8a7a5a }, { hemd: 'sand', hose: 'gruen' }]
 };
 const BANDKLEID = {};
