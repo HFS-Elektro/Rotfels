@@ -16,7 +16,7 @@ const KNIFF = {
     return best;
   },
   lasso() {
-    const p = P1; if (this.l || p.hieb > 0 || this.sperre > 0) return; if (p.auto || p.kutsche || p.boot || p.mg || p.schwimmt || p.getaucht || p.leiter || p.drohne || p.griff || p.streich || p.jetAn || this.fest()) return UI.meldung('Hier kannst du das Lasso nicht schwingen');
+    const p = P1; if (this.l || p.hieb > 0 || this.sperre > 0) return; if (p.auto || p.kutsche || p.boot || p.steuer || p.mg || p.schwimmt || p.getaucht || p.leiter || p.drohne || p.griff || p.streich || p.jetAn || this.fest()) return UI.meldung('Hier kannst du das Lasso nicht schwingen');
     const g = this.ziel(), d = MAIN.cam.getWorldDirection(V3()), a = p.auge(), r = g ? null : W.strahl(a, d, this.WEIT - 1), wo = g ? null : a.clone().addScaledVector(d, r.t - 0.1);
     this.l = { phase: 'flug', t: 0, g, wo, dauer: clamp((g ? g.pos.distanceTo(p.pos) : r.t) / 26, 0.14, 0.5) }; p.hieb = 0.45; p.ladenT = 0; Ton.play('lasso'); this.sperre = 1;
   },

@@ -178,7 +178,7 @@ const BEGL = {
   amFeuer: () => W.rast.some(r => dist2d(r.x, r.z, P1.pos.x, P1.pos.z) < 6),
   /* Kojote und Wolf: ansehen. Falke und Adler: am Feuer stehen oder nach oben schauen */
   streichbar() {
-    const b = this.da, p = P1; if (!b || G.art !== 'story' || b.tun !== 'folgt' || b.last.length || b.genug > 0 || p.hp <= 0 || p.pferd || p.boot || p.zug || p.schwimmt || p.luft || p.tempo > 0.5 || p.ladenT > 0 || p.heilT > 0 || E.rechts || SEE.nass(p) || G.gegner.some(g => !g.tot && g.zust === 'kampf' && g.pos.distanceTo(p.pos) < 90)) return false;
+    const b = this.da, p = P1; if (!b || G.art !== 'story' || b.tun !== 'folgt' || b.last.length || b.genug > 0 || p.hp <= 0 || p.pferd || p.boot || p.steuer || p.zug || p.schwimmt || p.luft || p.tempo > 0.5 || p.ladenT > 0 || p.heilT > 0 || E.rechts || SEE.nass(p) || G.gegner.some(g => !g.tot && g.zust === 'kampf' && g.pos.distanceTo(p.pos) < 90)) return false;
     if (this.A(b).fliegt) return p.pitch > 0.35 || this.amFeuer(); const dx = b.pos.x - p.pos.x, dz = b.pos.z - p.pos.z; return Math.hypot(dx, dz) < 3.3 && Math.abs(b.pos.y - p.pos.y) < 1 && Math.abs(wrapAngle(Math.atan2(-dx, -dz) - p.yaw)) < 0.6;
   },
   streichle() { const b = this.da, p = P1, vogel = !!this.A(b).fliegt; p.streich = { b, vogel, t: 0, s: 0, da: false, hp: p.hp, duck: p.duck, yaw: vogel ? p.yaw : Math.atan2(-(b.pos.x - p.pos.x), -(b.pos.z - p.pos.z)), ton: 0 }; p.vel.set(0, 0, 0); if (vogel) Ton.play('pfiff'); },

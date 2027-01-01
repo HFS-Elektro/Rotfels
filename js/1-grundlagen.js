@@ -308,7 +308,7 @@ const Ton = {
   },
   play(name, pos) {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const far = { duese: 40, surr: 20, piep: 60, drohne: 25, glocke: 90, uzi: 48, sniper: 90, hupe: 45, sirene: 60, crash: 35, reifen: 22, blaster: 45, abwehr: 25, robo: 30, robotod: 35, schwung: 12, tor: 20, schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25, platsch: 22, brandung: 30, moewe: 40, falke: 45, knurr: 14, schnarch: 5, wuerfel: 7, lasso: 12, zurr: 12, zisch: 26, kiesel: 16, donner: 400 }[name] || 9;
+    const far = { kanone: 170, duese: 40, surr: 20, piep: 60, drohne: 25, glocke: 90, uzi: 48, sniper: 90, hupe: 45, sirene: 60, crash: 35, reifen: 22, blaster: 45, abwehr: 25, robo: 30, robotod: 35, schwung: 12, tor: 20, schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25, platsch: 22, brandung: 30, moewe: 40, falke: 45, knurr: 14, schnarch: 5, wuerfel: 7, lasso: 12, zurr: 12, zisch: 26, kiesel: 16, donner: 400 }[name] || 9;
     const wet = { uzi: 0.35, sniper: 0.9, sirene: 0.4, blaster: 0.3, portal: 0.8, robotod: 0.3, schuss: 0.5, leicht: 0.45, gewehr: 0.6, flinte: 0.6, sharps: 0.8, bumm: 0.9, heulen: 0.9, falke: 0.6, wiehern: 0.4, pfiff: 0.4, pfeife: 0.7 }[name] || 0;
     const o = this.out(pos, far, wet); if (!o) return;
     switch (name) {
@@ -318,6 +318,7 @@ const Ton = {
       case 'gewehr': this.rausch(o, 0.06, 'highpass', 1500, 700, 1); this.rausch(o, 0.32, 'lowpass', 2600, 120, 1.3); this.ton(o, 'sine', 140, 34, 0.22, 1.1); break;
       case 'flinte': this.rausch(o, 0.08, 'highpass', 900, 500, 1); this.rausch(o, 0.42, 'lowpass', 2000, 90, 1.6); this.ton(o, 'sine', 110, 28, 0.28, 1.4); break;
       case 'sharps': this.rausch(o, 0.07, 'highpass', 1400, 600, 1.1); this.rausch(o, 0.55, 'lowpass', 2400, 70, 1.7); this.ton(o, 'sine', 120, 26, 0.35, 1.5); break;
+      case 'kanone': this.rausch(o, 0.9, 'lowpass', 900, 50, 2); this.ton(o, 'sine', 105, 26, 0.55, 1.6); this.rausch(o, 0.12, 'highpass', 900, 300, 0.5); break;
       case 'bumm': this.rausch(o, 1.5, 'lowpass', 1500, 40, 2.4); this.ton(o, 'sine', 90, 20, 0.9, 2); this.rausch(o, 0.2, 'highpass', 800, 300, 0.7); break;
       case 'blaster': { const f = rand(0.92, 1.08); this.ton(o, 'sawtooth', 1900 * f, 190, 0.17, 0.3); this.ton(o, 'square', 1250 * f, 130, 0.12, 0.14); this.rausch(o, 0.05, 'highpass', 3000, 1500, 0.35); break; }
       case 'uzi': { const f = rand(0.94, 1.07); this.rausch(o, 0.035, 'highpass', 2600, 1300, 0.8); this.rausch(o, 0.1, 'lowpass', 3600 * f, 380, 0.85); this.ton(o, 'sine', 230 * f, 75, 0.07, 0.6); break; }

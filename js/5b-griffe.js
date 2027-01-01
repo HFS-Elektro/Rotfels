@@ -33,7 +33,7 @@ const Griff = {
   TEXT: { griff: 'Lautlos ausschalten', hinten: 'Von hinten packen', sturz: 'Von oben zuschlagen', matt: 'Schachmatt: nächster Griff', reiter: 'Aus dem Sattel reißen', baer: 'Niederringen', tiefe: 'Aus dem Wasser packen' },
   /* Wer ist gerade greifbar? Liefert { g, art } oder null */
   ziel() {
-    const p = P1, K = p.koennen; if (NETZ.drin || p.hp <= 0 || p.pferd || p.boot || p.kutsche || p.griff || p.hieb > 0 || (Auftrag.akt && Auftrag.akt.fest)) return null; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let best = null, bd = 9; const nass = K.tiefe && SEE.nass(p);
+    const p = P1, K = p.koennen; if (NETZ.drin || p.hp <= 0 || p.pferd || p.boot || p.kutsche || p.steuer || p.griff || p.hieb > 0 || (Auftrag.akt && Auftrag.akt.fest)) return null; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let best = null, bd = 9; const nass = K.tiefe && SEE.nass(p);
     for (const g of G.gegner) {
       if (g.tot || g.boss || g.steckbrief || (g.liegt && g.liegt.zug)) continue; const dx = g.pos.x - p.pos.x, dz = g.pos.z - p.pos.z, d = Math.hypot(dx, dz); if (d > 5.5 || d >= bd) continue; const dy = p.pos.y - g.pos.y, ahnt = g.zust === 'kampf'; if (d > 0.7 && (-s * dx - c * dz) / d < 0.5) continue; let art = null;
       if (nass && !ahnt && !g.pferd && d < 4 && Math.abs(dy) < 2.9) art = 'tiefe';

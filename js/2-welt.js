@@ -29,7 +29,7 @@ function wegDist(x, z) {
 const M = {}; // Materialien
 const W = {
   H: new Float32Array((SEG + 1) ** 2), gras: new Float32Array((SEG + 1) ** 2),
-  grid: new Map(), stamp: 0, cover: [], feuer: [], truhen: [], laeden: [], schmiede: [], rast: [], schilder: [], zeit: 9.5, ebene: null, /* Höhe des Bodens in einer anderen Welt (6d-gegenwart.js), sonst null */
+  grid: new Map(), stamp: 0, decks: [], /* Schiffe mit begehbarem Deck (6k-schiff.js), sie fragen boden, schieben und strahl am Ende selbst ab */ cover: [], feuer: [], truhen: [], laeden: [], schmiede: [], rast: [], schilder: [], zeit: 9.5, ebene: null, /* Höhe des Bodens in einer anderen Welt (6d-gegenwart.js), sonst null */
 
   hoehe(x, z) {
     if (this.ebene !== null) return this.ebene;
@@ -67,7 +67,7 @@ const W = {
     this.near(x, z, 0.3, c => {
       if (c.y1 > g && c.y1 <= y + 0.6 && (c.t === 'b' ? x > c.x0 - 0.2 && x < c.x1 + 0.2 && z > c.z0 - 0.2 && z < c.z1 + 0.2 : dist2d(x, z, c.x, c.z) < c.r)) g = c.y1;
     });
-    return g;
+    for (const S of this.decks) g = S.boden(x, z, y, g); return g;
   },
   /* schiebt einen Kreis aus Hindernissen; liefert true bei Berührung */
   schieben(p, r, h = 1.7) {
@@ -87,7 +87,7 @@ const W = {
         }
       }
     });
-    return hit;
+    for (const S of this.decks) if (S.schieben(p, r, h)) hit = true; return hit;
   },
   /* Strahl gegen Gelände und Hindernisse */
   strahl(o, d, max) {
@@ -127,6 +127,7 @@ const W = {
         }
       }
     }
+    for (const S of this.decks) { const q = S.strahl(o, d, best); if (q && q.t < best) { best = q.t; n = q.n; mat = q.mat; wer = q.col; } }
     return { t: best, n, mat, col: wer };
   },
   sicht(a, b) {

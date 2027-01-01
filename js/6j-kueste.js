@@ -139,9 +139,7 @@ const KUESTE = (WELTEN.kueste = {
     for (const [x, z, r, c, m] of [[-96, -26.6, 0, 0x3f6a78, 1], [-106, 34.4, Math.PI, 0x8a3a2a, 1], [-92, 25.6, 0, 0x5a7a54, 0], [-101, -37.4, Math.PI, 0xb09a6a, 0]]) { const g = boot(x, z, r, c, m); this.boote.push({ g, y: WASSER - 0.35, r, t: this.boote.length * 1.7 }); W.addCol({ t: 'b', x0: x - 3, x1: x + 3, z0: z - 1, z1: z + 1, y0: WASSER - 0.5, y1: WASSER + 0.05, mat: 'holz' }); }
     /* am Strand liegt eins kieloben */
     { const x = -153, z = 138, g = boot(x, z, 0.5, 0x6a8a90, 0); g.rotation.set(Math.PI, 0.5, 0); g.position.y = W.hoehe(x, z) + 0.95; W.cyl(x, z, 1.25, 1, W.hoehe(x, z)); W.cover.push({ x, z, r: 1.6 }); }
-    /* ein Segler weit draußen vor Anker, unerreichbar */
-    const g = new THREE.Group(), s = new Batch(), h = new Batch(); this.rumpf(s, 27, 7, 3.6, 0x3a2c22); h.box(22, 0.2, 5.4, 0x8a6c4a, -1, 2.9, 0).box(5, 1.8, 4.8, 0x6a4a34, -10, 3.9, 0); for (const [x, l] of [[-7, 15], [1, 18], [8, 14]]) { h.add(new THREE.CylinderGeometry(0.16, 0.26, l, 9), 0x6a5238, x, 2.8 + l / 2, 0); for (const k of [0.5, 0.78]) { h.add(new THREE.CylinderGeometry(0.1, 0.1, 8 * (1.25 - k), 7), 0x6a5238, x, 2.8 + l * k, 0, Math.PI / 2); s.add(new THREE.CylinderGeometry(0.28, 0.28, 7.4 * (1.25 - k), 8), 0xe2d8c0, x, 3.1 + l * k, 0, Math.PI / 2); } } h.add(new THREE.CylinderGeometry(0.1, 0.17, 7, 8), 0x6a5238, 15, 5.4, 0, 0, 0, -1.25);
-    g.add(s.mesh(M.cloth), h.mesh(M.wood)); g.position.set(62, WASSER - 1.1, -74); g.rotation.y = 0.5; scene.add(g); this.boote.push({ g, y: WASSER - 1.1, r: 0.5, t: 0.6, k: 0.4 });
+    /* die beiden Segler stehen in 6k-schiff.js */
   },
   moeweBau(scene) {
     const b = new Batch(); b.add(new THREE.SphereGeometry(0.1, 9, 7), 0xf4f2ec, 0, 0, 0, 0, 0, 0, 0.9, 0.85, 2.3).add(new THREE.SphereGeometry(0.065, 8, 6), 0xf8f6f0, 0, 0.04, -0.23).add(new THREE.ConeGeometry(0.02, 0.08, 6), 0xe0a030, 0, 0.035, -0.32, -Math.PI / 2); const leib = b.geometry(), f = new Batch(); f.add(new THREE.BoxGeometry(0.55, 0.014, 0.16), 0xd8dade, 0.27, 0, 0).add(new THREE.BoxGeometry(0.28, 0.012, 0.11), 0x3a3c40, 0.66, 0, 0.03); const fl = f.geometry();
@@ -153,7 +151,7 @@ const KUESTE = (WELTEN.kueste = {
     da('buerger', 'Krämer', -200, -8.9, E_, [['Seile, Schnaps, Patronen. Was ein Seemann braucht und was er lieber nicht brauchen sollte.'], ['Ich kaufe auch Felle. Im Winter ist es hier draußen kalt.']]);
     W.schmiede.push(da('buerger', 'Schmied', -221.5, 12.6, 2.4, [['Anker, Haken, Läufe. Eisen ist Eisen, nur das Salz frisst schneller.'], ['Die Werkbank gehört dir, solange du sie sauber hinterlässt.']]).pos);
     da('buerger', 'Wirt', -178.4, 9, 0, [['Der Anker ist trüb, das Bier ist es auch. Aber es ist billig.'], ['Heute ist es ruhig. Komm wieder, wenn eine Mannschaft an Land ist.']]);
-    da('buerger', 'Hafenmeister', -142.6, -66, -E_ / 2, [['Zwei Stege, ein Kran und kein Schiff, das mir Ärger macht. So mag ich es.'], ['Die Kisten für diesen Harlan kamen alle hier an. Papiere in Ordnung, Männer nicht.'], ['Der Segler da draußen? Liegt seit einer Woche vor Anker und hat noch keine Flagge gezeigt.']]);
+    da('buerger', 'Hafenmeister', -142.6, -66, -E_ / 2, [['Zwei Stege, ein Kran und kein Schiff, das mir Ärger macht. So mag ich es.'], ['Die Kisten für diesen Harlan kamen alle hier an. Papiere in Ordnung, Männer nicht.'], ['Der Segler da draußen? Liegt seit einer Woche vor Anker und hat noch keine Flagge gezeigt.'], ['Die Sturmschwalbe am Nordsteg kannst du nehmen, ihr Kapitän schläft seinen Rausch aus. Mannschaft ist an Bord.', 'Das Ruder steht hinten oben. Und halt dich von der Krähe fern, wenn du keinen Ärger willst.']]);
     da('buerger', 'Fischer', -84, -30.6, -E_ / 2, [['Geh ruhig ins Wasser, es ist warm. Nur nicht zu weit hinaus, die Strömung holt jeden.'], ['Aus dem Hafenbecken kommst du über die Treppe am Kai. Oder du schwimmst zum Strand.']]);
     da('sheriff', 'Hafenwache', -146.6, -8.4, -E_ / 2, [['Zollhaus. Kein Zutritt für Reisende.'], ['Augen auf, Finger weg. Dann verstehen wir uns.']]);
     da('sheriff', 'Wachmann', -127.5, -28, E_ / 2, [['Der Steg ist frei. Noch.'], ['Wer hier etwas ablädt, zahlt beim Zoll. Auch bei Nacht. Gerade bei Nacht.']]);
@@ -162,7 +160,7 @@ const KUESTE = (WELTEN.kueste = {
   karte(g) { const f = v => (v + HALF) / CELL; g.fillStyle = '#4a2c1c'; g.fillRect(f(-306), f(-62) - 0.35, 91 / CELL, 0.7); for (let x = f(-306); x < f(-215); x += 2.4) g.fillRect(x, f(-62) - 1.1, 0.7, 2.2); g.fillStyle = '#7a5c40'; for (const S of STEGE) { g.fillRect(f(KAI), f(S.z - S.b / 2), (S.x1 - KAI) / CELL, S.b / CELL); if (S.kopf) g.fillRect(f(S.x1 - 5), f(S.z - S.kopf / 2), 5 / CELL, S.kopf / CELL); } g.fillStyle = '#9a2e22'; g.beginPath(); g.arc(f(TURM.x), f(TURM.z), 1.4, 0, 7); g.fill(); },
 
   baue(scene) {
-    this.gelaende(scene); this.bahnhof(); this.strasse(); this.hafen(); this.turm(scene); this.schiffe(scene); this.pflanzen(scene); this.moeweBau(scene); this.leute();
+    this.gelaende(scene); this.bahnhof(); this.strasse(); this.hafen(); this.turm(scene); this.schiffe(scene); SEGLER.baue(); this.pflanzen(scene); this.moeweBau(scene); this.leute();
     for (const f of W.feuer) { const q = new THREE.Mesh(W.flammeGeo, M.flamme); q.position.copy(f); scene.add(q); } for (const c of W.cover) c.y = W.hoehe(c.x, c.z); karteZeichnen(g => this.karte(g));
   },
 
@@ -175,13 +173,13 @@ const KUESTE = (WELTEN.kueste = {
     const x = -223.5, z = -59; return { x, y: W.boden(x, z, KUEH + 1.2), z, yaw: -2.55, pferd: this.pferd(), tier: V3(-240.5, KUEH, -55.2) };
   },
   gruss() { if (!this.begruesst) { this.begruesst = true; UI.dialog([['Du', 'Salz in der Luft. Und Wasser, so weit man sieht.'], ['Du', 'Hier sind Ezras Gewehre an Land gekommen. Sehen wir uns den Hafen an.']]); } },
-  grenze(p) { if (p.x > -22) p.x = -22; },
+  grenze(p) { if (SEGLER.halte(p)) return; if (p.x > -22) p.x = -22; },
   /* nächste Stelle, an der ein Pferd ohne Reiter aus dem Wasser kommt: am Strand südlich vom Kai */
-  ufer_(p) { if (p.x > -124 && p.z < 104) { if (p.x > -69) return p.z < 42 ? V3(-64, 0, 46) : V3(-100, 0, 124); if (p.z < -42 && Math.abs(p.x + 84.5) > 2.5) return V3(-84.5, 0, -46); if (p.z < -20) return V3(-84.5, 0, -18); return p.z < 38 ? V3(-79, 0, 41) : V3(-100, 0, 124); } return V3(-160, 0, Math.max(132, p.z)); },
+  ufer_(p) { if (p.x > -124 && p.z < 104) { if (p.x > -75) return p.z < -12 && p.x > -72 ? V3(-54, 0, -8) /* um das Schiff am Nordsteg herum */ : p.z < 42 ? V3(-64, 0, 46) : V3(-100, 0, 124); if (p.z < -42 && Math.abs(p.x + 84.5) > 2.5) return V3(-84.5, 0, -46); if (p.z < -20) return V3(-84.5, 0, -18); return p.z < 38 ? V3(-79, 0, 41) : V3(-100, 0, 124); } return V3(-160, 0, Math.max(132, p.z)); },
   ORTE: [['Hafenbahnhof', -232, -56], ['Salzhafen', -188, 0], ['Hafen', -104, 0], ['Leuchtturm', TURM.x, TURM.z], ['Muschelstrand', -150, 150]],
   namen() { return this.ORTE.map(([name, x, z]) => ({ name, x, z })); },
-  punkte(P, s) { P(this.tafel, '#e8dcc0', s); },
-  text: () => 'Kapitel 2, Salzhafen: Sieh dich im Hafen um. Zurück ins Tal geht es mit dem Zug',
+  punkte(P, s) { P(this.tafel, '#e8dcc0', s); SEGLER.punkte(P, s); }, ziel: () => SEGLER.ziel(),
+  text: () => SEGLER.text() || 'Kapitel 2, Salzhafen: Sieh dich im Hafen um oder geh am Nordsteg an Bord. Zurück ins Tal geht es mit dem Zug',
 
   update(dt) {
     for (const b of this.boote) { b.t += dt; const k = b.k || 1; b.g.position.y = b.y + Math.sin(b.t * 0.9) * 0.07 * k; b.g.rotation.set(Math.sin(b.t * 0.8) * 0.045 * k, b.r, Math.sin(b.t * 0.63 + 1) * 0.03 * k); }
