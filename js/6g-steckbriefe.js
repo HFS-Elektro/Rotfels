@@ -62,7 +62,7 @@ const STECK = {
   gefesselt(g) { g.leer = true; g.markiert = false; Ton.play('erfolg'); UI.gross(g.T.name + ' ist gefesselt', 'Lade ' + this.L[g.si].er + ' auf dein Pferd und reite zum Anschlagbrett in Rotfels oder im Dorf'); },
   tot(g) { const D = this.da[g.si]; if (!D || g.zahlt) return; g.zahlt = true; D.tot++; this.pruefe(g.si); },
   pruefe(i) {
-    const D = this.da[i], S = this.L[i]; if (!D || D.tot + D.lebend < D.g.length) { if (D && D.g.length > 1) UI.meldung('Jetzt fehlt noch ' + D.g.filter(g => !g.zahlt).map(g => g.T.name).join(' und ')); return; } const lohn = Math.round(S.lohn * (1 + 0.5 * D.lebend / D.g.length)); P1.stat.gefasst = (P1.stat.gefasst | 0) | (1 << i); P1.geld += lohn; P1.punkt(); Ton.play('geld'); Ton.play('erfolg');
+    const D = this.da[i], S = this.L[i]; if (!D || D.tot + D.lebend < D.g.length) { if (D && D.g.length > 1) UI.meldung('Jetzt fehlt noch ' + D.g.filter(g => !g.zahlt).map(g => g.T.name).join(' und ')); return; } const lohn = Math.round(S.lohn * (1 + 0.5 * D.lebend / D.g.length)); P1.stat.gefasst = (P1.stat.gefasst | 0) | (1 << i); P1.geld += lohn; RUF.gesucht(D); P1.punkt(); Ton.play('geld'); Ton.play('erfolg');
     UI.gross(D.lebend === D.g.length ? S.name + ': lebendig gefasst' : S.name + ' ist erledigt', `+${lohn} $ und 1 Fähigkeitspunkt`); this.raeum(D); delete this.da[i]; Mission.speichern(Mission.pause > 0);
   },
   /* eigenes Pferd in der Nähe */

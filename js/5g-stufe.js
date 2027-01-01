@@ -9,7 +9,7 @@ const STUFE = {
   gilt: () => G.art === 'story' && !PORTAL.innen,
   bits(n) { let k = 0; for (n = n | 0; n; n &= n - 1) k++; return k; },
   /* einzeln: Missionen, Lager, Nebenaufträge, große Gesuchte */
-  teile() { const s = P1.stat; return [this.bits(s.mis), this.bits(s.lag), Object.values(s.auf || {}).filter(n => n > 0).length, this.bits(s.gefasst)]; },
+  teile() { const s = P1.stat; return [this.bits(s.mis), this.bits(s.lag), Object.entries(s.auf || {}).filter(([k, n]) => n > 0 && !(NEBEN[k] || {}).ruf).length, this.bits(s.gefasst)]; },
   erfolge() { return this.teile().reduce((a, b) => a + b, 0); },
   wert(n = this.erfolge()) { let l = 1; while (l < this.AB.length && n >= this.AB[l]) l++; return l; },
   /* Stände von vor den Leveln: aus Mission und Lagern nachrechnen */
