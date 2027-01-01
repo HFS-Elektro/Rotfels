@@ -474,7 +474,8 @@ function baueStadt() {
   /* Wasserturm */
   o.at(-64, 14, 0); for (const x of [-1.6, 1.6]) for (const z of [-1.6, 1.6]) { o.box('wood', 0.26, 7, 0.26, 0x7d6046, x, 3.5, z); const p = o.welt(x, 0, z); W.cyl(p.x, p.z, 0.18, 7, p.y); }
   for (const y of [2.2, 4.8]) for (const s of [-1.6, 1.6]) o.box('wood', 3.4, 0.14, 0.1, 0x7d6046, 0, y, s, { rz: 0.55 }).box('wood', 0.1, 0.14, 3.4, 0x7d6046, s, y, 0, { rx: 0.55 });
-  o.box('wood', 4.8, 0.2, 4.8, 0x7d6046, 0, 7, 0).geo('wood', new THREE.CylinderGeometry(2.1, 2.25, 3.4, 22), 0x9a7650, 0, 8.8, 0).geo('wood', new THREE.ConeGeometry(2.5, 1.5, 22), 0x5f554e, 0, 11.2, 0); for (const y of [7.5, 8.8, 10.1]) o.geo('metal', new THREE.TorusGeometry(2.2, 0.04, 5, 30), 0x5a5048, 0, y, 0, Math.PI / 2);
+  /* Plattform mit Umlauf und Geländer, dazu die Leiter */ { const p = o.welt(0, 0, 0); W.cyl(p.x, p.z, 2.2, 12, p.y + 8.1); for (const s of [-3.2, 3.2]) for (const y of [7.55, 8]) { if (s < 0) o.box('wood', 6.5, 0.08, 0.08, 0x8a6a48, 0, y, s); else for (const k of [-1, 1]) o.box('wood', 2.85, 0.08, 0.08, 0x8a6a48, k * 1.82, y, s); o.box('wood', 0.08, 0.08, 6.5, 0x8a6a48, s, y, 0); } for (const x of [-3.2, 3.2]) for (const z of [-3.2, 3.2]) o.box('wood', 0.14, 1.1, 0.14, 0x7d6046, x, 7.6, z); LEITER.bau(o, 0, 3.34, 0, 1, 7.1); }
+  o.box('wood', 6.6, 0.2, 6.6, 0x7d6046, 0, 7, 0, { solid: true }).geo('wood', new THREE.CylinderGeometry(2.1, 2.25, 3.4, 22), 0x9a7650, 0, 8.8, 0).geo('wood', new THREE.ConeGeometry(2.5, 1.5, 22), 0x5f554e, 0, 11.2, 0); for (const y of [7.5, 8.8, 10.1]) o.geo('metal', new THREE.TorusGeometry(2.2, 0.04, 5, 30), 0x5a5048, 0, y, 0, Math.PI / 2);
   /* Straße beleben */
   o.at(0, 0, 0); for (const [x, z] of [[-28, -6.9], [-8, -6.9], [12, -6.9], [-24, 6.9], [38, 6.9]]) o.balken(x, z);
   for (const [x, z] of [[-31, -7.1], [-30.2, -7.4], [-14.5, -7.5], [4, -7.3], [21, -7.2], [29, -7.1], [-32, 7.4], [-12.5, 7.2], [-11.8, 7.7], [9, 7.3], [13.8, 7.4], [27, 7.2], [52, -4], [-54, 3]]) o.fass(x, z);
@@ -508,6 +509,7 @@ function baueLager(k, seed) {
   /* Wachturm */
   const ta = tor + 0.55, tx = Math.cos(ta) * L.r * 0.62, tz = Math.sin(ta) * L.r * 0.62; for (const x of [-1.1, 1.1]) for (const z of [-1.1, 1.1]) { o.box('wood', 0.2, 6.2, 0.2, 0x7a5c40, tx + x, 3.1, tz + z); const p = o.welt(tx + x, 0, tz + z); W.cyl(p.x, p.z, 0.14, 4, p.y); }
   o.box('wood', 2.6, 0.2, 2.6, 0x8a6a48, tx, 4.1, tz, { solid: true }).box('wood', 3, 0.12, 3, 0x6a5a50, tx, 6.3, tz); for (const s of [-1.25, 1.25]) o.box('wood', 2.6, 0.12, 0.08, 0x8a6a48, tx, 5, tz + s).box('wood', 0.08, 0.12, 2.6, 0x8a6a48, tx + s, 5, tz);
+  { const [nx, nz] = LEITER.seite(o, tx, tz, 1.34); LEITER.bau(o, tx + nx * 1.34, tz + nz * 1.34, nx, nz, 4.2); }
   L.turm = o.welt(tx, 4.22, tz); L.truhe = truhe(o, Math.cos(tor + Math.PI) * 8.5, Math.sin(tor + Math.PI) * 8.5, k); L.tor = tor;
   for (let i = 0; i < 9; i++) { const a = r() * 6.28, R = 4 + r() * 14; L.spawn.push(V3(L.x + Math.cos(a) * R, 0, L.z + Math.sin(a) * R)); }
   /* Fahne: rot = Banditen, blau = befreit */

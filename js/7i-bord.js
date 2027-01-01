@@ -42,7 +42,7 @@ const BORD = {
   rein() { const P = PORTALE.raumschiff; this.weg(); this.an = true; this.cover = W.cover; PORTAL.innen = P; PORTAL.hin(P.welt(), P); for (const t of SCHIFF.tueren) { t.k = 0; t.c.off = false; SCHIFF.stell(t); } },
   weg() { if (!this.an) return; this.an = this.da = false; SCHIFF.aus(); PORTAL.innen = null; W.cover = this.cover; PORTAL.heim(); },
   /* Jeder steht neben den anderen am Anfang des Schritts */
-  platz() { const [x, z, yaw] = SCHIFFSCHRITTE[this.S.sch].cp, q = [0, 1.2, -1.2, 2.4, -2.4][(NETZ.ich || 1) - 1], p = SCHIFF.p(x + Math.cos(yaw) * q, 0, z - Math.sin(yaw) * q); W.schieben(p, 0.4); P1.pos.copy(p); P1.vel.set(0, 0, 0); P1.vy = 0; P1.luft = P1.duck = false; P1.yaw = yaw; P1.pitch = 0; P1.schwimmt = P1.getaucht = false; },
+  platz() { const [x, z, yaw] = SCHIFFSCHRITTE.filter(s => !s.solo)[this.S.sch].cp, q = [0, 1.2, -1.2, 2.4, -2.4][(NETZ.ich || 1) - 1], p = SCHIFF.p(x + Math.cos(yaw) * q, 0, z - Math.sin(yaw) * q); W.schieben(p, 0.4); P1.pos.copy(p); P1.vel.set(0, 0, 0); P1.vy = 0; P1.luft = P1.duck = false; P1.yaw = yaw; P1.pitch = 0; P1.schwimmt = P1.getaucht = false; },
 
   /* ---------- Regeln (nur Gastgeber) ---------- */
   /* Roboter des Schritts aufstellen; bei mehreren Spielern kommen welche dazu, und der Wächter hält mehr aus */

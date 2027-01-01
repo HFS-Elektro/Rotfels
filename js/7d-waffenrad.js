@@ -10,13 +10,13 @@ const WRAD = {
     });
   },
   auf() {
-    if (G.modus !== 'spiel' || P1.hp <= 0 || P1.griff) return; this.L = Object.keys(WAFFEN).filter(k => P1.waffen[k]).flatMap(k => (!P1.pferd && (P1.umbau[k] || {}).akimbo ? [[k, false], [k, true]] : [[k, P1.doppel]]));
+    if (G.modus !== 'spiel' || P1.hp <= 0 || P1.griff) return; this.L = Object.keys(WAFFEN).filter(k => P1.waffen[k]).flatMap(k => (!P1.pferd && P1.kannZwei(k) ? [[k, false], [k, true]] : [[k, P1.doppel]]));
     this.w = Math.max(0, this.L.findIndex(([k, z]) => k === P1.waffe && z === P1.doppel)); this.x = this.y = 0; this.t0 = performance.now(); this.neu = true;
     const n = this.L.length; for (const e of document.querySelectorAll('.r-feld')) e.remove();
-    this.L.forEach(([k, z], i) => { const [x, y] = this.ort(i, n), b = document.createElement('button'), w = P1.werte(k); b.className = 'r-feld'; b.dataset.i = i; b.style.cssText = `--x:${x.toFixed(3)};--y:${y.toFixed(3)}`; b.innerHTML = `<canvas></canvas><span>${this.KURZ[k] || w.name}${this.zwei(k, z) ? ' ×2' : ''}</span>`; $('waffenrad').append(b); });
+    this.L.forEach(([k, z], i) => { const [x, y] = this.ort(i, n), b = document.createElement('button'), w = P1.werte(k); b.className = 'r-feld'; b.dataset.i = i; b.style.cssText = `--x:${x.toFixed(3)};--y:${y.toFixed(3)}`; b.innerHTML = `<canvas></canvas><span>${this.KURZ[k] || w.name}${this.zwei(k, z) ? P1.zweiName(k) : ''}</span>`; $('waffenrad').append(b); });
     MAIN.modus('rad'); this.zeig();
   },
-  zwei: (k, z) => !!(z && !P1.pferd && (P1.umbau[k] || {}).akimbo),
+  zwei: (k, z) => !!(z && !P1.pferd && P1.kannZwei(k)),
   /* Platz auf dem Ring: der erste oben, dann im Uhrzeigersinn */
   ort(i, n) { const a = (i / n) * Math.PI * 2 - Math.PI / 2; return [Math.cos(a), Math.sin(a)]; },
   zu(nimm) { if (G.modus !== 'rad') return; const q = this.L[this.w]; MAIN.modus('spiel'); if (nimm && q) P1.nimm(q[0], q[1]); },
@@ -29,7 +29,7 @@ const WRAD = {
   wurf(r) { const L = Object.keys(WURF); P1.wurf = L[(L.indexOf(P1.wurf) + (r > 0 ? 1 : L.length - 1)) % L.length]; Ton.play('klick'); this.zeig(); },
   zeig() {
     document.querySelectorAll('.r-feld').forEach((b, i) => b.classList.toggle('an', i === this.w)); const [k, z] = this.L[this.w], w = P1.werte(k), m = P1.mun[w.munition] || 0;
-    $('r-info').innerHTML = `<b>${w.name}${this.zwei(k, z) ? ' ×2' : ''}</b><span class="${P1.mag[k] + m ? '' : 'fehlt'}">${w.nah ? 'Braucht keine Munition' : `${P1.mag[k]} geladen, ${m} dabei`}</span>` + (TOUCH.an ? '' : `<i>Taste ${w.taste}</i>`); $('r-wurf').innerHTML = `Werfen: ${WURF[P1.wurf].name} (${P1.inv[P1.wurf] || 0})<i>${TOUCH.an ? 'Antippen wechselt' : 'Mausrad wechselt'}</i>`;
+    $('r-info').innerHTML = `<b>${w.name}${this.zwei(k, z) ? P1.zweiName(k) : ''}</b><span class="${P1.mag[k] + m ? '' : 'fehlt'}">${w.nah ? 'Braucht keine Munition' : `${P1.mag[k]} geladen, ${m} dabei`}</span>` + (TOUCH.an ? '' : `<i>Taste ${w.taste}</i>`); $('r-wurf').innerHTML = `Werfen: ${WURF[P1.wurf].name} (${P1.inv[P1.wurf] || 0})<i>${TOUCH.an ? 'Antippen wechselt' : 'Mausrad wechselt'}</i>`;
   },
   /* Bilder einmal beim Öffnen zeichnen, unmittelbar vor dem Weltbild */
   bild() { if (!this.neu) return; this.neu = false; document.querySelectorAll('.r-feld canvas').forEach((c, i) => SCHAU.foto(c, this.L[i][0], this.zwei(...this.L[i]))); }

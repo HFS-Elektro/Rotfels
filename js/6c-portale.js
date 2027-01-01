@@ -70,9 +70,10 @@ const PORTAL = {
 Object.assign(GTYP, {
   robo: { hp: 90, w: 'blaster', dmg: 4, pause: [1, 2], nah: 10, mag: 7, pal: 'robo', roboter: true, strahl: 0xff4028, name: 'Wachroboter' },
   robostark: { hp: 190, w: 'blaster', dmg: 5.5, pause: [0.6, 1.2], nah: 7, mag: 12, pal: 'robostark', roboter: true, strahl: 0xff9020, name: 'Schwerer Wachroboter' },
-  waechter: { hp: 2400, w: 'blaster', dmg: 7, pause: [0.25, 0.6], nah: 12, mag: 16, pal: 'waechter', roboter: true, strahl: 0xff2060, name: 'Der Wächter', boss: true, schild: true, gr: 1.4 }
+  waechter: { hp: 2400, w: 'blaster', dmg: 7, pause: [0.25, 0.6], nah: 12, mag: 16, pal: 'waechter', roboter: true, strahl: 0xff2060, name: 'Der Wächter', boss: true, schild: true, gr: 1.4 },
+  klinge: { hp: 1500, w: 'schwert', dmg: 24, pause: [1, 2], nah: 2, mag: 1, pal: 'klinge', roboter: true, name: 'Der Klingenmeister', boss: true, gr: 1.12 }
 });
-const ROBOFARBEN = { robo: { a: 0xc8ccd2, b: 0x3a3f46, c: 0x6c737c, licht: 0xff3a20 }, robostark: { a: 0xb06a28, b: 0x2c2a2a, c: 0x6a645c, licht: 0xffa020 }, waechter: { a: 0x24262e, b: 0x121318, c: 0xb08a3c, licht: 0xff2060 } };
+const ROBOFARBEN = { robo: { a: 0xc8ccd2, b: 0x3a3f46, c: 0x6c737c, licht: 0xff3a20 }, robostark: { a: 0xb06a28, b: 0x2c2a2a, c: 0x6a645c, licht: 0xffa020 }, waechter: { a: 0x24262e, b: 0x121318, c: 0xb08a3c, licht: 0xff2060 }, klinge: { a: 0x6a1a20, b: 0x17181c, c: 0xc8ccd2, licht: 0xff3a30 } };
 /* Teile wie bei menschTeile, dazu leuchtende Augen und Brustlicht */
 function roboTeile(id) {
   if (_menschCache[id]) return _menschCache[id]; const F = ROBOFARBEN[id], T = {}, neu = k => (T[k] = new Batch()), box = (a, b, c) => new THREE.BoxGeometry(a, b, c), zyl = (r, l, n = 14) => new THREE.CylinderGeometry(r, r, l, n), kug = r => new THREE.SphereGeometry(r, 14, 10), stark = id !== 'robo';
@@ -92,6 +93,40 @@ class Roboter extends MenschAlt {
     this.glut = [[T.kopfL, this.kopf], [T.rumpfL, this.rumpf]].map(([g, o]) => { const m = new THREE.Mesh(g, M.licht); o.add(m); return m; }); if (pal === 'waechter') { this.root.scale.setScalar(GTYP.waechter.gr); this.schild = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.MeshBasicMaterial({ color: 0xff3a80, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.schild.scale.set(0.72, 1.15, 0.72); this.schild.position.y = 0.98; this.leib.add(this.schild); }
   }
   pose(dt, s) { super.pose(dt, s); if (s.tot) for (const m of this.glut) m.visible = Math.sin(this.fall * 60) > 0.3 && this.fall < 0.9; if (this.schild) { this.sg = damp(this.sg || 0, 0, 5, dt); this.schild.material.opacity = s.tot ? 0 : 0.045 + Math.sin(G.t * 4) * 0.015 + this.sg * 0.4; } }
+}
+
+/* Zweikampf mit dem Laserschwert: holt sichtbar aus (hol), schlägt (hieb) und steht danach offen (offen). Wer den Hieb abwehrt, öffnet ihn länger.
+   Solange er die Klinge oben hat (nah), prallt fast alles ab, Schüsse immer. Mit weniger Leben schlägt er zwei- und dreimal hintereinander. */
+class Klinge extends Gegner {
+  constructor(x, z) {
+    const p = SCHIFF.p(x, 0, z); super('klinge', p.x, p.z, { y: p.y + 0.5, gruppe: 'schiff', jagd: true }); this.leer = true; this.ph = 'nah'; this.pt = 1.6; this.serie = 0; this.seit = 1; this.yaw = Math.PI;
+    this.mensch.root.scale.setScalar(GTYP.klinge.gr); const w = this.mensch.waffe; for (const m of w.schein) { m.material = m.material.clone(); m.material.color.set(0xff2a20); } Ton.play('schwertan', this.pos);
+  }
+  get offen() { return this.ph === 'offen'; }
+  setz(ph, t) { this.ph = ph; this.pt = this.pd = t; this.traf = false; }
+  schaden(d, dir, o = {}) {
+    if (this.tot) return; const f = this.auge().add(V3(0, -0.35, 0)).addScaledVector(dir, -0.45);
+    if (!o.schwert) { FX.funken(f, dir.clone().negate(), 0xff8070, 8); if (!(this.tonT > G.t)) { this.tonT = G.t + 0.12; Ton.play('abwehr', this.pos); } if (!this.sagt && !o.wo) { this.sagt = true; UI.meldung('Er wehrt jeden Schuss ab. Hier hilft nur die Klinge!'); } if (d < 9999) return; }
+    else if (!this.offen && d < 9999) { FX.funken(f, dir.clone().negate(), 0xffd0c0, 18); Ton.play('abwehr', this.pos); G.wackel = Math.max(G.wackel, 0.2); if (!this.sagt2) { this.sagt2 = true; UI.meldung('Seine Klinge hält. Wehr erst seinen Hieb ab, dann steht er offen!'); } if (this.ph === 'nah') this.pt = Math.min(this.pt, 0.2); d *= 0.06; }
+    super.schaden(d, dir, { ...o, leise: true });
+  }
+  update(dt) {
+    if (this.tot) return super.update(dt); const p = this.wen(dt), dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 0.01, m = this.mensch, L = this.hp / this.maxHp, S = { leicht: 0.72, normal: 0.55, schwer: 0.42 }[OPT.schwer] || 0.55; this.zuck -= dt; this.zuSehen(); this.zust = 'kampf'; this.sieht = true; this.pt -= dt;
+    let geht = false; const zu = v => { geht = true; this.geh(dt, p.pos.x - (dx / d) * 1.9, p.pos.z - (dz / d) * 1.9, v); }; if (p.hp <= 0) this.setz('nah', 2);
+    if (this.ph === 'nah') {
+      m.schwung = 0; if (d > 3.1) zu(d > 7 ? 5.2 : 3.4); else { geht = true; if (Math.random() < dt * 0.5) this.seit *= -1; const w = Math.atan2(-dz, -dx) + this.seit * 0.6; this.geh(dt, p.pos.x + Math.cos(w) * 2.6, p.pos.z + Math.sin(w) * 2.6, 1.7); if (this.pt <= 0 && p.hp > 0) { this.serie = L < 0.3 ? 3 : L < 0.6 ? 2 : 1; this.hol(S); } }
+    } else if (this.ph === 'hol') { m.schwung = lerp(0.02, 0.15, 1 - this.pt / this.pd); if (d > 2.1) zu(3.6); if (this.pt <= 0) { this.setz('hieb', 0.3); Ton.play('schwung', this.pos); } }
+    else if (this.ph === 'hieb') { m.schwung = lerp(0.15, 0.98, 1 - this.pt / this.pd); if (!this.traf && this.pt < 0.18) { this.traf = true; this.schlag(p, dx, dz, d); } if (this.ph === 'hieb' && this.pt <= 0) --this.serie > 0 ? this.hol(S * 0.72) : this.setz('offen', 0.85); }
+    else { m.schwung = 0; if (this.pt <= 0) { this.setz('nah', rand(0.7, 1.5)); Ton.play('robo', this.pos); } }
+    this.laden = this.offen ? 1 : 0; if (!geht) this.v.multiplyScalar(Math.exp(-9 * dt)); const b = Math.atan2(-dx, -dz); this.yaw = dampAngle(this.yaw, b, this.offen ? 1.5 : this.ph === 'hieb' ? 2 : 9, dt); this.pos.y = damp(this.pos.y, W.boden(this.pos.x, this.pos.z, this.pos.y), 16, dt); this.pose(dt, this.offen ? -0.35 : 0, 0);
+    if (this.offen && Math.random() < dt * 16) FX.funken(this.pos.clone().add(V3(rand(-0.3, 0.3), 1.3, rand(-0.3, 0.3))), V3(0, 1, 0), 0xffd060, 2);
+  }
+  hol(t) { this.setz('hol', t); this.mensch.schwR = this.mensch.schwR === 1 ? -1 : 1; FX.funken(this.mensch.mund(), V3(0, 0.5, 0), 0xff5040, 6); Ton.play('schwertan', this.pos); }
+  schlag(p, dx, dz, d) {
+    if (d > 3.2 || p.hp <= 0 || Math.abs(p.pos.y - this.pos.y) > 2) return; const q = V3(dx / d, 0, dz / d);
+    if (p.wehrtAb && p.wehrtAb(q)) { const o = p.auge().addScaledVector(q, -0.7).add(V3(0, -0.15, 0)); FX.funken(o, q.clone().negate(), 0xffffff, 26); FX.funken(o, V3(0, 1, 0), 0xff8a60, 14); Ton.play('abwehr'); G.wackel = Math.max(G.wackel, 0.35); p.ruckP += 0.012; if (--this.serie > 0) this.hol(0.36); else { this.setz('offen', 1.9); this.pos.addScaledVector(q, -0.35); W.schieben(this.pos, 0.35); } }
+    else { p.schaden(this.T.dmg * G.schwer, this.pos); FX.funken(p.auge().addScaledVector(q, -0.5), q, 0xff6050, 8); }
+  }
 }
 
 /* ---------- Das Raumschiff ---------- */
@@ -226,7 +261,10 @@ const SCHIFFSCHRITTE = [
     aktion(a, add) { add(SCHIFF.p(22, 0, -18), 2.5, 'Laserschwert nehmen', () => { a.nahm = true; SCHIFF.fundS.visible = false; P1.gibWaffe('schwert'); }, 0.4); }, fertig: a => a.nahm },
   { cp: [20, -18, Math.PI / 2], text: () => `Probiere das Laserschwert aus: noch ${lebt('schiff')} Roboter. ${_zielen()}, um Schüsse zurückzulenken`, ziel: () => null, start() { SCHIFF.alarm = 8; UI.dialog([[ORA, `${_zielen()} und sieh den Schützen an: Die Klinge wirft ihre Schüsse zurück.`]]); for (const [t, x, z] of [['robo', 12.5, -15], ['robo', 12.5, -21], ['robo', 13.5, -18]]) SCHIFF.robo(t, x, z, { jagd: true }); }, fertig: () => lebt('schiff') === 0 },
   { cp: [0, -24, 0], text: 'Geh auf die Brücke und stell den Wächter', ziel: () => SCHIFF.p(0, 1, -40), start() { SCHIFF.sperr('gang2', false); SCHIFF.sperr('bruecke', false); UI.dialog([[ORA, 'Jetzt zur Brücke. Der Wächter trägt einen Schild: Schüsse prallen fast alle ab. Die Klinge nicht, und zurückgelenkte Schüsse auch nicht.']]); }, fertig: () => P1.pos.z < SCHIFF.p(0, 0, -40.5).z },
-  { cp: [0, -41.5, 0], text: () => 'Besiege den Wächter mit dem Laserschwert' + (lebt('schiff') > 1 ? `, dazu ${lebt('schiff') - 1} Roboter` : ''), ziel: a => (a.boss && !a.boss.tot && a.boss.pos.distanceTo(P1.pos) > 14 ? a.boss.pos : null), start(a) { SCHIFF.sperr('bruecke', true); SCHIFF.alarm = 9; a.phase = 0; a.boss = SCHIFF.robo('waechter', 0, -52.5, { jagd: true }); UI.dialog([['Der Wächter', 'Eindringling. Dieses Schiff braucht keine Menschen mehr.']]); },
+  /* solo = gibt es nur allein, die Runde zählt diesen Schritt nicht mit (7i-bord.js) */
+  { solo: true, cp: [0, -41.5, 0], text: a => a.meister.offen ? 'Jetzt! Schlag zu, solange er offen steht' : `Zweikampf: ${_zielen()}, um seinen Hieb abzuwehren. Danach steht er offen`, ziel: a => (a.meister.pos.distanceTo(P1.pos) > 14 && !a.meister.tot ? a.meister.pos : null),
+    start(a) { SCHIFF.sperr('bruecke', true); SCHIFF.alarm = 5; P1.waffen.schwert = 1; P1.nimm('schwert', false); a.meister = new Klinge(0, -50); UI.gross('Der Klingenmeister', 'Klinge gegen Klinge'); UI.dialog([['Der Klingenmeister', 'Die Klinge der Kapitänin. Zeig, ob du sie verdienst.'], [ORA, `Er war ihr Lehrer. ${_zielen()}, wenn er ausholt, und sieh ihn dabei an. Hat er zugeschlagen, bist du dran.`]]); }, fertig: a => a.meister.tot },
+  { cp: [0, -41.5, 0], text: () => 'Besiege den Wächter mit dem Laserschwert' + (lebt('schiff') > 1 ? `, dazu ${lebt('schiff') - 1} Roboter` : ''), ziel: a => (a.boss && !a.boss.tot && a.boss.pos.distanceTo(P1.pos) > 14 ? a.boss.pos : null), start(a) { const neu = !P1.koennen.klingeblaster; if (P1.waffen.blaster && P1.waffen.schwert) { P1.lern('klingeblaster'); if (neu) P1.nimm('schwert', true); } P1.hp = P1.maxHp; SCHIFF.sperr('bruecke', true); SCHIFF.alarm = 9; a.phase = 0; a.boss = SCHIFF.robo('waechter', 0, -52.5, { jagd: true }); UI.dialog([...(neu ? [[ORA, 'Der Meister gibt sich geschlagen. Seine letzte Lektion: die Klinge rechts, der Blaster links. Beides zugleich.']] : []), ['Der Wächter', 'Eindringling. Dieses Schiff braucht keine Menschen mehr.']]); },
     immer(a) { const b = a.boss, f = b.hp / b.maxHp; if (!b.tot && ((a.phase === 0 && f < 0.66) || (a.phase === 1 && f < 0.33))) { a.phase++; SCHIFF.alarm = 6; UI.meldung('Der Wächter ruft Verstärkung'); for (const s of [-1, 1]) SCHIFF.robo(a.phase === 2 && s > 0 ? 'robostark' : 'robo', s * 12.5, -45, { jagd: true }); } }, fertig: a => a.boss.tot && lebt('schiff') === 0 },
   { cp: [0, -44, 0], text: 'Übernimm am Kommandopult das Schiff', ziel: () => SCHIFF.p(0, 1, -56.8), start(a) { a.pult = false; SCHIFF.sperr('bruecke', false); }, aktion(a, add) { add(SCHIFF.p(0, 0, -56.6), 2.4, 'Kommandopult übernehmen', () => { a.pult = true; Ton.play('robo'); UI.dialog([[ORA, 'Der Wächter ist abgeschaltet. Das Schiff gehört wieder sich selbst. Danke, Fremder.'], ['Du', 'Und wie komme ich heim?'], [ORA, 'Das Tor hinter dir ist offen. Behalte den Blaster und die Klinge. Und pass auf: Es gibt noch mehr solcher Tore.']]); }, 1); }, fertig: a => a.pult },
   { cp: [0, -44, Math.PI], text: 'Geh durch das Tor am Eingang der Brücke nach Hause', ziel: () => SCHIFF.p(0, 1, -39.6), start() { SCHIFF.tor[1].visible = true; Ton.play('portal'); }, aktion(a, add) { add(SCHIFF.p(0, 0, -39.8), 2.4, 'Nach Hause gehen', () => { if (Auftrag.warte) return; Auftrag.warte = true; Ton.play('portal'); UI.blende(() => { Auftrag.warte = false; if (Auftrag.akt !== a) return; Auftrag.ende(true, a.hatte.schwert ? 'Das Schiff grüßt dich' : 'Blaster und Laserschwert gehören dir', a.hatte.schwert ? 60 : 0); }); }); }, fertig: () => false }

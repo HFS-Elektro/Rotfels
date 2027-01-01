@@ -15,7 +15,7 @@ const FORTTEILE = {
   lager: { name: 'Lagerplatz', text: 'Feuer zum Rasten, Zelt, Fahne und der Bautisch.', geld: 30, kosten: { holz: 3 } },
   palisade: { name: 'Palisade mit Tor', text: 'Drei Meter hohe Wand rundum. Das Tor hält Angreifer eine Weile auf.', geld: 80, kosten: { holz: 10 }, braucht: 'lager' },
   wehrgang: { name: 'Wehrgang', text: 'Auf ihm schaust und schießt du über die Palisade. Geduckt bist du ganz in Deckung.', geld: 60, kosten: { holz: 6 }, braucht: 'palisade' },
-  turm: { name: 'Wachturm', text: 'Steht an der Ecke neben dem Tor. Vom Wehrgang führt eine Treppe hinauf.', geld: 80, kosten: { holz: 6, metall: 2 }, braucht: 'wehrgang' },
+  turm: { name: 'Wachturm', text: 'Steht an der Ecke neben dem Tor. Vom Wehrgang führt eine Treppe hinauf, vom Hof eine Leiter.', geld: 80, kosten: { holz: 6, metall: 2 }, braucht: 'wehrgang' },
   geschuetz: { name: 'Drehgeschütz', text: 'Steht auf dem Wachturm und schießt, so lange du abdrückst, bis die Läufe zu heiß sind. Braucht keine eigene Munition.', geld: 180, kosten: { metall: 6, pulver: 4 }, braucht: 'turm' },
   truhe: { name: 'Vorratskiste', text: 'Deine Leute legen alle paar Stunden Patronen und Material hinein, auch wenn du unterwegs bist.', geld: 25, kosten: { holz: 2 }, braucht: 'lager' },
   garten: { name: 'Kräutergarten', text: 'Bringt Heilkraut und Verbände in die Vorratskiste.', geld: 20, kosten: { holz: 1, kraut: 2 }, braucht: 'truhe' },
@@ -115,6 +115,7 @@ const FORT = {
       /* Brüstung, zur Treppe hin offen; Dach */
       const w = 0.68, bru = (x, z, l, quer) => { /* niedrig, damit das Geschütz darüber hinweg nach unten schießen kann */ for (let i = 0; i < 2; i++) o.box('wood', quer ? l : 0.1, 0.3, quer ? 0.1 : l, c(i % 2 ? 0x86643f : 0x7a5a3c), x, y + 0.18 + i * 0.33, z); o.col(quer ? l : 0.12, w, quer ? 0.12 : l, x, y + w / 2, z); };
       bru(X, Z + 1.85, 4, true); bru(X - 1.95, Z, 3.8, false); bru(X + 1.95, Z, 3.8, false); bru(X - 0.8, Z - 1.85, 2.2, true); if (!k) for (const s of [-1, 1]) o.box('wood', 4.8, 0.12, 2.5, 0x6a5a50, X, 7.5, Z + s * 1.1, { rx: s * 0.32, vert: true });
+      LEITER.bau(o, 12.78, 12.35, -1, 0, y, c);
       for (let i = 0; i < 6; i++) { const h = 1.95 + ((i + 1) * 2.5) / 7; o.box('wood', 1.25, 0.12, 0.72, c(0x8a6a48), 16.1, h - 0.06, 7.3 + i * 0.71, { solid: true }); } for (const x of [15.5]) o.box('wood', 0.09, 0.2, 5.1, c(0x5e4630), x, 3.1, 9.1, { rx: -0.46 }); if (k) FORT.schutt(o, 12, 10.4);
     },
     geschuetz(o, c, k) {

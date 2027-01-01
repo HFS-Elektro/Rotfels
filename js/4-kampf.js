@@ -39,10 +39,11 @@ const FX = {
 };
 
 /* ---------- Bewegung ---------- */
-function bewege(p, dx, dz, r, h) {
+/* tief = darf auch ins tiefe Wasser: der Spieler und sein schwimmendes Pferd */
+function bewege(p, dx, dz, r, h, tief = p === P1.pos) {
   const ox = p.x, oz = p.z, d = Math.hypot(dx, dz); if (d < 1e-6) return true; const h0 = W.hoehe(ox, oz); p.x += dx; p.z += dz; const hit = W.schieben(p, r, h);
-  const h1 = W.hoehe(p.x, p.z); if (h1 > p.y - 0.4 && h1 - h0 > d * 1.05 && W.normale(p.x, p.z).y < 0.72) { p.x = ox; p.z = oz; return false; }
-  if (p !== P1.pos && h1 < WASSER - 1.55 && h1 < h0) { p.x = ox; p.z = oz; return false; } /* ins Tiefe geht nur der Spieler */
+  const h1 = W.hoehe(p.x, p.z); if (h1 > p.y - 0.4 && h1 - h0 > d * 1.05 && W.normale(p.x, p.z).y < 0.72 && !(tief && p !== P1.pos && h1 < WASSER + 1)) { p.x = ox; p.z = oz; return false; }
+  if (!tief && h1 < WASSER - 1.55 && h1 < h0) { p.x = ox; p.z = oz; return false; }
   const R = Math.hypot(p.x, p.z); if (R > 366) { p.x *= 366 / R; p.z *= 366 / R; return false; } return !hit;
 }
 /* Stelle, an der ein Strahl einer Strecke am nächsten kommt: t auf dem Strahl, q Abstand, P Punkt auf der Strecke */
@@ -147,20 +148,22 @@ class Pferd {
   richtung() { return V3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); }
   schaden(d) { if (NETZ.folgt && this !== P1.eigen) { if (this.reiter instanceof Nachbild) NETZ.melde(1, 'p', this.reiter.nid, d); return; } if (this === P1.eigen) { this.scheu = 4; return; } this.hp -= d; this.scheu = 5; if (this.hp <= 0 && !this.tot) { this.tot = true; Ton.play('wiehern', this.pos); if (this.reiter instanceof Gegner) this.reiter.absteigen(); this.tZeit = 0; } }
   laufe(dt, ziel, lenk) {
-    this.v = damp(this.v, ziel, ziel > this.v ? 1.3 : 2.6, dt); this.yaw += lenk * dt; const d = this.richtung(), im = W.hoehe(this.pos.x, this.pos.z) < WASSER - 0.2 ? 0.55 : 1;
-    if (Math.abs(this.v) > 0.05) { const ok = bewege(this.pos, d.x * this.v * dt * im, d.z * this.v * dt * im, 0.62, 1.9); this.frei = ok; if (!ok) this.v *= Math.exp(-5 * dt); }
-    const g = W.boden(this.pos.x, this.pos.z, this.pos.y); if (this.pos.y > g + 0.05 || this.vy > 0) { this.vy -= 15 * dt; this.pos.y += this.vy * dt; if (this.pos.y <= g) { this.pos.y = g; this.vy = 0; if (this === P1.pferd) Ton.play('huf'); } } else this.pos.y = damp(this.pos.y, g, 18, dt);
-    this.hs = (this.hs || 0) + Math.abs(this.v) * dt; if (this.hs > (this.v > 8 ? 1.5 : 1)) { this.hs = 0; Ton.play('huf', this === P1.pferd ? null : this.pos); if (this.v > 5) FX.staub(this.pos.clone().addScaledVector(d, -0.7), V3(0, 1, 0), 2, 0xc9a67c, 1.3); }
+    this.v = damp(this.v, ziel, ziel > this.v ? 1.3 : 2.6, dt); this.yaw += lenk * dt; const d = this.richtung(), hh = W.hoehe(this.pos.x, this.pos.z), frei = !(this.reiter instanceof Gegner); this.nass = frei && hh < this.SCHWIMM; /* Pferde mit Banditen bleiben im Flachen */ const im = this.nass ? 0.42 : hh < WASSER - 0.2 ? 0.55 : 1;
+    if (Math.abs(this.v) > 0.05) { const ok = bewege(this.pos, d.x * this.v * dt * im, d.z * this.v * dt * im, 0.62, 1.9, frei); this.frei = ok; if (!ok) this.v *= Math.exp(-5 * dt); }
+    let g = W.boden(this.pos.x, this.pos.z, this.pos.y); if (frei && g < this.SCHWIMM) { g = this.SCHWIMM + Math.sin(this.t * 2.1) * 0.03; if (this.vy < -3) SEE.platsch(this.pos, 1.4); } if (this.pos.y > g + 0.05 || this.vy > 0) { this.vy -= 15 * dt; this.pos.y += this.vy * dt; if (this.pos.y <= g) { this.pos.y = g; this.vy = 0; if (this === P1.pferd) Ton.play('huf'); } } else this.pos.y = damp(this.pos.y, g, 18, dt);
+    this.hs = (this.hs || 0) + Math.abs(this.v) * dt; if (this.hs > (this.v > 8 ? 1.5 : 1)) { this.hs = 0; if (this.nass) { SEE.platsch(this.pos, 0.35); return; } Ton.play('huf', this === P1.pferd ? null : this.pos); if (this.v > 5) FX.staub(this.pos.clone().addScaledVector(d, -0.7), V3(0, 1, 0), 2, 0xc9a67c, 1.3); }
   }
+  /* Höhe der Hufe, wenn es schwimmt: der Rücken schaut gerade noch heraus */
+  get SCHWIMM() { return WASSER - 1.38; }
   /* Kurs auf einen Punkt nehmen */
   kurs(dt, x, z, v) { const w = Math.atan2(-(x - this.pos.x), -(z - this.pos.z)); let l = clamp(wrapAngle(w - this.yaw) * 2.6, -2.1, 2.1); if (this.frei === false) this.aus = 0.9; if (this.aus > 0) { this.aus -= dt; l = 2.2 * (this.ausR || (this.ausR = Math.random() < 0.5 ? -1 : 1)); } else this.ausR = 0; this.laufe(dt, v, l); }
-  pose(dt) { const m = this.modell, e = 0.8, d = this.richtung(), n = Math.atan2(W.hoehe(this.pos.x + d.x * e, this.pos.z + d.z * e) - W.hoehe(this.pos.x - d.x * e, this.pos.z - d.z * e), 2 * e); this.neig = damp(this.neig || 0, clamp(n, -0.5, 0.5) + clamp(this.vy * 0.06, -0.3, 0.3), 7, dt); m.root.position.copy(this.pos); m.root.rotation.y = this.yaw; m.pose(dt, Math.abs(this.v), { gras: !this.reiter && this.v < 0.3 && this.t % 14 > 6, neig: this.neig, tot: this.tot }); }
+  pose(dt) { const m = this.modell, e = 0.8, d = this.richtung(), n = Math.atan2(W.hoehe(this.pos.x + d.x * e, this.pos.z + d.z * e) - W.hoehe(this.pos.x - d.x * e, this.pos.z - d.z * e), 2 * e) * (this.nass ? 0 : 1) + (this.nass ? 0.16 : 0); this.neig = damp(this.neig || 0, clamp(n, -0.5, 0.5) + clamp(this.vy * 0.06, -0.3, 0.3), 7, dt); m.root.position.copy(this.pos); m.root.rotation.y = this.yaw; m.pose(dt, Math.abs(this.v), { gras: !this.reiter && this.v < 0.3 && this.t % 14 > 6, neig: this.neig, tot: this.tot }); }
   update(dt) {
     this.t += dt; const d = this.pos.distanceTo(P1.pos); this.modell.root.visible = d < 260;
     if (this.tot) { this.tZeit += dt; this.pose(dt); if (this.tZeit > 40) this.weg = true; return; }
     if (!this.reiter) {
       if (this.ruf) { if (d < 4.5 || P1.schwimmt) this.ruf = false; else this.kurs(dt, P1.pos.x, P1.pos.z, clamp(d * 0.6, 3, 13)); }
-      else if (this.scheu > 0) { this.scheu -= dt; const q = V3().subVectors(this.pos, P1.pos).normalize(); this.kurs(dt, this.pos.x + q.x * 20 + 8, this.pos.z + q.z * 20, 9); } else this.laufe(dt, 0, 0);
+      else if (this.scheu > 0) { this.scheu -= dt; const q = V3().subVectors(this.pos, P1.pos).normalize(); this.kurs(dt, this.pos.x + q.x * 20 + 8, this.pos.z + q.z * 20, 9); } else if (this.nass || (W.hoehe(this.pos.x, this.pos.z) < WASSER - 0.5 && dist2d(this.pos.x, this.pos.z, SEE.x, SEE.z) < 62)) { /* nie im See stehen bleiben: schwimmt von selbst ans Ufer */ const q = V3(this.pos.x - SEE.x, 0, this.pos.z - SEE.z).normalize(); this.kurs(dt, this.pos.x + q.x * 20, this.pos.z + q.z * 20, 6.8); } else this.laufe(dt, 0, 0);
       if (this !== P1.eigen && (d > 240 || (this.herrenlos > 0 && (this.herrenlos -= dt) <= 0))) this.weg = true;
     } this.pose(dt);
   }
@@ -249,7 +252,7 @@ class Gegner {
   }
   pose(dt, pitch, dreh) {
     if (this.leben) return LAGERLEBEN.pose(this, dt); const m = this.mensch, c = Math.cos(this.yaw), s = Math.sin(this.yaw), vor = -(this.v.x * s + this.v.z * c), seit = this.v.x * c - this.v.z * s; m.root.position.copy(this.pos); if (this.pferd) { m.root.position.y += 0.63 + this.pferd.modell.leib.position.y; } m.root.rotation.y = this.pferd ? this.pferd.yaw : this.yaw;
-    m.pose(dt, { vor, seit, duck: this.duck, aim: this.zust === 'kampf' && !(this.laden > 0) ? 1 : 0, pitch: pitch + (this.zuck > 0 ? 0.2 : 0), sitz: !!this.pferd, drehung: dreh || 0, galopp: this.pferd ? this.pferd.v / 13 : 0, tot: this.tot, vorn: this.vorn, lade: this.laden > 0 ? 1 : 0 });
+    m.pose(dt, { vor, seit, duck: this.duck, aim: this.zust === 'kampf' && !(this.laden > 0) ? 1 : 0, pitch: pitch + (this.zuck > 0 ? 0.2 : 0), sitz: !!this.pferd, drehung: dreh || 0, galopp: this.pferd ? this.pferd.v / 13 : 0, tot: this.tot, vorn: this.vorn, lade: this.laden > 0 ? 1 : 0, ...(this.imGriff && !this.tot ? { ohneWaffe: true, haende: H => Griff.opfer(H) } : {}) });
   }
   /* Auf wen er es abgesehen hat. In der Runde der nächste lebende Spieler; gewechselt wird nur, wenn ein anderer deutlich näher ist */
   wen(dt) {
@@ -261,7 +264,7 @@ class Gegner {
   update(dt) {
     const p = this.wen(dt), dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz); this.zuck -= dt; this.zuSehen();
     if (this.tot) { this.tZeit += dt; this.pos.y = damp(this.pos.y, W.boden(this.pos.x, this.pos.z, this.pos.y), 12, dt); if (this.mensch.fall < 1) this.pose(dt, 0, 0); if (this.tZeit > TOTZEIT - 2) this.mensch.root.position.y = this.pos.y - (this.tZeit - TOTZEIT + 2) * 0.3; if (this.tZeit > TOTZEIT && !this.weg) { this.weg = true; if (!this.leer) NETZ.kisteNeu(beuteKiste(this.pos, this.T), this.nid); } return; }
-    if (this.imGriff) { if (P1.griff && P1.griff.g === this) { const f = P1.griff.t / P1.griff.dauer; this.v.set(0, 0, 0); this.duck = false; this.zust = 'wache'; this.pose(dt, 0, 0); if (!this.leben) this.mensch.leib.rotation.x = 0.16 * smooth(0.2, 0.5, f); return; } this.imGriff = false; }
+    if (this.imGriff) { if (P1.griff && P1.griff.g === this) { const f = P1.griff.t / P1.griff.dauer; this.v.set(0, 0, 0); this.duck = false; this.zust = 'wache'; this.pose(dt, 0, 0); if (!this.leben) { this.mensch.leib.rotation.x = 0.2 * smooth(0.12, 0.35, f); this.yaw = dampAngle(this.yaw, Math.atan2(P1.griff.nach.x, P1.griff.nach.z), 15, dt); } return; } this.imGriff = false; }
     if (this.bord && Zug.halte(this, dt)) return;
     /* Vogel im Gesicht oder gebissen: wehrlos, bemerkt solange nichts */
     if (this.wirr > 0) { this.wirr -= dt; this.v.set(0, 0, 0); this.duck = false; this.sieht = false; if (this.pferd) { this.pferd.v = damp(this.pferd.v, 0, 3, dt); this.pos.copy(this.pferd.pos); } else this.pos.y = damp(this.pos.y, W.boden(this.pos.x, this.pos.z, this.pos.y), 16, dt); this.pose(dt, 0.45 + Math.sin(G.t * 13) * 0.2, 0); return; }
