@@ -17,7 +17,7 @@ const WETTER = {
   an_(art, t = rand(180, 300)) { this.art = art; this.t = t; this.blT = rand(5, 9); this.dachT = 0; if (this.ART[art]) UI.meldung(this.ART[art].text); },
   update(dt) {
     if (!this.gilt()) { if (this.art !== 'klar' || this.k) this.neu(); return; } const A = this.ART[this.art], ruh = this.stoert();
-    if (!A) { if (!ruh && (this.pause -= dt) <= 0) { const q = Math.random(); this.an_(q < 0.45 ? 'regen' : q < 0.7 ? 'gewitter' : 'sturm'); } return; }
+    if (!A) { if (!ruh && (this.pause -= dt) <= 0) { const q = Math.random(); this.an_(q < 0.45 ? 'regen' : q < 0.7 ? 'gewitter' : WELT.fern ? 'regen' : 'sturm'); } return; }
     this.t -= dt; this.k = clamp(this.k + (this.t > 0 && !ruh ? dt / 14 : -dt / (ruh ? 3 : 14)), 0, 1); if (this.k <= 0 && this.t <= 0) { this.art = 'klar'; this.pause = rand(420, 660); this.hell = 0; return; }
     this.hell = Math.max(0, this.hell - dt / 0.6); if (this.art === 'gewitter' && this.k > 0.6 && (this.blT -= dt) <= 0) this.blitz();
     for (const d of this.donner) if ((d.t -= dt) <= 0) Ton.play('donner', d.pos); this.donner = this.donner.filter(d => d.t > 0);

@@ -36,11 +36,11 @@ Object.assign(GTYP, {
 
 const RUF = {
   t: 0, bei: null, zorn: '', zornT: 0, still: 0, gruss: {},
-  gilt: () => G.art === 'story' && !PORTAL.innen,
+  gilt: () => G.art === 'story' && !PORTAL.innen && !WELT.fern,
   /* ---------- Gelände und Bauten ---------- */
   form(x, z, h) { for (const S of RUFLAND) { const d = dist2d(x, z, S.x, S.z); if (d < S.flach + 14) h = lerp(S.h, h, smooth(S.flach, S.flach + 14, d)); } return h; },
   /* in den Orten nur vereinzelt Gras */
-  gras(x, z) { for (const S of RUFLAND) { const d = dist2d(x, z, S.x, S.z); if (d < S.flach + 6) return smooth(S.flach - 4, S.flach + 6, d) * 0.95 + 0.05; } return 1; },
+  gras(x, z) { if (WELT.fern) return 1; for (const S of RUFLAND) { const d = dist2d(x, z, S.x, S.z); if (d < S.flach + 6) return smooth(S.flach - 4, S.flach + 6, d) * 0.95 + 0.05; } return 1; },
   nah(x, z, r) { return RUFLAND.some(S => dist2d(x, z, S.x, S.z) < S.r + r); },
   baue() {
     const [A, B] = RUFLAND; let o = new Ort(A.x, A.z);

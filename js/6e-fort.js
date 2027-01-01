@@ -45,7 +45,7 @@ const FORT = {
   form(x, z, h) { for (const S of FORTE) { const d = dist2d(x, z, S.x, S.z); if (d < 39) h = lerp(S.h, h, smooth(25, 39, d)); } return h; },
   nah(x, z, r) { return FORTE.some(S => dist2d(x, z, S.x, S.z) < 27 + r); },
   /* ---------- Orte umrechnen ---------- */
-  get S() { return P1.fort ? FORTE.find(S => S.k === P1.fort.ort) : null; },
+  get S() { return P1.fort && !WELT.fern ? FORTE.find(S => S.k === P1.fort.ort) : null; },
   p(x, y, z, S = this.S) { const c = Math.cos(S.rot), s = Math.sin(S.rot); return V3(S.x + x * c + z * s, S.h + y, S.z - x * s + z * c); },
   lok(x, z, S = this.S) { const c = Math.cos(S.rot), s = Math.sin(S.rot), a = x - S.x, b = z - S.z; return [a * c - b * s, a * s + b * c]; },
   /* ohne Fort immer false: beim Wechsel des Spielstands steht für ein Bild noch das alte Tor (torCol) */

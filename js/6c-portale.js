@@ -31,7 +31,7 @@ const PORTAL = {
   offen(P) { return P.frei() || STUFE.wert() >= P.stufe; },
   da_(P, an) { P.an = an; for (const c of P.cols) c.off = !an; },
   /* Wie stark stört das nächste Portal? 0..1, für Kompass und Ton */
-  nahe() { if (this.innen || G.art === 'wellen') return 0; let m = 0; for (const P of this.da) if (P.an) m = Math.max(m, 1 - P.pos.distanceTo(P1.pos) / 75); return clamp(m, 0, 1); },
+  nahe() { if (this.innen || WELT.fern || G.art === 'wellen') return 0; let m = 0; for (const P of this.da) if (P.an) m = Math.max(m, 1 - P.pos.distanceTo(P1.pos) / 75); return clamp(m, 0, 1); },
   stoer() { const n = this.nahe(); return n ? (Math.sin(G.t * 9) + Math.sin(G.t * 23.7) * 0.6) * n * 0.45 : 0; },
   sperre() { return Auftrag.akt || Auftrag.warte ? 'Erst den laufenden Auftrag beenden' : G.gegner.some(g => !g.tot && g.zust === 'kampf') ? 'Erst die Banditen abschütteln' : ''; },
   aktion(add) { if (G.art === 'wellen') return; for (const P of this.da) if (P.an) add(P.davor, 2.3, 'Durch das Portal gehen', () => { const s = this.sperre(); s ? UI.meldung(s) : this.rein(P); }); },

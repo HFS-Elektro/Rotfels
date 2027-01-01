@@ -26,7 +26,7 @@ const STECK = {
   ],
   AB: 2, da: {}, t: 0, sagt: {},
   hat: i => !!((P1.stat.steck | 0) & (1 << i)), gefasst: i => !!((P1.stat.gefasst | 0) & (1 << i)),
-  gilt: () => G.art === 'story' && !NETZ.drin && !PORTAL.innen,
+  gilt: () => G.art === 'story' && !NETZ.drin && !PORTAL.innen && !WELT.fern,
   /* der Zettel, der gerade am Brett hängt: immer nur der nächste */
   haengt() { if (!this.gilt()) return -1; const i = this.L.findIndex((_, n) => !this.hat(n)); return i >= 0 && STUFE.wert() >= this.AB + i ? i : -1; },
   nimm(i) { if (i !== this.haengt()) return; P1.stat.steck = (P1.stat.steck | 0) | (1 << i); Ton.play('haut'); UI.meldung(`Steckbrief eingesteckt: ${this.L[i].name}. Nachlesen im Inventar unter Handwerk`); Mission.speichern(Mission.pause > 0); UI.inventar('brett'); },

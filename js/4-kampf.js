@@ -14,7 +14,7 @@ const FX = {
     const p = new THREE.Points(g, this.m); p.frustumCulled = false; p.renderOrder = 5; scene.add(p);
     this.spur = []; const tg = new THREE.BoxGeometry(0.018, 0.018, 1); tg.translate(0, 0, -0.5); for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0, depthWrite: false })); m.frustumCulled = false; m.visible = false; scene.add(m); this.spur.push({ m, l: 0 }); } this.si = 0;
     this.loch = new THREE.InstancedMesh(new THREE.CircleGeometry(0.035, 8), new THREE.MeshBasicMaterial({ color: 0x120d09, polygonOffset: true, polygonOffsetFactor: -4 }), 120); this.loch.frustumCulled = false; this.loch.count = 0; this.li = 0; scene.add(this.loch);
-    this.blitz = new THREE.PointLight(0xffb060, 0, 22, 1.6); this.licht = [new THREE.PointLight(0xff8a3a, 0, 24, 1.5), new THREE.PointLight(0xff8a3a, 0, 24, 1.5)]; scene.add(this.blitz, ...this.licht);
+    this.blitz = new THREE.PointLight(0xffb060, 0, 22, 1.6); this.licht = [new THREE.PointLight(0xff8a3a, 0, 24, 1.5), new THREE.PointLight(0xff8a3a, 0, 24, 1.5)]; scene.add(this.blitz, ...this.licht); this.netze = [p, this.loch, this.blitz, ...this.licht, ...this.spur.map(s => s.m)]; /* gehören zu jeder Welt, siehe WELT.gemein */
   },
   p(pos, v, col, size, life, o = {}) { const d = this.d[(this.i = (this.i + 1) % this.N)]; d.p.copy(pos); d.v.copy(v); d.c.set(col); d.s = size; d.m = d.l = life; d.w = o.w || 0; d.g = o.g || 0; d.a = o.a || 0.8; d.z = o.z || 1.5; },
   staub(pos, n = V3(0, 1, 0), k = 6, col = 0xc9a67c, s = 1) { for (let i = 0; i < k; i++) this.p(pos, n.clone().multiplyScalar(rand(0.5, 2.4) * s).add(V3(rand(-1, 1), rand(0, 1), rand(-1, 1)).multiplyScalar(0.8 * s)), col, rand(0.12, 0.3) * s, rand(0.5, 1.2), { w: 0.9 * s, a: 0.5, g: 0.6 }); },
@@ -43,7 +43,7 @@ const FX = {
 function bewege(p, dx, dz, r, h, tief = p === P1.pos) {
   const ox = p.x, oz = p.z, d = Math.hypot(dx, dz); if (d < 1e-6) return true; const h0 = W.hoehe(ox, oz); p.x += dx; p.z += dz; const hit = W.schieben(p, r, h);
   const h1 = W.hoehe(p.x, p.z); if (h1 > p.y - 0.4 && h1 - h0 > d * 1.05 && W.normale(p.x, p.z).y < 0.72 && !(tief && p !== P1.pos && h1 < WASSER + 1)) { p.x = ox; p.z = oz; return false; }
-  if (!tief && h1 < WASSER - 1.55 && h1 < h0) { p.x = ox; p.z = oz; return false; }
+  if (!tief && h1 < WASSER - 1.55 && h1 < h0 && !(WELT.fern && W.boden(p.x, p.z, p.y) > WASSER)) { /* an der Küste tragen Stege */ p.x = ox; p.z = oz; return false; }
   const R = Math.hypot(p.x, p.z); if (R > 366) { p.x *= 366 / R; p.z *= 366 / R; return false; } return !hit;
 }
 /* Stelle, an der ein Strahl einer Strecke am nächsten kommt: t auf dem Strahl, q Abstand, P Punkt auf der Strecke */
@@ -151,7 +151,7 @@ class Pferd {
   richtung() { return V3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); }
   schaden(d) { if (NETZ.folgt && this !== P1.eigen) { if (this.reiter instanceof Nachbild) NETZ.melde(1, 'p', this.reiter.nid, d); return; } if (this === P1.eigen) { this.scheu = 4; return; } this.hp -= d; this.scheu = 5; if (this.hp <= 0 && !this.tot) { this.tot = true; Ton.play('wiehern', this.pos); if (this.reiter instanceof Gegner) this.reiter.absteigen(); this.tZeit = 0; } }
   laufe(dt, ziel, lenk) {
-    this.v = damp(this.v, ziel, ziel > this.v ? 1.3 : 2.6, dt); this.yaw += lenk * dt; const d = this.richtung(), hh = W.hoehe(this.pos.x, this.pos.z), frei = !(this.reiter instanceof Gegner); this.nass = frei && hh < this.SCHWIMM; /* Pferde mit Banditen bleiben im Flachen */ const im = this.nass ? 0.42 : hh < WASSER - 0.2 ? 0.55 : WETTER.pferd();
+    this.v = damp(this.v, ziel, ziel > this.v ? 1.3 : 2.6, dt); this.yaw += lenk * dt; const d = this.richtung(), hh = WELT.trocken(this.pos) ? 1 : W.hoehe(this.pos.x, this.pos.z), frei = !(this.reiter instanceof Gegner); this.nass = frei && hh < this.SCHWIMM; /* Pferde mit Banditen bleiben im Flachen */ const im = this.nass ? 0.42 : hh < WASSER - 0.2 ? 0.55 : WETTER.pferd();
     if (Math.abs(this.v) > 0.05) { const ok = bewege(this.pos, d.x * this.v * dt * im, d.z * this.v * dt * im, 0.62, 1.9, frei); this.frei = ok; if (!ok) this.v *= Math.exp(-5 * dt); }
     let g = W.boden(this.pos.x, this.pos.z, this.pos.y); if (frei && g < this.SCHWIMM) { g = this.SCHWIMM + Math.sin(this.t * 2.1) * 0.03; if (this.vy < -3) SEE.platsch(this.pos, 1.4); } if (this.pos.y > g + 0.05 || this.vy > 0) { this.vy -= 15 * dt; this.pos.y += this.vy * dt; if (this.pos.y <= g) { this.pos.y = g; this.vy = 0; if (this === P1.pferd) Ton.play('huf'); } } else this.pos.y = damp(this.pos.y, g, 18, dt);
     this.hs = (this.hs || 0) + Math.abs(this.v) * dt; if (this.hs > (this.v > 8 ? 1.5 : 1)) { this.hs = 0; if (this.nass) { SEE.platsch(this.pos, 0.35); return; } Ton.play('huf', this === P1.pferd ? null : this.pos); if (this.v > 5) FX.staub(this.pos.clone().addScaledVector(d, -0.7), V3(0, 1, 0), 2, 0xc9a67c, 1.3); }
@@ -166,7 +166,7 @@ class Pferd {
     if (this.tot) { this.tZeit += dt; this.pose(dt); if (this.tZeit > 40) this.weg = true; return; }
     if (!this.reiter) {
       if (this.ruf) { if (d < 4.5 || P1.schwimmt) this.ruf = false; else this.kurs(dt, P1.pos.x, P1.pos.z, clamp(d * 0.6, 3, 13)); }
-      else if (this.scheu > 0) { this.scheu -= dt; const q = V3().subVectors(this.pos, P1.pos).normalize(); this.kurs(dt, this.pos.x + q.x * 20 + 8, this.pos.z + q.z * 20, 9); } else if (this.nass || (W.hoehe(this.pos.x, this.pos.z) < WASSER - 0.5 && dist2d(this.pos.x, this.pos.z, SEE.x, SEE.z) < 62)) { /* nie im See stehen bleiben: schwimmt von selbst ans Ufer */ const q = V3(this.pos.x - SEE.x, 0, this.pos.z - SEE.z).normalize(); this.kurs(dt, this.pos.x + q.x * 20, this.pos.z + q.z * 20, 6.8); } else this.laufe(dt, 0, 0);
+      else if (this.scheu > 0) { this.scheu -= dt; const q = V3().subVectors(this.pos, P1.pos).normalize(); this.kurs(dt, this.pos.x + q.x * 20 + 8, this.pos.z + q.z * 20, 9); } else if (WELT.fern && (this.nass || (this.pos.y < W.hoehe(this.pos.x, this.pos.z) + 1.6 && W.hoehe(this.pos.x, this.pos.z) < (this.meerT > 0 ? 0.1 : WASSER - 0.5)))) { /* Küste: durch die Gassen der Stege an den Strand; wer festhängt, steht nach 90 Sekunden dort */ const q = WELT.da.ufer_(this.pos); this.meerT = (this.meerT || 0) + dt; if (this.meerT > 90) { this.pos.copy(freiePos(-150, 132, 4)); this.meerT = 0; } else this.kurs(dt, q.x, q.z, 6.8); } else if (this.nass || (W.hoehe(this.pos.x, this.pos.z) < WASSER - 0.5 && dist2d(this.pos.x, this.pos.z, SEE.x, SEE.z) < 62)) { /* nie im See stehen bleiben: schwimmt von selbst ans Ufer */ const q = V3(this.pos.x - SEE.x, 0, this.pos.z - SEE.z).normalize(); this.kurs(dt, this.pos.x + q.x * 20, this.pos.z + q.z * 20, 6.8); } else { this.meerT = 0; this.laufe(dt, 0, 0); }
       if (this !== P1.eigen && (d > 240 || (this.herrenlos > 0 && (this.herrenlos -= dt) <= 0))) this.weg = true;
     } this.pose(dt);
   }

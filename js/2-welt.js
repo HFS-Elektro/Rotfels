@@ -163,6 +163,13 @@ function windMat(mat, stark) {
   mat.customProgramCacheKey = () => 'wind' + stark; return mat;
 }
 
+/* In Kacheln zerlegt: gezeichnet wird nur, was im Bild oder im Schattenbereich liegt (auch für die Küste, 6j-kueste.js) */
+function bodenKacheln(scene, g, mat) {
+  const P = g.attributes.position;
+  { const mesh = (W.boden3d = new THREE.Group()), I = g.index.array, F = new Map(), K = 110; scene.add(mesh);
+    for (let i = 0; i < I.length; i += 3) { const k = Math.floor(P.getX(I[i]) / K) + ',' + Math.floor(P.getZ(I[i]) / K); let L = F.get(k); if (!L) F.set(k, (L = [])); L.push(I[i], I[i + 1], I[i + 2]); }
+    for (const L of F.values()) { const q = new THREE.BufferGeometry(), b = new THREE.Box3(), v = V3(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.setIndex(new THREE.BufferAttribute(new Uint32Array(L), 1)); for (const i of L) b.expandByPoint(v.fromBufferAttribute(P, i)); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(q, mat); m.receiveShadow = m.castShadow = true; mesh.add(m); } }
+}
 function baueGelaende(scene) {
   const R = SEG + 1, H = W.H, H0 = (W.H0 = new Float32Array(R * R)); /* H0: Stand vor dem Bahnbau, damit Pflanzen ihre Plätze behalten */
   for (let iz = 0; iz < R; iz++) for (let ix = 0; ix < R; ix++) {
@@ -206,10 +213,7 @@ function baueGelaende(scene) {
       /* Lichtnetze auf dem Grund */
       if (vH < -1.) { vec2 q = vMapUv*5.; float k = sin(q.x*1.3+uT*1.1+sin(q.y*.9+uT*.7)*1.6)+sin(q.y*1.5-uT*.9+sin(q.x*1.1-uT*.6)*1.6); k = pow(1.-abs(k)*.5, 6.); diffuseColor.rgb *= 1.+k*1.5*smoothstep(-1.,-2.2,vH)*smoothstep(-15.,-4.,vH); }`);
   };
-  /* In Kacheln zerlegt: gezeichnet wird nur, was im Bild oder im Schattenbereich liegt */
-  { const mesh = (W.boden3d = new THREE.Group()), I = g.index.array, F = new Map(), K = 110; scene.add(mesh);
-    for (let i = 0; i < I.length; i += 3) { const k = Math.floor(P.getX(I[i]) / K) + ',' + Math.floor(P.getZ(I[i]) / K); let L = F.get(k); if (!L) F.set(k, (L = [])); L.push(I[i], I[i + 1], I[i + 2]); }
-    for (const L of F.values()) { const q = new THREE.BufferGeometry(), b = new THREE.Box3(), v = V3(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.setIndex(new THREE.BufferAttribute(new Uint32Array(L), 1)); for (const i of L) b.expandByPoint(v.fromBufferAttribute(P, i)); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(q, mat); m.receiveShadow = m.castShadow = true; mesh.add(m); } }
+  W.bodenMat = mat; bodenKacheln(scene, g, mat);
   /* Fluss */
   const wt = TEX.sand.normalMap.clone(); wt.repeat.set(110, 110); wt.needsUpdate = true;
   M.wasser = new THREE.MeshStandardMaterial({ color: 0x55604a, roughness: 0.06, transparent: true, opacity: 0.8, normalMap: wt, normalScale: new THREE.Vector2(0.28, 0.28) });
@@ -331,7 +335,7 @@ function bauePflanzen(scene) {
   const K = streu(230, (x, y, z, n) => n > 0.86 && y > 2 && Math.abs(z - flussZ(x)) > 45, (x, y, z) => ({ x, y, z, s: 0.65 + r() * 0.6, r: r() * 6.28, c: pick([0xffffff, 0xe8f0c8, 0xd8d8b0]) }));
   inst(scene, kaktus(20, 16, { up: V3(0, 0, 1), ribs: 0.17 }), M.fell, K, true, kaktus(7, 5, { up: V3(0, 0, 1) })); for (const p of K) W.cyl(p.x, p.z, 0.3 * p.s, 4.2 * p.s, p.y, 'pflanze');
   /* Salbeibüsche */
-  const buschMat = windMat(new THREE.MeshStandardMaterial({ map: TEX.sage, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, vertexColors: true }), 0.03);
+  const buschMat = M.busch = windMat(new THREE.MeshStandardMaterial({ map: TEX.sage, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, vertexColors: true }), 0.03);
   inst(scene, karten(11, 0.5, 0.95, 3).geometry(), buschMat, streu(1100, (x, y, z, n) => n > 0.8 && y > 0, (x, y, z) => ({ x, y: y + 0.28, z, s: 0.6 + r() * 1.1, r: r() * 6.28, c: pick([0xffffff, 0xd8d4a8, 0xc9b98a, 0xb8c090]) })), true, null, 195);
   /* Bäume */
   const holz = n => { const stamm = new Batch(), hol = 0x6b5442, ast = (a, b, r0, r1) => stamm.add(loft([[a[0], a[1], a[2], r0, r0], [(a[0] + b[0]) / 2 + 0.12, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - 0.1, (r0 + r1) / 2, (r0 + r1) / 2], [b[0], b[1], b[2], r1, r1]], n, { up: V3(0.1, 0, 1) }), hol);
@@ -359,7 +363,7 @@ function grasUpdate(px, pz) {
     if (i * i + k * k > N * N || n >= 6400) continue; const a = ox + i, b = oz + k, h1 = hash2(a, b, 1), x = (a + h1) * S, z = (b + hash2(a, b, 2)) * S;
     if (hash2(a, b, 3) > W.grasAn(x, z) * RUF.gras(x, z) || (FS && dist2d(x, z, FS.x, FS.z) < 24 && FORT.drin(x, z))) continue; const s = (0.55 + hash2(a, b, 4) * 0.8) * (1 - smooth(N * 0.8, N, Math.hypot(i, k)) * 0.8);
     o.position.set(x, W.hoehe(x, z) - 0.04, z); o.rotation.y = h1 * 6.28; o.scale.set(s, s, s); o.updateMatrix(); m.setMatrixAt(n, o.matrix);
-    m.setColorAt(n, c.copy(c1).lerp(c2, 1 - smooth(10, 42, Math.min(Math.abs(z - flussZ(x)), Math.max(0, dist2d(x, z, SEE.x, SEE.z) - 32)))).multiplyScalar(0.8 + h1 * 0.35)); n++;
+    m.setColorAt(n, c.copy(c1).lerp(c2, WELT.fern ? 0.75 : 1 - smooth(10, 42, Math.min(Math.abs(z - flussZ(x)), Math.max(0, dist2d(x, z, SEE.x, SEE.z) - 32)))).multiplyScalar(0.8 + h1 * 0.35)); n++;
   }
   m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
 }
@@ -593,8 +597,11 @@ function baueFeuer(scene) {
 function baueWelt(scene, renderer) {
   W.scene = scene; buildTextures(); baueMaterialien(); baueGelaende(scene); Himmel.init(scene, renderer); baueStadt(); baueLager('kojote', 11); baueLager('geier', 23); baueLager('fluss', 37); baueRest(); baueDorf(); baueBahnhof(); baueStrecke(); BERG.baue(); RUF.baue(); bauePflanzen(scene); SEE.baue(scene); BOOT.baue(scene); baueFeuer(scene);
   for (const c of W.cover) c.y = W.hoehe(c.x, c.z);
-  /* Karte zeichnen */
+  karteZeichnen(streckeKarte);
+}
+/* Karte zeichnen: Gelände und große Bauten der gerade eingesetzten Welt, extra malt Strecke und Stege */
+function karteZeichnen(extra) {
   const c = W.karte = document.createElement('canvas'); c.width = c.height = SEG + 1; const g = c.getContext('2d'), im = g.createImageData(SEG + 1, SEG + 1), C = W.boden3d.children[0].geometry.attributes.color, N = W.boden3d.children[0].geometry.attributes.normal;
   for (let i = 0; i < C.count; i++) { const s = 0.55 + 0.75 * clamp(N.getX(i) * -0.6 + N.getY(i) * 0.7 + N.getZ(i) * -0.3, 0, 1), f = v => Math.pow(v, 0.45) * 235 * s; let q = [f(C.getX(i)), f(C.getY(i)), f(C.getZ(i))]; if (W.H[i] < WASSER) q = [92, 124, 128]; im.data.set([...q, 255], i * 4); } g.putImageData(im, 0, 0);
-  g.fillStyle = '#4a2c1c'; const seen = new Set(); for (const L of W.grid.values()) for (const k of L) if (k.t === 'b' && k.x1 - k.x0 > 4 && k.z1 - k.z0 > 4 && k.y1 - k.y0 > 2 && !seen.has(k)) { seen.add(k); g.fillRect((k.x0 + HALF) / CELL, (k.z0 + HALF) / CELL, (k.x1 - k.x0) / CELL, (k.z1 - k.z0) / CELL); } streckeKarte(g);
+  g.fillStyle = '#4a2c1c'; const seen = new Set(); for (const L of W.grid.values()) for (const k of L) if (k.t === 'b' && k.x1 - k.x0 > 4 && k.z1 - k.z0 > 4 && k.y1 - k.y0 > 2 && !seen.has(k)) { seen.add(k); g.fillRect((k.x0 + HALF) / CELL, (k.z0 + HALF) / CELL, (k.x1 - k.x0) / CELL, (k.z1 - k.z0) / CELL); } extra(g);
 }
