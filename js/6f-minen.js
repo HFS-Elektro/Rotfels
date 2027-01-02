@@ -47,7 +47,7 @@ class Stollen {
   schacht(c, q) { const [x, z] = this.m(c, q); for (const s of [-0.3, 0.3]) this.kasten('wood', 0.09, 5.4, 0.09, 0x8a6a48, x + s, 2.7, z, false); for (let y = 0.35; y < 5.3; y += 0.42) this.kasten('wood', 0.62, 0.06, 0.06, 0x8a6a48, x, y, z, false); (this.B.licht || (this.B.licht = new Batch())).add(new THREE.CircleGeometry(0.75, 20), 0xfff2d8, x, 5.37, z, Math.PI / 2); this.lampen.push(this.p(c, q, 4.4)); this.schachtP = this.p(c, q); }
   an() {
     if (!this.g) this.baue(); this.g.visible = true; for (const c of this.cols) c.off = false; for (const k in this.tore) this.tore[k].col.off = !this.tore[k].zu; W.cover = this.cover; this.felder = null;
-    if (!MINE.env) { const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.BoxGeometry(20, 10, 20), new THREE.MeshBasicMaterial({ color: 0x4a4038, side: THREE.BackSide }))); for (const [x, y, z, w, h, d] of [[0, 4.6, 0, 4, 0.3, 4], [9.6, 2, 3, 0.3, 1.2, 2], [-9.6, 2, -3, 0.3, 1.2, 2]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc080).multiplyScalar(5) })); m.position.set(x, y, z); s.add(m); } MINE.env = Himmel.pmrem.fromScene(s, 0.02, 0.1, 60).texture; }
+    MINE.envBau();
     MAIN.scene.environment = MAIN.vmScene.environment = MINE.env;
   }
   aus() { this.g.visible = false; for (const c of this.cols) c.off = true; }
@@ -72,6 +72,8 @@ Object.assign(GTYP, {
 
 const MINE = {
   env: null, da: {},
+  /* warmes Licht für alles, was drinnen glänzt; auch für die Innenräume der Hafengeschichte */
+  envBau() { if (!MINE.env) { const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.BoxGeometry(20, 10, 20), new THREE.MeshBasicMaterial({ color: 0x4a4038, side: THREE.BackSide }))); for (const [x, y, z, w, h, d] of [[0, 4.6, 0, 4, 0.3, 4], [9.6, 2, 3, 0.3, 1.2, 2], [-9.6, 2, -3, 0.3, 1.2, 2]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc080).multiplyScalar(5) })); m.position.set(x, y, z); s.add(m); } MINE.env = Himmel.pmrem.fromScene(s, 0.02, 0.1, 60).texture; } },
   /* Gegner laufen über die Felder, wenn sie ihr Ziel nicht geradewegs erreichen */
   lenk(g, x, z) {
     const S = PORTAL.innen.welt(); if (g.wegT > G.t && g.wegP) return g.wegP; const A = S.zelle(g.pos), B = S.zelle({ x, z }); g.wegP = null; if (A[0] === B[0] && A[1] === B[1]) return [x, z]; g.wegT = G.t + rand(0.25, 0.45);

@@ -251,19 +251,20 @@ const PFERDEFARBEN = [[0x6b3f24, 0x1c1310], [0x3a2a22, 0x120d0b], [0x9a6a3c, 0xd
 const _tierCache = {};
 function tierTeile(art, fi) {
   const key = art + fi; if (_tierCache[key]) return _tierCache[key];
-  const S = TIERE[art], [F, D] = art === 'pferd' ? PFERDEFARBEN[fi] : [S.farbe, S.dunkel], T = {}, neu = k => (T[k] = new Batch()), [b1, b2, b3, b4] = S.bein;
+  const S = TIERE[art], [F, D] = art === 'pferd' ? PFERDEFARBEN[fi] : S.farben ? S.farben[(fi || 0) % S.farben.length] : [S.farbe, S.dunkel], T = {}, neu = k => (T[k] = new Batch()), [b1, b2, b3, b4] = S.bein;
   let b = neu('leib'); b.add(loft(S.leib, 18), F); for (const s of [-1, 1]) b.add(new THREE.SphereGeometry(1, 14, 10), F, s * S.sx * 0.9, S.hoch + b2 * 0.55, S.zh - b1 * 0.3, -0.2, 0, 0, b2 * 0.95, b2 * 1.75, b2 * 1.55).add(new THREE.SphereGeometry(1, 12, 9), F, s * S.sx * 0.85, S.hoch + b1 * 0.6, S.zv, 0.15, 0, 0, b1 * 0.95, b1 * 2, b1 * 1.4);
   if (S.stummel) b.add(new THREE.SphereGeometry(1, 8, 6), 0xe8e0d0, 0, S.leib[1][1] + S.leib[1][4] * 0.7, S.leib[0][2], -0.4, 0, 0, S.leib[1][3] * 0.4, S.leib[1][3] * 0.6, S.leib[1][3] * 0.4);
   b = neu('hals'); b.add(loft(S.hals, 16), F);
   if (S.maehne) for (let i = 0; i < 22; i++) { const t = i / 21, y = lerp(0.12, 0.8, t), z = lerp(0.13, -0.42, t), q = i % 2 ? 1 : -0.3; b.add(loft([[0, 0, 0, 0.012, 0.03], [0.05 * q, -0.04, 0.02, 0.014, 0.034], [0.095 * q, -0.17, 0.03, 0.01, 0.026], [0.1 * q, -0.27 - (i % 3) * 0.03, 0.03, 0.003, 0.006]], 6, UPV), D, 0, y, z); }
   b = neu('kopf'); b.add(loft(S.kopf, 16), F); const K = S.kopf, kr = K[2][3], ez = K[2][2] * 0.95, ey = K[2][1] + K[2][4] * 0.35;
   for (const s of [-1, 1]) { b.add(new THREE.SphereGeometry(kr * 0.19, 10, 8), 0x0c0806, s * kr * 0.86, ey, ez).add(new THREE.ConeGeometry(S.ohr[0], S.ohr[1], 7), F, s * kr * 0.6, K[1][1] + K[1][4] + S.ohr[1] * 0.36, K[1][2] - 0.01, 0.05, 0, -s * S.ohr[2] * 1.6, 1, 1, 0.5); if (art === 'pferd') b.add(new THREE.SphereGeometry(0.012, 7, 6), 0x0c0806, s * 0.034, -0.32, -0.505); }
-  const l = K[K.length - 1]; b.add(new THREE.SphereGeometry(l[3] * 1.05, 8, 7), art === 'pferd' ? D : 0x15100e, l[0], l[1] + 0.003, l[2] + l[3] * 0.4);
+  const l = K[K.length - 1]; b.add(new THREE.SphereGeometry(l[3] * 1.05, 8, 7), art === 'pferd' ? D : S.nase ?? 0x15100e, l[0], l[1] + 0.003, l[2] + l[3] * 0.4);
   if (S.geweih) for (const s of [-1, 1]) { const c = 0xc8b48c; b.add(loft([[s * 0.03, 0.08, 0, 0.013, 0.013], [s * 0.12, 0.22, 0.09, 0.011, 0.011], [s * 0.2, 0.38, 0.04, 0.009, 0.009], [s * 0.17, 0.52, -0.06, 0.003, 0.003]], 7, { up: V3(0.3, 0, 1) }), c).add(new THREE.ConeGeometry(0.008, 0.16, 6), c, s * 0.12, 0.29, 0.02, -0.5, 0, 0).add(new THREE.ConeGeometry(0.008, 0.15, 6), c, s * 0.2, 0.44, 0.09, 0.5, 0, -s * 0.2); }
   if (art === 'pferd' && fi % 2 === 0) b.add(loft([[0, 0.085, -0.13, 0.02, 0.012], [0, -0.03, -0.265, 0.016, 0.01], [0, -0.19, -0.4, 0.012, 0.01]], 7), 0xe8e0d4);
   for (const [n, hin] of [['vo', 0], ['ho', 1]]) neu(n).add(vloft([[0.08, b1 * 0.7, b1 * 0.8], [0, b1 * (hin ? 0.95 : 0.8), b2 * (hin ? 1.25 : 0.95)], [-S.l1 * 0.5, b1 * 0.66, b2 * 0.7], [-S.l1, b3 * 1.08, b3 * 1.25]], 12), F);
   b = neu('un'); b.add(vloft([[0.03 * S.l2, b3 * 0.7, b3 * 0.7], [0, b3 * 1.1, b3 * 1.25], [-S.l2 * 0.25, b4 * 1.05, b4 * 1.2], [-S.l2 * 0.68, b4 * 0.9, b4], [-S.l2 * 0.8, b4 * 1.3, b4 * 1.4], [-S.l2 * 0.88, b4 * 1.15, b4 * 1.2]], 10), art === 'pferd' ? D : F).add(new THREE.CylinderGeometry(b4 * 1.35, b4 * 1.85, S.l2 * 0.15, 12), art === 'wolf' || art === 'hase' ? F : 0x2a2018, 0, -S.l2 * 0.93, -b4 * 0.4);
   b = neu('schwanz'); if (S.schweif) for (let i = 0; i < 9; i++) { const x = (i % 3 - 1) * 0.035, z = Math.floor(i / 3) * 0.03; b.add(loft([[0, 0, 0, 0.022, 0.022], [x * 0.7, -0.08, 0.1 + z, 0.034, 0.034], [x * 1.3, -0.4, 0.15 + z, 0.036, 0.036], [x * 1.6, -0.72 - (i % 4) * 0.04, 0.1 + z, 0.006, 0.006]], 7, UPV), D); } if (S.rute) b.add(loft([[0, 0, -0.03, 0.02, 0.02], [0, -0.05, 0.08, 0.045, 0.045], [0, -0.2, 0.2, 0.055, 0.055], [0, -0.32, 0.26, 0.012, 0.012]], 10, UPV), F);
+  if (S.extra) S.extra(T, F, D); /* Besonderheiten einzelner Arten, siehe 5l-tiere.js */
   for (const k in T) if (T[k].p.length) T[k] = T[k].geometry(); else delete T[k]; return (_tierCache[key] = T);
 }
 let _sattel;

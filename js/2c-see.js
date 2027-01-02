@@ -37,12 +37,18 @@ const SEE = {
     const schilf = []; for (let i = 0; i < 520 * handy; i++) { const w = Math.floor(r() * 15) * 0.42 + (r() + r() - 1) * 0.2, u = this.ufer(w, 0), k = r() * 3.4 - 2.6, x = u.x + Math.cos(w) * k + r() - 0.5, z = u.z + Math.sin(w) * k + r() - 0.5, y = H(x, z); if (y > -0.2 || y < -2.2) continue; schilf.push({ x, y, z, s: 0.8 + r() * 0.4, sy: 1.1 + r() * 0.6, r: r() * 6.28, c: pick([0xc8c878, 0xb0b868, 0xd8c890]) }); }
     inst(scene, halm(0.8, 1.7), mat({}, 0.03), schilf, true, null, 60);
     const blatt = new THREE.CircleGeometry(0.3, 14, 0.25, 5.8); blatt.rotateX(-Math.PI / 2); inst(scene, weiss(blatt), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }), viele(120, 37, y => y < -1.7 && y > -3.3, p => ({ x: p.x, y: WASSER + 0.025 + r() * 0.01, z: p.z, s: 0.6 + r() * 0.8, r: r() * 6.28, c: pick([0x5f8a3e, 0x739a48, 0x4c7a3c]) })), false, null, 60);
-    this.wrackBau(scene, r); this.fischBau(scene, r);
+    this.wrackBau(scene, r); this.mehr(scene, halm, mat, H, fern, handy); this.fischBau(scene, r);
     /* Schatztruhen: offen oder zu steht als Bitmaske in P1.stat.see */
     this.truhen = this.SCHATZ.map(([x, z], i) => { const o = new Ort(this.x + x, this.z + z), t = truhe(o, 0, 0, 'see' + i); W.truhen.pop(); return t; });
     /* Unter Wasser: Hülle statt Himmel und schwebende Teilchen */
     this.huelle = new THREE.Mesh(new THREE.SphereGeometry(70, 16, 12), new THREE.MeshBasicMaterial({ color: 0, side: THREE.BackSide })); this.huelle.frustumCulled = false; this.huelle.visible = false; scene.add(this.huelle);
     const pg = new THREE.BufferGeometry(), P = new Float32Array(240 * 3); for (let i = 0; i < P.length; i++) P[i] = r() * 14; this.pStart = P.slice(); pg.setAttribute('position', new THREE.BufferAttribute(P, 3)); this.teilchen = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xb8d0b8, size: 0.022, transparent: true, opacity: 0.55, depthWrite: false })); this.teilchen.frustumCulled = false; this.teilchen.visible = false; scene.add(this.teilchen);
+  },
+  /* zweite Lage Pflanzen mit eigener Zufallsfolge, damit alles andere an seinem Platz bleibt: rotes Blattkraut, Muscheln, versunkene Äste */
+  mehr(scene, halm, mat, H, fern, handy) {
+    const r = seeded(919), L = [], U = [], A = []; for (let k = 0; k < 30; k++) { const a = r() * 6.283, q = Math.sqrt(r()) * 33, cx = this.x + Math.cos(a) * q * 1.12, cz = this.z + Math.sin(a) * q; for (let i = 0; i < 15 * handy; i++) { const x = cx + (r() + r() - 1) * 4, z = cz + (r() + r() - 1) * 4, y = H(x, z); if (y > -3 || !fern(x, z)) continue; L.push({ x, y, z, s: 0.5 + r() * 0.6, sy: 0.35 + r() * 0.7, r: r() * 6.28, c: pick([0x9a4a3a, 0xb86a4a, 0x7a9a4a, 0x8a5a6a]) }); } for (let i = 0; i < 4; i++) { const x = cx + (r() - 0.5) * 7, z = cz + (r() - 0.5) * 7, y = H(x, z); if (y < -2.4 && fern(x, z)) U.push({ x, y: y + 0.03, z, s: 0.7 + r() * 0.8, r: r() * 6.28, c: pick([0xd8cbb0, 0xb0a090, 0xc8a898]) }); } if (k % 3 === 0 && H(cx, cz) < -3 && fern(cx, cz)) A.push({ x: cx, y: H(cx, cz), z: cz, s: 0.8 + r() * 0.7, r: r() * 6.28 }); }
+    inst(scene, halm(1, 1.1), mat({}, 0.07), L, false, null, 55); const m = new Batch(); m.add(new THREE.SphereGeometry(0.09, 9, 6, 0, 6.28, 0, 1.57), 0xffffff, 0, 0, 0, 0, 0, 0, 1, 0.5, 0.75).add(new THREE.SphereGeometry(0.06, 8, 5, 0, 6.28, 0, 1.57), 0xe0d8d0, 0.17, 0, 0.1, 0, 1, 0, 1, 0.5, 0.75); inst(scene, m.geometry(), M.rock, U, false, null, 40);
+    const b = new Batch(); b.add(loft([[-1.3, 0.1, 0, 0.14, 0.14], [0, 0.2, 0.1, 0.12, 0.12], [1.4, 0.55, 0, 0.06, 0.06]], 8), 0x4a3c2e).add(loft([[0.2, 0.2, 0.1, 0.06, 0.06], [0.5, 0.7, 0.4, 0.035, 0.035], [0.6, 1.1, 0.5, 0.01, 0.01]], 6, { up: V3(0, 0, 1) }), 0x54452f); inst(scene, b.geometry(), M.wood, A, false, null, 60);
   },
   wrackBau(scene, r) {
     const b = new Batch(), h = 0x5a4634, d = 0x44382c, B = (w, y, t, c, ...o) => b.add(new THREE.BoxGeometry(w, y, t), c, ...o), g = new THREE.Group(), { x, z } = this.wrack, y = W.hoehe(x, z);
@@ -57,8 +63,8 @@ const SEE = {
   /* Fischschwärme: ein Körper für alle, Bewegung in update */
   fischBau(scene, r) {
     const b = new Batch(); b.add(new THREE.SphereGeometry(1, 10, 8), 0xffffff, 0, 0, 0, 0, 0, 0, 0.042, 0.085, 0.19).add(new THREE.ConeGeometry(0.075, 0.13, 4), 0xd8d0b0, 0, 0, 0.21, -Math.PI / 2, 0, 0, 0.22, 1, 1).add(new THREE.ConeGeometry(0.05, 0.1, 3), 0xd0c8a8, 0, 0.09, 0.02, -0.5, 0, 0, 0.2, 1, 1); for (const s of [-1, 1]) b.add(new THREE.SphereGeometry(0.011, 6, 5), 0x080808, s * 0.032, 0.018, -0.125);
-    this.fische = []; const F = [0x9ab0a8, 0xc8a050, 0x7f98a8, 0xb87848, 0xa8b888, 0x8aa0b8]; this.schwarm = F.map((c, i) => ({ a: i * 1.05, R: 9 + (i * 7) % 20, t: r() * 50, v: 0.05 + r() * 0.04, y: 0.25 + r() * 0.5, p: V3() }));
-    F.forEach((c, i) => { for (let k = 0; k < 9; k++) this.fische.push({ s: i, o: V3((r() - 0.5) * 2.6, (r() - 0.5) * 1.3, (r() - 0.5) * 2.6), p: V3(), v: V3(), ph: r() * 6, g: 0.75 + r() * 0.8 + (i === 3 ? 0.5 : 0), weg: 0, neu: true }); });
+    this.fische = []; const F = [0x9ab0a8, 0xc8a050, 0x7f98a8, 0xb87848, 0xa8b888, 0x8aa0b8, 0xd8b060, 0x90a890, 0xb06a58]; this.schwarm = F.map((c, i) => ({ a: i * 1.05, R: 9 + (i * 7) % 20, t: r() * 50, v: 0.05 + r() * 0.04, y: 0.25 + r() * 0.5, p: V3() }));
+    F.forEach((c, i) => { for (let k = 0; k < 11; k++) this.fische.push({ s: i, o: V3((r() - 0.5) * 2.6, (r() - 0.5) * 1.3, (r() - 0.5) * 2.6), p: V3(), v: V3(), ph: r() * 6, g: 0.75 + r() * 0.8 + (i === 3 ? 0.5 : 0), weg: 0, neu: true }); });
     this.fm = new THREE.InstancedMesh(b.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.25 }), this.fische.length); const c = new THREE.Color(); this.fische.forEach((f, i) => this.fm.setColorAt(i, c.set(F[f.s]).multiplyScalar(0.8 + r() * 0.4))); this.fm.frustumCulled = false; scene.add(this.fm); this._o = new THREE.Object3D();
   },
   update(dt) {
@@ -112,8 +118,8 @@ const SEE = {
 
   /* ---------- Blick unter Wasser ---------- */
   blick(cam) {
-    const u = G.modus !== 'menu' && cam.position.y < WASSER - 0.02 && W.hoehe(cam.position.x, cam.position.z) < WASSER, s = W.scene, f = s.fog; if (u !== this.unter) { this.unter = u; Himmel.dom.visible = !u; this.huelle.visible = this.teilchen.visible = u; $('tauch').className = u ? 'an' : ''; f.near = u ? 0.5 : 90; f.far = u ? 27 : 640; cam.far = u ? 80 : 1400; /* weiter sieht man im Trüben nicht */ cam.updateProjectionMatrix(); Ton.dumpf(u); } if (!u) return;
-    const tag = 1 - Himmel.nacht * 0.82, t = clamp((WASSER - cam.position.y) / 11, 0, 1); f.color.set(0x3f8a86).lerp(_seeTief, t).multiplyScalar(tag); this.huelle.material.color.copy(f.color); this.huelle.position.copy(cam.position); this.huelle.material.fog = false; Himmel.sonne.intensity *= 0.75; Himmel.hemi.intensity += 0.5 * tag; Himmel.hemi.color.set(0x9ad0c8);
+    const u = G.modus !== 'menu' && cam.position.y < WASSER - 0.02 && W.hoehe(cam.position.x, cam.position.z) < WASSER, s = W.scene, f = s.fog; if (u !== this.unter) { this.unter = u; Himmel.dom.visible = !u; this.huelle.visible = this.teilchen.visible = u; $('tauch').className = u ? 'an' : ''; f.near = u ? 0.5 : 90; f.far = u ? (WELT.fern ? 40 : 27) : 640; cam.far = u ? 80 : 1400; /* weiter sieht man im Trüben nicht */ cam.updateProjectionMatrix(); Ton.dumpf(u); } if (!u) return;
+    const tag = 1 - Himmel.nacht * 0.82, t = clamp((WASSER - cam.position.y) / 11, 0, 1); f.color.set(WELT.fern ? 0x2f8aa4 : 0x3f8a86).lerp(_seeTief, t).multiplyScalar(tag); this.huelle.material.color.copy(f.color); this.huelle.position.copy(cam.position); this.huelle.material.fog = false; Himmel.sonne.intensity *= 0.75; Himmel.hemi.intensity += 0.5 * tag; Himmel.hemi.color.set(0x9ad0c8);
     const P = this.teilchen.geometry.attributes.position, S = this.pStart, c = cam.position, L = 14, um = (v, m) => m + ((((v - m + L / 2) % L) + L) % L) - L / 2; for (let i = 0; i < P.count; i++) P.setXYZ(i, um(S[i * 3] + Math.sin(G.t * 0.3 + i) * 0.3, c.x), Math.min(WASSER - 0.05, um(S[i * 3 + 1] - G.t * 0.05, c.y)), um(S[i * 3 + 2], c.z)); P.needsUpdate = true;
   }
 };

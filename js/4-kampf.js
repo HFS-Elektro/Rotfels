@@ -43,7 +43,7 @@ const FX = {
 function bewege(p, dx, dz, r, h, tief = p === P1.pos) {
   const ox = p.x, oz = p.z, d = Math.hypot(dx, dz); if (d < 1e-6) return true; const h0 = W.hoehe(ox, oz); p.x += dx; p.z += dz; const hit = W.schieben(p, r, h);
   const h1 = W.hoehe(p.x, p.z); if (h1 > p.y - 0.4 && h1 - h0 > d * 1.05 && W.normale(p.x, p.z).y < 0.72 && !(tief && p !== P1.pos && h1 < WASSER + 1)) { p.x = ox; p.z = oz; return false; }
-  if (!tief && h1 < WASSER - 1.55 && h1 < h0 && !(WELT.fern && W.boden(p.x, p.z, p.y) > WASSER)) { /* an der Küste tragen Stege */ p.x = ox; p.z = oz; return false; }
+  if (!tief && h1 < WASSER - 1.55 && (h1 < h0 || (WELT.fern && W.boden(ox, oz, p.y) > WASSER)) && !(WELT.fern && W.boden(p.x, p.z, p.y) > WASSER)) { /* an der Küste tragen Stege und Schiffe, über deren Rand geht niemand von selbst */ p.x = ox; p.z = oz; return false; }
   const R = Math.hypot(p.x, p.z); if (R > 366) { p.x *= 366 / R; p.z *= 366 / R; return false; } return !hit;
 }
 /* Stelle, an der ein Strahl einer Strecke am nächsten kommt: t auf dem Strahl, q Abstand, P Punkt auf der Strecke */
@@ -99,7 +99,7 @@ function schuss(o, d, W_, von, spurAb, dmgF = 1) {
 }
 function laerm(pos, r) { if (PORTAL.innen && PORTAL.innen.eng) r *= 0.4; /* Fels schluckt den Schall, Regen und Sturm übertönen ihn */ r *= WETTER.ohr(); for (const g of G.gegner) if (!g.tot) g.hoert(pos, r); for (const t of G.tiere) if (!t.tot && t.pos.distanceTo(pos) < r * 0.8 && t.art !== 'wolf') t.flieh(pos); }
 /* o.feind = von Gegnern, trifft in der Runde alle Spieler. o.bild = woanders ausgelöst, hier nur zu sehen: den Schaden an Gegnern rechnet das Gerät, von dem sie kommt */
-function explosion(pos, r, dmg, quelle, o = {}) {
+function explosion(pos, r, dmg, quelle, o = {}) { BEGL.knall(pos, r, dmg);
   if (quelle) { if (quelle.weg) return; quelle.weg = true; quelle.mesh.visible = false; quelle.col.off = true; } if (!o.bild && !o.still) NETZ.knall(pos, r, dmg, quelle, o.feind, o.von);
   Ton.play('bumm', pos); FX.blitz.position.copy(pos).y += 1; FX.blitz.intensity = 500; G.wackel = Math.max(G.wackel, clamp(1.6 - pos.distanceTo(P1.pos) / 30, 0, 1.2));
   for (let i = 0; i < 26; i++) FX.p(pos, V3(rand(-1, 1), rand(0, 1.3), rand(-1, 1)).normalize().multiplyScalar(rand(3, 14)), pick([0xffc860, 0xff8a2a, 0xffe8b0]), rand(0.7, 1.7), rand(0.15, 0.4), { w: 5, a: 0.95, z: 3 }); for (let i = 0; i < 34; i++) FX.p(pos, V3(rand(-1, 1), rand(0, 1.2), rand(-1, 1)).multiplyScalar(rand(2, 9)), pick([0x5a4a3c, 0x8a7258, 0xb09070]), rand(0.8, 1.8), rand(1.5, 3.8), { w: 1.6, a: 0.55, z: 1.7 }); for (let i = 0; i < 24; i++) FX.p(pos, V3(rand(-7, 7), rand(4, 13), rand(-7, 7)), 0x4a3626, rand(0.05, 0.14), rand(0.8, 1.6), { g: 14, a: 1, z: 0.3 });
@@ -176,8 +176,8 @@ class Pferd {
 const WILD = { hase: { name: 'Hase', hp: 18, lauf: 8.2, sinn: 13, beute: { hase: 1, fleisch: 1 } }, hirsch: { name: 'Hirsch', hp: 85, lauf: 11.5, sinn: 27, beute: { hirsch: 1, fleisch: 2 } }, wolf: { name: 'Kojote', hp: 75, lauf: 8.6, sinn: 24, beute: { wolf: 1, fleisch: 1 } } };
 const UFER = WASSER + 0.12; /* tiefer gehen Hasen und Kojoten nicht */
 class Tier {
-  constructor(art, x, z) { this.art = art; this.tid = ++_tierNr; this.d = WILD[art]; this.hp = this.d.hp; this.pos = V3(x, W.boden(x, z, 99), z); this.yaw = rand(6.28); this.v = 0; this.modell = new Vierbeiner(art); this.t = rand(6); this.zust = 'ruhe'; this.r = Math.max(0.16, TIERE[art].sx * 2.2); W.scene.add(this.modell.root); G.tiere.push(this); this.pose(0.016); }
-  pose(dt) { this.modell.root.position.copy(this.pos); this.modell.root.rotation.y = this.yaw; this.modell.pose(dt, this.v, { gras: this.zust === 'ruhe' && this.v < 0.1 && this.art !== 'wolf', tot: this.tot }); }
+  constructor(art, x, z, modell = art, fi = 0) { this.art = art; this.tid = ++_tierNr; this.d = WILD[art]; this.hp = this.d.hp; this.pos = V3(x, W.boden(x, z, 99), z); this.yaw = rand(6.28); this.v = 0; this.modell = new Vierbeiner(modell, fi); this.t = rand(6); this.zust = 'ruhe'; this.r = Math.max(0.16, TIERE[art].sx * 2.2); W.scene.add(this.modell.root); G.tiere.push(this); this.pose(0.016); }
+  pose(dt) { this.modell.root.position.copy(this.pos); this.modell.root.rotation.y = this.yaw; this.modell.pose(dt, this.v, { gras: this.zust === 'ruhe' && this.v < 0.1 && this.art !== 'wolf' && !this.wittert, tot: this.tot }); }
   schaden(d, dir, o) { this.hp -= d; if (this.hp <= 0 && !this.tot) { this.tot = true; this.v = 0; this.tZeit = 0; if (this.art === 'wolf') Ton.play('knurr', this.pos); } else { if (this.art === 'wolf') this.zust = 'jagd'; else this.flieh((o && o.wo) || P1.pos); } Ton.play('treffer', this.pos); }
   /* der nächste lebende Spieler; allein immer P1 */
   wen() { if (!NETZ.host) return P1; let b = P1, bd = 1e9; for (const p of NETZ.ziele()) if (p.hp > 0) { const d = this.pos.distanceTo(p.pos); if (d < bd) { bd = d; b = p; } } return b; }
@@ -195,16 +195,16 @@ class Tier {
       const k = G.wuerfe.find(w => w.art === 'koeder' && w.liegt && w.pos.distanceTo(this.pos) < 130); let ziel = null, wer = null;
       if (k) { wer = G.gegner.filter(g => !g.tot && g.pos.distanceTo(k.pos) < 28).sort((a, b) => a.pos.distanceTo(this.pos) - b.pos.distanceTo(this.pos))[0]; ziel = wer ? wer.pos : k.pos; } else if (p.hp > 0 && !(this.satt > 0) && (d < s || (this.zust === 'jagd' && d < 60))) { if (this.zust !== 'jagd') Ton.play('knurr', this.pos); this.zust = 'jagd'; ziel = p.pos; wer = p; } else if (this.zust !== 'flucht') this.zust = 'ruhe'; this.satt = (this.satt || 0) - dt;
       if (ziel) { const e = this.pos.distanceTo(ziel), w = Math.atan2(-(ziel.x - this.pos.x), -(ziel.z - this.pos.z)); this.beiss = (this.beiss || 0) - dt; if (e > 1.6 && this.nass(w, 1.6)) { /* Wasser dazwischen: am Ufer knurren, dann aufgeben */ this.v = 0; this.yaw = dampAngle(this.yaw, w, 7, dt); if ((this.amUfer = (this.amUfer || 0) + dt) % 3 < dt) Ton.play('knurr', this.pos); if (this.amUfer > 7) { this.amUfer = 0; this.satt = 25; this.flieh(ziel); } } else if (!this.geh(dt, this.um > 0 ? this.fw : w, e > 1.6 ? this.d.lauf : 0)) this.um = 0.6; this.um -= dt; if (e < 2.1 && this.beiss <= 0 && wer) { this.beiss = 1.25; Ton.play('knurr', this.pos); wer === p ? p.schaden(13, this.pos) : wer.schaden(30, V3(0, 0, 0), {}); } }
-    } else if (d < s && p.hp > 0) this.flieh(p.pos);
+    } else if (d < s && p.hp > 0) { this.wittert = false; this.tr = null; this.flieh(p.pos); }
     if (this.zust === 'flucht') { if (this.art === 'hase' && Math.random() < dt * 2) this.fw += rand(-1, 1); this.geh(dt, this.fw, this.d.lauf); if (this.t < 0) this.zust = 'ruhe'; }
-    if (this.zust === 'ruhe') { if (this.t < 0) { this.t = rand(2, 7); this.fw = rand(6.28); this.wander = Math.random() < 0.45; } this.wander ? this.geh(dt, this.fw, this.art === 'hase' ? 1.2 : 1.1) : (this.v = damp(this.v, 0, 6, dt)); }
+    if (this.zust === 'ruhe' && !(this.art === 'hirsch' && TIERLEBEN.trinkt(this, dt))) { if (this.t < 0) { this.t = rand(2, 7); this.fw = rand(6.28); this.wander = Math.random() < 0.45; } this.wander ? this.geh(dt, this.fw, this.art === 'hase' ? 1.2 : 1.1) : (this.v = damp(this.v, 0, 6, dt)); }
     this.pos.y = damp(this.pos.y, W.hoehe(this.pos.x, this.pos.z), 20, dt); this.pose(dt);
   }
 }
 let _wildT = 0, _gegnerNr = 0, _tierNr = 0;
 function wildUpdate(dt) {
   if ((_wildT -= dt) > 0) return; _wildT = 0.8; const Z = NETZ.ziele(), viele = Z.length > 1; /* gemeinsam: bei jedem Spieler etwas, zusammen nicht zu viel */
-  for (const p of Z) { const n = a => G.tiere.filter(t => t.art === a && !t.tot && (!viele || t.pos.distanceTo(p.pos) < 200)).length, nacht = Himmel.nacht > 0.5; if (viele && G.tiere.length > 26) return;
+  for (const p of Z) { const n = a => G.tiere.filter(t => t.art === a && !t.tot && !t.H && (!viele || t.pos.distanceTo(p.pos) < 200)).length, nacht = Himmel.nacht > 0.5; if (viele && G.tiere.length > 26) return;
   for (const [a, k] of viele ? [['hase', 3], ['hirsch', 2], ['wolf', nacht ? 2 : 1]] : [['hase', 7], ['hirsch', 4], ['wolf', G.art === 'wellen' ? 0 : nacht ? 4 : 2]]) if (n(a) < k) for (let i = 0; i < 8; i++) {
     const w = rand(6.28), r = a === 'hase' ? rand(30, 80) : rand(65, 130), x = p.pos.x + Math.cos(w) * r, z = p.pos.z + Math.sin(w) * r; if (Math.hypot(x, z) > 345 || W.hoehe(x, z) < 0 || W.normale(x, z).y < 0.87) continue; let ok = true; for (const q in ORTE) if (dist2d(x, z, ORTE[q].x, ORTE[q].z) < ORTE[q].r + (a === 'wolf' ? 35 : 5)) ok = false; if (!ok) continue; new Tier(a, x, z); break;
   } }

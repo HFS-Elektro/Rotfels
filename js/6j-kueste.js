@@ -160,7 +160,7 @@ const KUESTE = (WELTEN.kueste = {
   karte(g) { const f = v => (v + HALF) / CELL; g.fillStyle = '#4a2c1c'; g.fillRect(f(-306), f(-62) - 0.35, 91 / CELL, 0.7); for (let x = f(-306); x < f(-215); x += 2.4) g.fillRect(x, f(-62) - 1.1, 0.7, 2.2); g.fillStyle = '#7a5c40'; for (const S of STEGE) { g.fillRect(f(KAI), f(S.z - S.b / 2), (S.x1 - KAI) / CELL, S.b / CELL); if (S.kopf) g.fillRect(f(S.x1 - 5), f(S.z - S.kopf / 2), 5 / CELL, S.kopf / CELL); } { const S = INSEL.STEG; g.fillRect(f(S.x1), f(S.z - S.b / 2), (S.x0 - S.x1) / CELL, S.b / CELL); g.fillRect(f(S.x1), f(S.z - S.kopf / 2), 5 / CELL, S.kopf / CELL); } g.fillStyle = '#9a2e22'; g.beginPath(); g.arc(f(TURM.x), f(TURM.z), 1.4, 0, 7); g.fill(); },
 
   baue(scene) {
-    this.gelaende(scene); this.bahnhof(); this.strasse(); this.hafen(); this.turm(scene); this.schiffe(scene); INSEL.baue(scene); SEGLER.baue(); this.pflanzen(scene); INSEL.pflanzen(scene, this.palme); this.palme = null; this.moeweBau(scene); this.leute(); INSEL.leute();
+    this.gelaende(scene); this.bahnhof(); this.strasse(); this.hafen(); this.turm(scene); this.schiffe(scene); INSEL.baue(scene); SEGLER.baue(); this.pflanzen(scene); INSEL.pflanzen(scene, this.palme); MEER.baue(scene); HAFEN.baue(scene); this.palme = null; this.moeweBau(scene); this.leute(); INSEL.leute();
     for (const f of W.feuer) { const q = new THREE.Mesh(W.flammeGeo, M.flamme); q.position.copy(f); scene.add(q); } for (const c of W.cover) c.y = W.hoehe(c.x, c.z); karteZeichnen(g => this.karte(g));
   },
 
@@ -177,16 +177,16 @@ const KUESTE = (WELTEN.kueste = {
   /* auf der Insel bleibt das Pferd im Hafen */ ohnePferd: p => INSEL.seite(p),
   /* nächste Stelle, an der ein Pferd ohne Reiter aus dem Wasser kommt: am Strand südlich vom Kai */
   ufer_(p) { if (p.x > -124 && p.z < 104) { if (p.x > -75) return p.z < -12 && p.x > -72 ? V3(-54, 0, -8) /* um das Schiff am Nordsteg herum */ : p.z < 42 ? V3(-64, 0, 46) : V3(-100, 0, 124); if (p.z < -42 && Math.abs(p.x + 84.5) > 2.5) return V3(-84.5, 0, -46); if (p.z < -20) return V3(-84.5, 0, -18); return p.z < 38 ? V3(-79, 0, 41) : V3(-100, 0, 124); } return V3(-160, 0, Math.max(132, p.z)); },
-  ORTE: [['Hafenbahnhof', -232, -56], ['Salzhafen', -188, 0], ['Hafen', -104, 0], ['Leuchtturm', TURM.x, TURM.z], ['Muschelstrand', -150, 150]],
+  ORTE: [['Hafenbahnhof', -232, -56], ['Salzhafen', -188, 0], ['Hafen', -104, 0], ['Leuchtturm', TURM.x, TURM.z], ['Muschelstrand', -150, 150], ['Küstenwald', -262, 96]],
   namen() { return [...this.ORTE, ...INSEL.orte()].map(([name, x, z]) => ({ name, x, z })); },
-  punkte(P, s) { P(this.tafel, '#e8dcc0', s); INSEL.punkte(P, s); SEGLER.punkte(P, s); }, ziel: () => SEGLER.ziel() || INSEL.ziel(),
-  text: () => SEGLER.text() || INSEL.text() || 'Kapitel 2, Salzhafen: Sieh dich im Hafen um oder geh am Nordsteg an Bord. Zurück ins Tal geht es mit dem Zug',
+  punkte(P, s) { P(this.tafel, '#e8dcc0', s); INSEL.punkte(P, s); SEGLER.punkte(P, s); }, ziel: () => HAFEN.ziel() || SEGLER.ziel() || INSEL.ziel(),
+  text: () => HAFEN.text() || SEGLER.text() || INSEL.text() || 'Kapitel 2, Salzhafen: Sieh dich im Hafen um oder geh am Nordsteg an Bord. Zurück ins Tal geht es mit dem Zug',
 
   update(dt) {
     for (const b of this.boote) { b.t += dt; const k = b.k || 1; b.g.position.y = b.y + Math.sin(b.t * 0.9) * 0.07 * k; b.g.rotation.set(Math.sin(b.t * 0.8) * 0.045 * k, b.r, Math.sin(b.t * 0.63 + 1) * 0.03 * k); }
     for (const m of this.moewen) { m.a += dt * m.v; const s = Math.sin(m.a * 2.3) > 0.1 ? 1 : 0.15; m.s = damp(m.s || 0, s, 2, dt); m.g.position.set(m.x + Math.cos(m.a) * m.R, m.h + Math.sin(m.a * 1.7) * 1.4 + (m.z === TURM.z ? 14 : 0), m.z + Math.sin(m.a) * m.R); m.g.rotation.set(0, Math.PI - m.a, 0.2, 'YXZ'); const f = Math.sin(G.t * 8 + m.a * 9) * 0.55 * m.s + 0.12; m.f[0].rotation.z = f; m.f[1].rotation.z = -f; }
     const n = smooth(0.35, 0.8, Himmel.nacht || 0); this.licht.visible = n > 0.01; this.kegelMat.opacity = n * 0.2; this.licht.rotation.y += dt * 0.55;
-    INSEL.update(dt);
+    INSEL.update(dt); MEER.update(dt);
     /* Brandung und Möwen */
     const p = P1.pos, s = p.x - this.ufer(p.z); if ((this.brandT -= dt) < 0) { this.brandT = rand(3.4, 5.2); const i = INSEL.seite(p) ? INSEL.d(p.x, p.z) : 0; if (i > 0) { const M_ = INSEL.M, l = dist2d(p.x, p.z, M_.x, M_.z) || 1, k = (l + i + 3) / l; if (i < 45) Ton.play('brandung', V3(M_.x + (p.x - M_.x) * k, WASSER, M_.z + (p.z - M_.z) * k)); } else if (s > -90) Ton.play('brandung', V3(Math.max(p.x, this.ufer(p.z)) + 4, WASSER, p.z + rand(-8, 8))); } if ((this.moeweT -= dt) < 0) { this.moeweT = rand(5, 13); const m = pick(this.moewen); if (m.g.position.distanceTo(p) < 80 && !(Himmel.nacht > 0.7)) Ton.play('moewe', m.g.position); }
   }

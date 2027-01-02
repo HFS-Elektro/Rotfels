@@ -226,7 +226,7 @@ const SEGLER = {
   },
   aktion(add) {
     const p = P1, S = this.eigen, F = this.feind; if (!S || p.pferd) return;
-    if (p.schwimmt) { for (const A of this.L) if (!A.off && !A.sinkt && (A === S || A.lahm) && !A.fern(p.pos.x, p.pos.z, 0)) { const [x, z] = A.lok(p.pos.x, p.pos.z); if (Math.abs(z) < SL + 1.5 && Math.abs(x) < rumpfB(z) + 2.2) add(p.pos, 1, 'An Bord klettern', () => this.klettere(A), 0.6); } return; }
+    if (p.schwimmt) { for (const A of this.L) if (!A.off && !A.sinkt && (A === S || A.lahm || A.tun === 'hafen') && !A.fern(p.pos.x, p.pos.z, 0)) { const [x, z] = A.lok(p.pos.x, p.pos.z); if (Math.abs(z) < SL + 1.5 && Math.abs(x) < rumpfB(z) + 2.2) add(p.pos, 1, 'An Bord klettern', () => this.klettere(A), 0.6); } return; }
     if (p.deck === S && !S.sinkt) add(S.welt(0, SD + SH, 8.9), 1.7, 'Ans Ruder', () => this.ansRuder());
     if (p.deck === F && !F.leer) add(F.welt(0, SD + SH, 11), 1.9, 'Truhe der Krähe öffnen', () => { if (F.mann && F.mann.some(g => !g.tot)) return UI.meldung('Erst die Mannschaft besiegen'); this.beute(); }, 0.8);
   },
@@ -272,7 +272,7 @@ const SEGLER = {
   mann(g, dt) { const F = g.deck; if (F.wach_ || F.sinkt) return false; if (F.lahm && g.pos.distanceTo(P1.pos) < 38) { this.los_(); return false; } g.zust = 'wache'; g.wach = 0; g.ruf = 0; g.sieht = false; g.v.set(0, 0, 0); g.pos.y = W.boden(g.pos.x, g.pos.z, g.pos.y); g.pose(dt, 0, 0); return true; },
   los_() { const F = this.feind; if (F.wach_) return; F.wach_ = true; for (const g of F.mann || []) if (!g.tot) { g.dauer = true; g.alarm(P1.pos, false); } },
   feindTu(F, dt) {
-    const S = this.eigen, d = dist2d(F.x, F.z, S.x, S.z), A = this.ANKER, pd = dist2d(F.x, F.z, P1.pos.x, P1.pos.z);
+    if (F.tun === 'hafen') { F.v = 0; return F.setz(F.x, F.z, F.yaw, dt); } /* liegt für die Hafengeschichte am Südsteg */ const S = this.eigen, d = dist2d(F.x, F.z, S.x, S.z), A = this.ANKER, pd = dist2d(F.x, F.z, P1.pos.x, P1.pos.z);
     if (F.off) { F.gas = 0; if ((F.weg += dt) > 240 && pd > 190) this.feindNeu(); return; }
     if (F.sinkt) { F.sinkt += dt; F.hub -= dt * (0.15 + F.sinkt * 0.05); F.roll += dt * 0.035; F.nick -= dt * 0.012; F.setz(F.x, F.z, F.yaw, dt); if (Math.random() < dt * 9) FX.staub(V3(F.x + rand(-5, 5), WASSER + 0.1, F.z + rand(-5, 5)), V3(0, 1, 0), 3, 0xdceae8, 1.4); if (F.sinkt > 13) { F.off = true; F.weg = 0; F.g.visible = false; for (const g of F.mann || []) g.weg = true; for (const k of KISTEN.filter(k => dist2d(k.pos.x, k.pos.z, F.x, F.z) < SL + 1 && k.pos.y < SD)) kisteWeg(k); F.mann = null; } return; }
     if (F.mann && !F.fest && !F.lahm && F.mann.every(g => g.weg)) F.mann = null; if (!F.mann && pd < 185) { F.wach_ = false; this.mannschaft(F); } if (F.anl) return; if (F.fest) { F.v = 0; return F.setz(F.x, F.z, F.yaw, dt); } F.gas = F.ruder = 0; const auf = !S.fest && !S.sinkt && P1.deck === S;

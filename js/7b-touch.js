@@ -98,7 +98,7 @@ const TOUCH = {
   hilf(dt) {
     if (P1.drohne) return;
     const A = P1.auge(), im = P1.ziel > 0.5; let best = null, bd = 1; const pruef = (q, h) => { const x = q.x - A.x, y = q.y + h - A.y, z = q.z - A.z, e = Math.hypot(x, z), d = Math.hypot(e, y); if (d > 95 || d < 1.2) return; const w = wrapAngle(Math.atan2(-x, -z) - P1.yaw), n = Math.atan2(y, e) - P1.pitch, r = Math.hypot(w, n) / (clamp(1.3 / d, 0.028, 0.15) * (im ? 1.25 : 1)); if (r < bd) { bd = r; best = { w, n, P: V3(q.x, q.y + h, q.z) }; } };
-    for (const g of G.gegner) if (!g.tot && !GEFECHT.meins(g)) { const a = g.auge(); a.y -= 0.35; pruef(a, 0); } if (im) for (const t of G.tiere) if (!t.tot) pruef(t.pos, { hirsch: 1, wolf: 0.5 }[t.art] || 0.14);
+    for (const g of G.gegner) if (!g.tot && !GEFECHT.meins(g)) { const a = g.auge(); a.y -= 0.35; pruef(a, 0); } if (im) for (const t of G.tiere) if (!t.tot) pruef(t.pos, { hirsch: 1, wolf: 0.5, baer: 0.8, kuh: 0.95, schwein: 0.45, schaf: 0.6, huhn: 0.25, alligator: 0.2, hai: 0 }[t.art] || 0.14);
     if (!best || !W.sicht(A, best.P)) return; E.mx *= 0.6; E.my *= 0.6; const aktiv = this.feuer || im || [...this.f.values()].some(p => p.k === 'blick' || p.k === 'rad'); if (!aktiv) return; const k = 1 - Math.exp(-(im ? 5 : 2.2) * dt); P1.yaw += best.w * k; P1.pitch = clamp(P1.pitch + best.n * k, -1.45, 1.45);
   },
   /* Anzeige der Knöpfe */

@@ -23,7 +23,7 @@ const WETTER = {
     for (const d of this.donner) if ((d.t -= dt) <= 0) Ton.play('donner', d.pos); this.donner = this.donner.filter(d => d.t > 0);
     if ((this.dachT = (this.dachT || 0) - dt) <= 0) { this.dachT = 0.3; const c = MAIN.cam.position; this.unter = W.strahl(c, V3(0, 1, 0), 12).t < 11.5; }
     if (this.art === 'sturm' && Math.random() < dt * 26 * this.k) { const p = MAIN.cam.position, a = rand(6.28), r = rand(4, 13); FX.p(V3(p.x + Math.cos(a) * r - 5, p.y + rand(-1.5, 1.5), p.z + Math.sin(a) * r - 2), V3(13, 0.3, 5), 0xb98a5a, rand(1.6, 3), 1.1, { w: 1.5, a: 0.2, z: 0.3 }); }
-    else if (this.art !== 'sturm' && this.art !== 'klar') for (let i = 0; i < 2; i++) if (Math.random() < this.k * 0.6) { const x = P1.pos.x + rand(-7, 7), z = P1.pos.z + rand(-7, 7); FX.p(V3(x, Math.max(W.hoehe(x, z), WASSER) + 0.03, z), V3(0, 1.1, 0), 0xc4d0d8, 0.035, 0.16, { a: 0.55, g: 9 }); }
+    else if (this.art !== 'sturm' && this.art !== 'klar' && this.art !== 'nebel') for (let i = 0; i < 2; i++) if (Math.random() < this.k * 0.6) { const x = P1.pos.x + rand(-7, 7), z = P1.pos.z + rand(-7, 7); FX.p(V3(x, Math.max(W.hoehe(x, z), WASSER) + 0.03, z), V3(0, 1.1, 0), 0xc4d0d8, 0.035, 0.16, { a: 0.55, g: 9 }); }
   },
   /* ein Blitz: einmal hell, weich abklingend, kein Flackern. Der Donner kommt nach der Entfernung */
   blitz() { this.blT = rand(8, 19); this.hell = 1; const d = rand(250, 2400), a = rand(6.28); this.donner.push({ t: d / 340, pos: V3(P1.pos.x + Math.cos(a) * Math.min(240, d / 9), P1.pos.y, P1.pos.z + Math.sin(a) * Math.min(240, d / 9)) }); if (!OPT.blitzschwach) this.strahl(a); },
@@ -35,7 +35,7 @@ const WETTER = {
   feuer() { const A = this.ART[this.art]; return A ? 1 + A.feuer * this.k : 1; },
   pferd() { return this.art === 'sturm' ? 1 - 0.16 * this.k : 1; },
   /* weiter reicht auch die Gegneranzeige des Spielers nicht */
-  blickweit() { return this.art === 'sturm' && this.k > 0.4 ? 38 : 1e9; },
+  blickweit() { return this.k > 0.4 && this.art === 'sturm' ? 38 : this.k > 0.4 && this.art === 'nebel' ? 30 : 1e9; },
 
   /* ---------- Bild ---------- */
   himmel(u) {
