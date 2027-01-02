@@ -11,7 +11,7 @@ const BAERTE = { glatt: ['Keiner'], stoppeln: ['Stoppeln'], schnurr: ['Schnurrba
 /* Reihen im Fenster: [Schlüssel, Beschriftung, Auswahl, Kopf nah zeigen]; Auswahl mit Farbe wird ein Farbpunkt, sonst ein Wort */
 const LOOKREIHEN = {
   cowboy: [['haut', 'Haut', HAUTTOENE, 1], ['haar', 'Haare', HAARTOENE, 1], ['bart', 'Bart', BAERTE, 1], ['hut', 'Hut', LEDER, 1], ['tuch', 'Halstuch', STOFFE, 1], ['maske', 'Tuch vorm Gesicht', { '': ['Nein'], ja: ['Ja'] }, 1], ['hemd', 'Hemd', STOFFE], ['muster', 'Muster', { '': ['Einfarbig'], karo: ['Kariert'], streif: ['Gestreift'] }], ['hose', 'Hose', STOFFE], ['mantel', 'Mantel', { '': ['Ohne'], ...LEDER }], ['stiefel', 'Stiefel', LEDER]],
-  indianer: [['haut', 'Haut', HAUTTOENE, 1], ['haar', 'Haare', HAARTOENE, 1], ['bart', 'Bart', BAERTE, 1], ['tuch', 'Stirnband', STOFFE, 1], ['federn', 'Federn', { 0: ['0'], 1: ['1'], 2: ['2'], 3: ['3'], 5: ['5'] }, 1], ['hemd', 'Hemd', LEDER], ['hose', 'Hose', LEDER], ['schurz', 'Lendenschurz', STOFFE], ['stiefel', 'Mokassins', LEDER]]
+  indianer: [['haut', 'Haut', HAUTTOENE, 1], ['haar', 'Haare', HAARTOENE, 1], ['bart', 'Bart', BAERTE, 1], ['tuch', 'Stirnband', STOFFE, 1], ['federn', 'Federn', { 0: ['0'], 1: ['1'], 2: ['2'], 3: ['3'], 5: ['5'] }, 1], ['schmuck', 'Verdienter Kopfschmuck', { '': ['Zeigen'], aus: ['Nicht zeigen'] }, 1], ['hemd', 'Hemd', LEDER], ['hose', 'Hose', LEDER], ['schurz', 'Lendenschurz', STOFFE], ['stiefel', 'Mokassins', LEDER]]
 };
 const LOOKGRUND = { cowboy: { bart: 'kinn' }, indianer: { bart: 'glatt', federn: '2' } };
 
@@ -27,7 +27,7 @@ const AUSSEHEN = {
   anwenden(pal, f = P1.figuren[pal], s = pal === 'falke' ? 'indianer' : 'cowboy', w = this.werte(s)) {
     if (!f) return; const [modell] = LOOK[pal], p = PALETTEN[pal], B = this.basis[pal] || (this.basis[pal] = { ...p }), c = k => { const x = this.farbe(s, k, w); return x === null ? B[k] : x; };
     for (const k in p) if (!(k in B)) delete p[k]; Object.assign(p, B); for (const k of ['haut', 'haar', 'hut', 'tuch', 'stiefel', 'schurz']) if (k in B) p[k] = c(k);
-    if (s === 'cowboy') { p.maske = w.maske ? 1 : 0; p.mantel = w.mantel ? 1 : 0; if (w.mantel) p.weste = LEDER[w.mantel][1]; } else { p.hemd = c('hemd'); p.hose = c('hose'); p.weste = w.hemd ? new THREE.Color(p.hemd).multiplyScalar(0.8).getHex() : B.weste; p.federn = +w.federn; }
+    if (s === 'cowboy') { p.maske = w.maske ? 1 : 0; p.mantel = w.mantel ? 1 : 0; if (w.mantel) p.weste = LEDER[w.mantel][1]; } else { p.hemd = c('hemd'); p.hose = c('hose'); p.weste = w.hemd ? new THREE.Color(p.hemd).multiplyScalar(0.8).getHex() : B.weste; p.federn = +w.federn; if (f === P1.figuren[pal]) { p.schmuck = VOEGEL.zeigt = VOEGEL.stufe(); if (p.schmuck) p.federn = 0; } else p.schmuck = 0; }
     const nr = (this.nr = (this.nr || 0) + 1), E = this.eigen[pal] || (this.eigen[pal] = {});
     /* Hut, Tuch, Stiefel, Schmuck neu bauen */
     delete _zubehoer[pal + modell]; const z = zubehoer(pal, modell), H = f.m.haut, alt = H.netze[1].userData.fein || H.netze[1].geometry;
@@ -121,7 +121,7 @@ const AUSSEHEN = {
   /* ---------- Fenster ---------- */
   init() {
     const F = $('aussehen'); $('b-look').addEventListener('click', () => { Ton.init(); this.auf(); }); F.addEventListener('click', e => { const b = e.target.closest('[data-look]'); if (!b) return; const [k, v] = b.dataset.look.split(':'); this.nahZ = LOOKREIHEN[this.seite()].find(r => r[0] === k)[3] || 0; this.setz({ [k]: v }); });
-    $('a-zufall').addEventListener('click', () => { const o = {}; for (const [k, , A] of LOOKREIHEN[this.seite()]) o[k] = pick(['', ...Object.keys(A)].filter(v => v !== '' || !['bart', 'federn'].includes(k))); if (Math.random() < 0.7) o.maske = ''; this.nahZ = 0; this.setz(o); }); $('a-reset').addEventListener('click', () => { if (OPT.look) delete OPT.look[this.seite()]; this.setz({}); });
+    $('a-zufall').addEventListener('click', () => { const o = {}; for (const [k, , A] of LOOKREIHEN[this.seite()]) o[k] = pick(['', ...Object.keys(A)].filter(v => v !== '' || !['bart', 'federn'].includes(k))); if (Math.random() < 0.7) o.maske = ''; if (o.schmuck) o.schmuck = ''; this.nahZ = 0; this.setz(o); }); $('a-reset').addEventListener('click', () => { if (OPT.look) delete OPT.look[this.seite()]; this.setz({}); });
     /* Figur drehen: neben der Liste ziehen */
     let zug = null; F.addEventListener('pointerdown', e => { if (e.target.closest('#a-kasten')) return; zug = e.clientX; F.setPointerCapture(e.pointerId); }); F.addEventListener('pointermove', e => { if (zug === null) return; this.dreh += (e.clientX - zug) * 0.01; zug = e.clientX; }); for (const n of ['pointerup', 'pointercancel']) F.addEventListener(n, () => { zug = null; });
   },

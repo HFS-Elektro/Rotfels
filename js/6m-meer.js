@@ -87,7 +87,7 @@ const MEER = {
   },
   aktion(add) {
     this.truhen.forEach((t, i) => { if (!this.hat(i)) add(t.pos, 2.5, 'Versunkene Truhe öffnen', () => { P1.stat.meer = (P1.stat.meer | 0) | (1 << i); P1.geld += this.LOHN[i]; P1.gib('metall', 2); Ton.play('geld'); const n = this.TRUHEN.filter((_, q) => !this.hat(q)).length; UI.meldung(`+${this.LOHN[i]} $, 2 Altmetall` + (n ? `, noch ${n} ${n === 1 ? 'Truhe' : 'Truhen'} vor der Küste` : '')); if (!n) { UI.gross('Alle Schätze der Küste gehoben', 'Das Meer gibt nichts mehr her'); P1.punkt(); } Mission.speichern(); }, 1.2); });
-    if (P1.schwimmt) for (const f of this.fische) if (!(f.weg > 0) && !f.neu && f.p.distanceTo(P1.pos.clone().setY(P1.pos.y + 1.1)) < 1.9) { add(f.p, 9, 'Fisch fangen', () => { f.weg = 90; P1.gib('fleisch', 1); UI.meldung('+1 Fleisch'); Ton.play('haut'); }); break; } if (this.km.visible && P1.duck) for (const k of this.kr) if (!k.weg) add(V3(k.x, P1.pos.y, k.z), 1.1, 'Krebs fangen', () => { k.weg = 120; P1.gib('fleisch', 1); UI.meldung('+1 Fleisch'); Ton.play('haut'); });
+    if (P1.schwimmt) for (const f of this.fische) if (!(f.weg > 0) && !f.neu && f.p.distanceTo(P1.pos.clone().setY(P1.pos.y + 1.1)) < 1.9) { add(f.p, 9, 'Fisch fangen', () => { f.weg = 90; FISCH.fang(); }); break; } if (this.km.visible && P1.duck) for (const k of this.kr) if (!k.weg) add(V3(k.x, P1.pos.y, k.z), 1.1, 'Krebs fangen', () => { k.weg = 120; P1.gib('fleisch', 1); UI.meldung('+1 Fleisch'); Ton.play('haut'); });
   }
 };
 

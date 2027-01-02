@@ -308,7 +308,7 @@ const Ton = {
   },
   play(name, pos) {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const far = { kanone: 170, duese: 40, surr: 20, piep: 60, drohne: 25, glocke: 90, uzi: 48, sniper: 90, hupe: 45, sirene: 60, crash: 35, reifen: 22, blaster: 45, abwehr: 25, robo: 30, robotod: 35, schwung: 12, tor: 20, schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25, platsch: 22, brandung: 30, moewe: 40, falke: 45, knurr: 14, schnarch: 5, wuerfel: 7, lasso: 12, zurr: 12, muh: 32, maeh: 26, grunz: 14, gack: 16, brumm: 34, schnapp: 22, zisch: 26, kiesel: 16, donner: 400 }[name] || 9;
+    const far = { kanone: 170, duese: 40, surr: 20, piep: 60, drohne: 25, glocke: 90, uzi: 48, sniper: 90, hupe: 45, sirene: 60, crash: 35, reifen: 22, blaster: 45, abwehr: 25, robo: 30, robotod: 35, schwung: 12, tor: 20, schuss: 55, leicht: 50, sehne: 12, gewehr: 65, flinte: 65, sharps: 80, bumm: 90, heulen: 120, wiehern: 50, pfeife: 120, dampf: 20, bremse: 25, platsch: 22, brandung: 30, moewe: 40, falke: 45, knurr: 14, schnarch: 5, wuerfel: 7, lasso: 12, zurr: 12, muh: 32, maeh: 26, grunz: 14, gack: 16, kraechz: 48, brumm: 34, schnapp: 22, zisch: 26, kiesel: 16, donner: 400 }[name] || 9;
     const wet = { uzi: 0.35, sniper: 0.9, sirene: 0.4, blaster: 0.3, portal: 0.8, robotod: 0.3, schuss: 0.5, leicht: 0.45, gewehr: 0.6, flinte: 0.6, sharps: 0.8, bumm: 0.9, heulen: 0.9, falke: 0.6, wiehern: 0.4, pfiff: 0.4, pfeife: 0.7 }[name] || 0;
     const o = this.out(pos, far, wet); if (!o) return;
     switch (name) {
@@ -364,6 +364,7 @@ const Ton = {
       case 'muh': this.ton(o, 'sawtooth', 118, 150, 0.5, 0.1); this.ton(o, 'sawtooth', 150, 96, 1.1, 0.12, 0.45); this.ton(o, 'sine', 236, 190, 1.5, 0.12, 0.1); break;
       case 'maeh': for (let i = 0; i < 7; i++) this.ton(o, 'sawtooth', i % 2 ? 395 : 430, i % 2 ? 430 : 385, 0.085, 0.085, i * 0.08); break;
       case 'grunz': for (let i = 0; i < 3; i++) { this.ton(o, 'sawtooth', 105, 72, 0.11, 0.16, i * 0.17); this.rausch(o, 0.11, 'lowpass', 900, 300, 0.2, i * 0.17); } break;
+      case 'kraechz': for (let i = 0; i < 3; i++) { this.ton(o, 'sawtooth', 560 - i * 30, 360 - i * 20, 0.19, 0.07, i * 0.3); this.rausch(o, 0.2, 'bandpass', 1500, 900, 0.16, i * 0.3, 3); } break;
       case 'gack': for (let i = 0; i < 4; i++) this.ton(o, 'triangle', i === 3 ? 620 : 480, i === 3 ? 980 : 390, i === 3 ? 0.2 : 0.06, 0.13, i * 0.13); break;
       case 'brumm': this.ton(o, 'sawtooth', 62, 48, 1.1, 0.3); this.ton(o, 'sawtooth', 93, 60, 0.9, 0.16, 0.08); this.rausch(o, 1.1, 'lowpass', 620, 180, 0.4); break;
       case 'schnapp': this.rausch(o, 0.07, 'bandpass', 900, 500, 0.7); this.ton(o, 'square', 170, 70, 0.07, 0.25); this.rausch(o, 0.5, 'lowpass', 1400, 400, 0.3, 0.06); break;

@@ -83,7 +83,7 @@ const SEE = {
   /* Taste E am Grund: Truhen und Fische */
   aktion(add) {
     this.truhen.forEach((t, i) => { if (!this.offen(i)) add(t.pos, 2.4, 'Versunkene Truhe öffnen', () => { P1.stat.see = (P1.stat.see | 0) | (1 << i); const n = this.SCHATZ.filter((_, k) => !this.offen(k)).length; P1.geld += this.LOHN[i]; P1.gib('metall', 2); Ton.play('geld'); UI.meldung(`+${this.LOHN[i]} $, 2 Altmetall` + (n ? `, noch ${n} ${n === 1 ? 'Truhe' : 'Truhen'} im See` : '')); for (let k = 0; k < 14; k++) this.blase(t.pos.clone().add(V3(rand(-0.4, 0.4), 0.5, rand(-0.3, 0.3)))); if (!n) { UI.gross('Alle Schätze gehoben', 'Der See hat keine Geheimnisse mehr vor dir'); P1.punkt(); } Mission.speichern(Mission.pause > 0); }, 1.2); });
-    if (P1.schwimmt) for (const f of this.fische) if (!(f.weg > 0) && f.p.distanceTo(P1.pos.clone().setY(P1.pos.y + 1.1)) < 1.9) { add(f.p, 9, 'Fisch fangen', () => { f.weg = 90; P1.gib('fleisch', 1); UI.meldung('+1 Fleisch'); Ton.play('haut'); }); break; }
+    if (P1.schwimmt) for (const f of this.fische) if (!(f.weg > 0) && f.p.distanceTo(P1.pos.clone().setY(P1.pos.y + 1.1)) < 1.9) { add(f.p, 9, 'Fisch fangen', () => { f.weg = 90; FISCH.fang(); }); break; }
   },
   blase(p) { FX.p(p, V3(rand(-0.2, 0.2), rand(0.7, 1.5), rand(-0.2, 0.2)), 0xd8f0f0, rand(0.03, 0.09), Math.min(2.2, Math.max(0.2, (WASSER - p.y) / 1.2)), { a: 0.6, z: 0.1 }); },
   platsch(p, k = 1) { const q = V3(p.x, WASSER + 0.05, p.z); FX.staub(q, V3(0, 1, 0), Math.round(9 * k), 0xdceae8, 1.2 * k); Ton.play('platsch', p === P1.pos ? null : p); },

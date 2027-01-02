@@ -67,7 +67,7 @@ const RUF = {
   },
   wert(k) { return this.s()[k] || 0; }, rang(k) { const v = this.wert(k); let r = 0; RANG.forEach(([ab], i) => { if (v >= ab) r = i; }); return r; },
   plus(k, n, leise) {
-    if (!n || !RUFORT[k]) return; const S = this.s(), a = this.rang(k), v = S[k] || 0; S[k] = clamp(Math.round(v + n), -100, 100); const d = S[k] - v, b = this.rang(k); if (!d) return; if (!leise) UI.meldung(`Ruf in ${RUFORT[k].name}: ${d > 0 ? '+' : '−'}${Math.abs(d)}`);
+    if (!n || !RUFORT[k]) return; if (k === 'dorf' && n > 0 && P1.up.schmuck3) n *= 1.5; /* Federhaube, 6p-voegel.js */ const S = this.s(), a = this.rang(k), v = S[k] || 0; S[k] = clamp(Math.round(v + n), -100, 100); const d = S[k] - v, b = this.rang(k); if (!d) return; if (!leise) UI.meldung(`Ruf in ${RUFORT[k].name}: ${d > 0 ? '+' : '−'}${Math.abs(d)}`);
     if (b !== a) { UI.meldung(`${RUFORT[k].name}: Du giltst jetzt als ${RANG[b][1]}`); if (b > a) Ton.play('heil'); }
   },
   /* fremder Stand: nur bekannte Felder, nur Zahlen */
